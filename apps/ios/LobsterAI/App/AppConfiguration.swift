@@ -73,7 +73,7 @@ enum AppEnvironment: String, CaseIterable {
 enum AppConfiguration {
     static let appStoreURL = URL(string: "https://apps.apple.com/cn/app/lobsterai/id6812988856")!
     static let repositoryURL = URL(string: "https://github.com/HIHU-COCO/WorkBot")!
-    static let licenseURL = repositoryURL.appendingPathComponent("blob/main/LICENSE")
+    static let licenseURL = repositoryURL.appendingPathComponent("blob/main/THIRD_PARTY_NOTICES")
     static let forkURL = repositoryURL.appendingPathComponent("fork")
     private static let environmentInfoKey = "LobsterAPIEnvironment"
     static let environmentPreferenceKey = "lobster.api.environment"

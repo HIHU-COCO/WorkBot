@@ -639,10 +639,6 @@ export struct SessionDrawer {
   onSearch: () => void = () => {};
   onSelect: (id: string) => void = () => {};
   onNewTask: () => void = () => {};
-  @Prop giftAvailable:boolean = false;
-  @Prop giftClaiming:boolean = false;
-  @Prop giftBusy:boolean = false;
-  onGift:() => void = () => {};
   onSettings: () => void = () => {};
   onAccount: () => void = () => {};
   onLogin: () => void = () => {};
@@ -766,19 +762,6 @@ export struct SessionDrawer {
         }.width('100%')
       }.padding(0).layoutWeight(1).constraintSize({ minHeight: 48 }).backgroundColor(Color.Transparent)
       .margin({right:4}).id('drawer-account').onClick(() => { playTapFeedback(); this.onAccount(); })
-        if (this.accountLabel && this.giftAvailable) {
-          Button({type:ButtonType.Circle,stateEffect:false}) {
-            if (this.giftClaiming) { ActivityIndicator() }
-            else {
-              Stack({alignContent:Alignment.Center}) {
-                Image($r('app.media.drawer_gift')).width(18).height(18).colorFilter(iconTint($r('app.color.supporting_icon')))
-                Circle().width(6).height(6).foregroundColor('#F8796E').offset({x:9,y:-9})
-              }.width(24).height(24)
-            }
-          }.width(48).height(48).padding(0).backgroundColor(Color.Transparent).id('drawer-gift')
-            .accessibilityText(this.tr(this.giftClaiming ? '领取中…' : '每日积分礼'))
-            .enabled(!this.giftBusy).onClick(() => { playTapFeedback('primary'); this.onGift(); })
-        }
         if (this.accountLabel) {
           Button({type:ButtonType.Circle,stateEffect:false}) {
             Image($r('app.media.drawer_settings')).width(20).height(20).colorFilter(iconTint($r('app.color.supporting_icon')))

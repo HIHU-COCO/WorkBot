@@ -39,7 +39,7 @@ import { url } from '@kit.ArkTS';
 import { SystemBarLayer, chooseTheme, restoreTheme, themeLabels } from '../model/AppTheme';
 
 const REPOSITORY_URL = 'https://github.com/HIHU-COCO/WorkBot';
-const LICENSE_URL = REPOSITORY_URL + '/blob/main/LICENSE';
+const LICENSE_URL = REPOSITORY_URL + '/blob/main/THIRD_PARTY_NOTICES';
 const FORK_URL = REPOSITORY_URL + '/fork';
 const MANUAL_CLOSURE_URL:string = 'https://shared.ydstatic.com/dict/market/cancel_dict_account/index.html';
 interface ProfileParams { account?: string; showAbout?:boolean; showUsage?:boolean; focusRecords?:boolean; policyFile?: string; feedbackPolicy?: boolean }
@@ -696,7 +696,7 @@ struct Profile {
           },(item: PolicyDocument) => item.file)
           this.aboutRow('about-repository','开源地址',REPOSITORY_URL,'',() => this.openAboutLink(REPOSITORY_URL))
           Divider().strokeWidth(0.5).color($r('app.color.profile_separator')).margin({left:18,right:18})
-          this.aboutRow('about-license','开源协议','','MIT 协议',() => this.openAboutLink(LICENSE_URL))
+          this.aboutRow('about-license','开源协议','','第三方许可声明',() => this.openAboutLink(LICENSE_URL))
         }.width('100%').margin({top:16}).backgroundColor($r('app.color.surface')).borderRadius(18).clip(true).border({width:0.5,color:$r('app.color.border'),radius:18})
         this.openSourceCard()
       }.width('100%').padding({left:16,right:16,top:16,bottom:24})

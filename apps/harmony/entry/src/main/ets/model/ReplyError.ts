@@ -21,6 +21,6 @@ export function parseReplyError(text:string,language:string = 'zh-Hans'): ReplyE
   const plan = source === undefined ? text.includes('(https://lobsterai.youdao.com/portal#/pricing)') : source === 'lobsterai-plan';
   const exhausted = plan && [first,...lines.filter(line => line.startsWith('rawErrorPreview:'))]
     .some(line => exhaustedPhrases.some(phrase => line.toLowerCase().includes(phrase)));
-  return {title,model:[field('model'),source === 'lobsterai-plan' ? (language === 'en' ? 'LobsterAI Plan' : 'LobsterAI 套餐') : source].filter(Boolean).join(' · '),
+  return {title,model:[field('model'),source === 'lobsterai-plan' ? (language === 'en' ? 'WorkBot Plan' : 'WorkBot 套餐') : source].filter(Boolean).join(' · '),
     details:(first === title ? lines.slice(1) : lines).join('\n'),exhausted};
 }

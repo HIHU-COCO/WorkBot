@@ -1,7 +1,7 @@
 {
   "app": {
     "bundleName": "com.example.lobsterai",
-    "vendor": "LobsterAI",
+    "vendor": "WorkBot",
     "configuration": "$profile:configuration",
     "versionCode": 10,
     "versionName": "1.0.3",

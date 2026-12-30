@@ -1,6 +1,7 @@
 import { StarIcon } from '@heroicons/react/24/solid';
 import React from 'react';
 
+import { WORKBOT_HOME_URL } from '../../../shared/workbot/links';
 import {
   DSH_ENGINE_NAME,
   DSH_OPEN_SOURCE_REPO_URL,
@@ -14,6 +15,7 @@ import RepoForkedIcon from '../icons/RepoForkedIcon';
 import { SETTINGS_DESCRIPTION_TEXT, SETTINGS_ITEM_TITLE_TEXT } from './settingsTypography';
 
 export const AboutOpenSourceAction = {
+  OpenWebsite: 'open_website',
   OpenRepo: 'open_source_repo',
   OpenLicense: 'open_source_license',
   OpenEngineRepo: 'open_source_engine_repo',
@@ -37,6 +39,19 @@ const openExternalLink = (url: string): void => {
 /** Info-card rows for the repository and license; rendered inside the About card. */
 export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }) => (
   <>
+    <div className={infoRowClassName}>
+      <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutWorkBotWebsite')}</span>
+      <button
+        type="button"
+        onClick={() => {
+          onAction(AboutOpenSourceAction.OpenWebsite);
+          openExternalLink(WORKBOT_HOME_URL);
+        }}
+        className={infoRowLinkClassName}
+      >
+        {WORKBOT_HOME_URL}
+      </button>
+    </div>
     <div className={infoRowClassName}>
       <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutSourceCode')}</span>
       <button

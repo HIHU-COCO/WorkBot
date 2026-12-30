@@ -8,6 +8,8 @@ WorkBot 是我们的办公智能体项目，面向任务规划、工具执行、
 
 [English](README.md) · [第三方声明](THIRD_PARTY_NOTICES)
 
+[WorkBot 官网](https://hihu-coco.github.io/WorkBot/) · [入门指南](https://hihu-coco.github.io/WorkBot/docs/) · [问题反馈](https://github.com/HIHU-COCO/WorkBot/issues)
+
 ## 当前代码基础
 
 首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。桌面显示名、应用图标和项目包名使用 WorkBot，保留内部兼容标识和上游服务配置。
@@ -27,7 +29,7 @@ Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) �
 
 ### 悬浮球网站入口
 
-启动桌面端前，设置环境变量 `WORKBOT_WEBSITE_URL` 为网站团队提供的完整 HTTPS 地址，修改后重启客户端。悬浮球的“打开 WorkBot”会用系统浏览器打开该地址，不附加会话或登录凭据。留空或地址无效时显示“网站尚未接入”。
+悬浮球的“打开 WorkBot”默认在系统浏览器打开官网，不附加会话或登录凭据。可在启动前设置环境变量 `WORKBOT_WEBSITE_URL` 覆盖默认地址。显式设置为空白或无效地址时显示“网站尚未接入”。官网和入门指南使用公开页面，网站账户与桌面账户相互独立。
 
 ### 手机端下载入口
 

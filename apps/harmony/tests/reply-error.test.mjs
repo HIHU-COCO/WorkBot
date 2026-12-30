@@ -5,7 +5,7 @@ import {timelineParts} from '../entry/src/main/ets/model/ToolCalls.ts';
 
 test('only plan errors select the credit card; provider fields remain inspectable',() => {
   const text = '异常\nmodel: demo\nmodelSource: lobsterai-plan\nrawErrorPreview: Credits Exhausted';
-  assert.deepEqual(parseReplyError(text),{title:'异常',model:'demo · LobsterAI 套餐',exhausted:true,details:text.slice(3)});
+  assert.deepEqual(parseReplyError(text),{title:'异常',model:'demo · WorkBot 套餐',exhausted:true,details:text.slice(3)});
   assert.equal(parseReplyError(text.replace('lobsterai-plan','BYOK')).exhausted,false);
   assert.equal(parseReplyError('model: Demo').title,'执行出错');
   assert.equal(parseReplyError('执行失败').details,'');
@@ -22,6 +22,6 @@ test('English error cards localize only generated fields and preserve the server
   assert.equal(parseReplyError('model: Demo','en').title,'Execution error');
   const error = parseReplyError('执行出错\nmodel: Demo\nmodelSource: lobsterai-plan\nrawErrorPreview: 错误原文','en');
   assert.equal(error.title,'执行出错');
-  assert.equal(error.model,'Demo · LobsterAI Plan');
+  assert.equal(error.model,'Demo · WorkBot Plan');
   assert.equal(error.details,'model: Demo\nmodelSource: lobsterai-plan\nrawErrorPreview: 错误原文');
 });

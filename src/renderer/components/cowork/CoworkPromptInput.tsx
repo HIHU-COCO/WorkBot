@@ -4205,7 +4205,9 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             }`}
             aria-label={`${i18nService.t('coworkWorkingDirectory')}: ${truncatePath(workingDirectory)}`}
             aria-expanded={showFolderMenu}
-            title={workingDirectory || i18nService.t('noFolderSelected')}
+            title={workingDirectory && /[\\/]lobsterai[\\/]project[\\/]?$/i.test(workingDirectory)
+              ? i18nService.t('workbotProjectDirectory')
+              : workingDirectory || i18nService.t('noFolderSelected')}
           >
             <WorkingDirectoryIcon className="h-4 w-4 shrink-0" />
             <span className="min-w-0 truncate">

@@ -220,7 +220,7 @@ struct ProfileView: View {
         case .mine: mineContent
         case .accountClosure: AccountClosureView(client: loginClient, close: close, back: goBack)
         case .privacy: privacyContent
-        case .help: HelpFeedbackView(openFeedback: { navigate(to: .feedback) })
+        case .help: HelpFeedbackView()
         case .feedback: FeedbackView(loginClient: loginClient, backRequest: feedbackBackRequest, close: goBack)
         case .language: languageContent
         case .fontSize: ProfileFontSizeView(close: goBack)
@@ -1924,24 +1924,18 @@ private final class TestModeLogoControl: UIButton {
 
 /// Desktop help content, laid out for native settings and scalable text.
 private struct HelpFeedbackView: View {
-    let openFeedback: () -> Void
     @Environment(\.openURL) private var openURL
-    @Environment(\.sizeCategory) private var sizeCategory
-    @State private var copied = false
-    @State private var copyRevision = 0
     @State private var showLinkError = false
-    private let contactEmail = "lobsterai.project@rd.netease.com"
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 20) {
                 section("help.resources") {
-                    actionRow("help.manual", description: "help.manual.description", symbol: "book", external: true) {
-                        open("https://hihu-coco.github.io/WorkBot/docs/", operation: "open_manual")
+                    actionRow("workbot.guide", description: "workbot.guide.detail", symbol: "globe", external: true) {
+                        open("https://hihu-coco.github.io/WorkBot/docs/", operation: "open_guide")
                     }
-                    divider
-                    actionRow("help.community", description: "help.community.description", symbol: "person.2", external: true) {
-                        open("https://github.com/HIHU-COCO/WorkBot/issues", operation: "open_community")
+                    actionRow("help.manual", description: "help.manual.description", symbol: "book", external: true) {
+                        open(AppConfiguration.repositoryURL.appendingPathComponent("blob/main/README_zh.md").absoluteString, operation: "open_manual")
                     }
                 }
                 section("help.contact") {
@@ -1949,10 +1943,10 @@ private struct HelpFeedbackView: View {
                         "feedback.title",
                         description: "help.feedback.description",
                         symbol: "bubble.left.and.text.bubble.right",
-                        action: openFeedback
-                    )
-                    divider
-                    contactEmailRow
+                        external: true
+                    ) {
+                        open(AppConfiguration.repositoryURL.appendingPathComponent("issues").absoluteString, operation: "open_feedback")
+                    }
                 }
             }
             .padding(.horizontal, 16)
@@ -1987,13 +1981,6 @@ private struct HelpFeedbackView: View {
         }
     }
 
-    private var divider: some View {
-        Rectangle()
-            .fill(LobsterTheme.Colors.separator)
-            .frame(height: 0.5)
-            .padding(.leading, 52)
-            .padding(.trailing, 18)
-    }
 
     private func helpSymbolIcon(_ systemName: String) -> some View {
         Image(systemName: systemName)
@@ -2035,93 +2022,6 @@ private struct HelpFeedbackView: View {
         .buttonStyle(HelpRowButtonStyle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(external ? L10n.text("help.external_hint") : "")
-    }
-
-    private var contactEmailRow: some View {
-        let emailBoxShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 14) {
-                helpSymbolIcon("envelope")
-                    .padding(.top, 1)
-                helpRowLabels("help.email", description: "help.email.description")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            Group {
-                if sizeCategory.isAccessibilityCategory {
-                    VStack(alignment: .leading, spacing: 10) {
-                        emailAddressText
-                        copyEmailButton
-                    }
-                } else {
-                    HStack(spacing: 10) {
-                        emailAddressText
-                        Spacer(minLength: 6)
-                        copyEmailButton
-                    }
-                }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
-            .padding(.vertical, 6)
-            .background(LobsterTheme.Colors.secondarySurface)
-            .clipShape(emailBoxShape)
-            .overlay(
-                emailBoxShape.strokeBorder(LobsterTheme.Colors.subtleBorder, lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            )
-            .padding(.leading, sizeCategory.isAccessibilityCategory ? 0 : 34)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var emailAddressText: some View {
-        Text(verbatim: contactEmail)
-            .lobsterFont(size: 13.5, weight: .regular)
-            .foregroundColor(LobsterTheme.Colors.primaryText)
-            .textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var copyEmailButton: some View {
-        Button {
-            UIPasteboard.general.string = contactEmail
-            AppAnalytics.record(.help, [.operation: "copy_email", .page: "help"])
-            LobsterHaptics.play(.copied)
-            copied = true
-            copyRevision += 1
-            UIAccessibility.post(notification: .announcement, argument: L10n.text("help.copied"))
-        } label: {
-            HStack(spacing: 4) {
-                if copied {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-                Text(L10n.text(copied ? "help.copied" : "help.copy"))
-                    .lobsterFont(size: 13, weight: .medium)
-            }
-            .foregroundColor(copied ? LobsterTheme.Colors.catalogSuccess : LobsterTheme.Colors.primaryText)
-            .padding(.horizontal, 12)
-            .frame(minWidth: 56, minHeight: 32)
-            .background(Capsule().fill(LobsterTheme.Colors.elevatedSurface))
-            .overlay(
-                Capsule()
-                    .strokeBorder(LobsterTheme.Colors.subtleBorder, lineWidth: 0.5)
-                    .allowsHitTesting(false)
-            )
-            .frame(minHeight: 40)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(HelpRowButtonStyle())
-        .accessibilityLabel(L10n.text(copied ? "help.copied" : "help.copy_email"))
-        .task(id: copyRevision) {
-            guard copied else { return }
-            do { try await Task.sleep(nanoseconds: 2_000_000_000) } catch { return }
-            copied = false
-        }
     }
 
     private func open(_ address: String, operation: String) {

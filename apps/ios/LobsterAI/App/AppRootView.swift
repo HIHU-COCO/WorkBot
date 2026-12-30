@@ -41,8 +41,6 @@ struct AppRootView: View {
     @StateObject private var remoteSessionsViewModel: RemoteSessionsViewModel
     @ObservedObject private var remoteCoordinator: RemoteBootstrapCoordinator
     private let remoteRealtime: RemoteRealtimeCoordinator
-    @State private var dailyCheckInStore: DailyCheckInStore?
-    @State private var dailyCheckInOwner: String?
     @StateObject private var launchAdCoordinator: ColdLaunchAdCoordinator
     @State private var appUpdate = AppUpdateState()
     @State private var homeInteractionActive = false
@@ -97,8 +95,6 @@ struct AppRootView: View {
         _homeViewModel = StateObject(wrappedValue: homeViewModel)
         _profileViewModel = StateObject(wrappedValue: profileViewModel)
         self.loginClient = loginClient
-        _dailyCheckInStore = State(initialValue: DailyCheckInStore.makeIfEligible(for: loginClient.currentUser))
-        _dailyCheckInOwner = State(initialValue: loginClient.currentUser.map { RemoteAuthService.ownerKey(for: $0) })
         _launchAdCoordinator = StateObject(wrappedValue: ColdLaunchAdCoordinator(
             provider: coldLaunchAdProvider,
             isColdLaunchEligible: isColdLaunchAdEligible,
@@ -274,11 +270,6 @@ struct AppRootView: View {
                     createAgentTask: startAgentTask,
                     loadMoreAgentTasks: loadMoreDrawerAgentTasks,
                     isActive: drawerContentActive && !isPresentingOverlay,
-                    onCheckInLogin: { loginForDailyCheckIn() },
-                    onCheckInBalanceChanged: {
-                        if let user = loginClient.currentUser { profileViewModel.refresh(for: user) }
-                    },
-                    dailyCheckInStore: dailyCheckInStore,
                     profileDisplayName: profileViewModel.content.identity.displayName,
                     profileAvatarURL: profileViewModel.content.identity.avatarURL,
                     profileTeam: profileViewModel.content.team?.identity,
@@ -415,7 +406,6 @@ struct AppRootView: View {
                 guard !Task.isCancelled else { return }
                 appUpdate.readyToPresent = true
             }
-            .drawerDailyCheckInFeedback(ownerID: dailyCheckInOwner)
         .environment(\.agentSettingsOwner, navigationOwner ?? "local")
         .sheet(isPresented: $isDeviceSwitcherPresented, onDismiss: {
             if navigation.destination != .devices { remoteDevicesViewModel.pause() }
@@ -518,11 +508,6 @@ struct AppRootView: View {
             scheduleAgent = nil
             cloud.configure(user)
             let owner = user.map { RemoteAuthService.ownerKey(for: $0) }
-            if dailyCheckInOwner != owner {
-                dailyCheckInStore?.invalidate()
-                dailyCheckInStore = DailyCheckInStore.makeIfEligible(for: user)
-                dailyCheckInOwner = owner
-            }
             resetBusinessNavigation(preservingLoginRequest: navigationOwner == nil && owner != nil)
             navigationOwner = owner
             AppleIAPCoordinator.shared.configure(user: user)
@@ -892,16 +877,6 @@ struct AppRootView: View {
                          newTaskGeneration: newTaskGeneration, openDrawer: openDrawer, openDevices: openDeviceSwitcher,
                          openConnectComputer: { openDevices(entry: "home_status_banner") },
                          isMascotActive: navigation.destination == .home && !drawerContentActive && !overlaysCoverReadContent,
-                         dailyCheckInBanner: loginClient.currentUser?.supportsDailyCheckIn == false ? nil : HomeDailyCheckInBanner(
-                            user: loginClient.currentUser,
-                            sharedStore: dailyCheckInStore,
-                            isActive: navigation.destination == .home && !drawerContentActive && !isPresentingOverlay && !isShowingProfile,
-                            isLoginInProgress: loginClient.isLoginInProgress,
-                            onLoginRequired: { loginForDailyCheckIn(entry: "home") },
-                            onBalanceChanged: {
-                                if let user = loginClient.currentUser { profileViewModel.refresh(for: user) }
-                            }
-                         ),
                          isLoggedIn: loginClient.isLoggedIn,
                          creditsBalance: profileViewModel.content.creditsBalance,
                          openCredits: openCreditsFromHome,
@@ -909,9 +884,6 @@ struct AppRootView: View {
                          drawerBadgeState: homeDrawerBadgeState, scheduleAgent: $scheduleAgent)
                     .environment(\.mobilePromotion.top, navigation.destination == .home ? promotions.top : nil)
                     .environment(\.scheduleCreation, { text in openSchedules(seed: text) })
-                    .homeDailyCheckInFeedback(
-                        isActive: navigation.destination == .home && !drawerContentActive && !isPresentingOverlay && !isShowingProfile,
-                        ownerID: dailyCheckInOwner)
                     .opacity(navigation.destination == .home || navigation.isSearchBackdrop(.home) ? 1 : 0)
                     .disabled(profileCoversRoot || navigation.destination != .home)
                     .allowsHitTesting(!profileCoversRoot && navigation.destination == .home)
@@ -1588,22 +1560,6 @@ struct AppRootView: View {
         case "search-task": openTaskSearch()
         case "devices": openDevices()
         default: closeDrawer()
-        }
-    }
-
-    private func loginForDailyCheckIn(entry: String = "drawer") {
-        AppAnalytics.record(.checkIn, [.operation: "login", .entry: entry])
-        closeDrawer()
-        let request = UUID()
-        navigationRequest = request
-        let revision = AppConfiguration.requestRevision
-        loginClient.login { result in
-            guard navigationRequest == request, revision == AppConfiguration.requestRevision,
-                  case .success = result else { return }
-            if entry == "drawer" {
-                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) { isDrawerPresented = true }
-            }
         }
     }
 

@@ -364,7 +364,7 @@ const AVATAR_KEYWORD_RULES: readonly AvatarKeywordRule[] = [
   },
   {
     svg: AgentAvatarSvg.Lobster,
-    zhKeywords: ['小龙虾', '龙虾'],
+    zhKeywords: ['WorkBot', '抱抱伙伴', '小龙虾', '龙虾'],
     enKeywords: ['lobster', 'lobsterai'],
   },
 ];

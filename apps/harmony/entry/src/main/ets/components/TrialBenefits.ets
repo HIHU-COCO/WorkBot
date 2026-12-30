@@ -58,7 +58,7 @@ export struct TrialBenefits {
     Stack({alignContent:Alignment.TopEnd}) {
       Row() {
         Column({space:4}) {
-          Text(this.english ? 'LobsterAI Standard' : 'LobsterAI 标准版权益').fontSize(18).fontWeight(600)
+          Text(this.english ? 'WorkBot Standard' : 'WorkBot 标准版权益').fontSize(18).fontWeight(600)
             .lineHeight('24fp').fontColor(Color.White)
           Text(this.english ? 'Save up to 30% with select Chinese AI models' : '支持国内顶级模型，部分模型低至 7 折')
             .fontColor(Color.White).fontSize(12.5).minFontSize(11).maxFontSize(12.5).maxLines(1).lineHeight('18fp')

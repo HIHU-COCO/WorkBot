@@ -22,7 +22,7 @@ export const buildSkinPackInstruction = (selection?: CoworkMediaSelection, refs?
     if (imageGenerationDisabled) {
       return 'Image generation is disabled by the user. Ask the user to enable it before creating skin assets.';
     }
-    return 'The AI Skin Designer needs an available LobsterAI image model. Explain this requirement and stop before creating or billing a skin.';
+    return 'The AI Skin Designer needs an available WorkBot image model. Explain this requirement and stop before creating or billing a skin.';
   }
 
   const lines = [
@@ -37,7 +37,7 @@ export const buildSkinPackInstruction = (selection?: CoworkMediaSelection, refs?
     lines.push(
       imageGenerationDisabled
         ? 'Image generation is disabled by the user. Do NOT call lobsterai_image_generate or any other image generator.'
-        : 'No LobsterAI image generation model is available for this turn. Do NOT call lobsterai_image_generate or any other image generator.',
+        : 'No WorkBot image generation model is available for this turn. Do NOT call lobsterai_image_generate or any other image generator.',
     );
     lines.push(
       `Direct reuse of the user's attached image is available without image generation using these exact reference tokens: ${JSON.stringify(references)}.`,
@@ -163,9 +163,9 @@ export const buildMediaGenerationTurnInstruction = (
 
   const lines = [
     '[LobsterAI media generation turn instruction]',
-    'The user selected a LobsterAI media generation model for this turn.',
+    'The user selected a WorkBot media generation model for this turn.',
     'IMPORTANT: Do NOT read or use the "seedance" or "seedream" skills for this request.',
-    'The LobsterAI media generation tools (lobsterai_image_generate / lobsterai_video_generate) replace those skills when a media model is selected.',
+    'The WorkBot media generation tools (lobsterai_image_generate / lobsterai_video_generate) replace those skills when a media model is selected.',
     'Do not run any skill scripts for image or video generation. Use only the lobsterai_* tools specified below.',
   ];
 
@@ -198,7 +198,7 @@ export const buildMediaGenerationTurnInstruction = (
   }
 
   if (!selection.imageModelId && !selection.videoModelId && selection.modelId?.trim()) {
-    lines.push(`You MUST use model "${selection.modelId.trim()}" for media generation. Do NOT use a different model unless the user explicitly requests a different LobsterAI media model by name.`);
+    lines.push(`You MUST use model "${selection.modelId.trim()}" for media generation. Do NOT use a different model unless the user explicitly requests a different WorkBot media model by name.`);
   }
 
   return lines.join('\n');

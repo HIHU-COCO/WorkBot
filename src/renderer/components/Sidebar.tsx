@@ -30,7 +30,6 @@ import { setActiveDelegatedRun } from '../store/slices/coworkSlice';
 import type { CoworkSessionSummary, SubagentSessionSummary } from '../types/cowork';
 import { MainView } from '../types/navigation';
 import { getAgentDisplayNameById } from '../utils/agentDisplay';
-import { getAccountConnectionState } from './accountConnectionState';
 import {
   type AgentSidebarBatchItem,
   AgentSidebarBatchItemKind,
@@ -67,13 +66,11 @@ import SidebarLibraryIcon from './icons/SidebarLibraryIcon';
 import SidebarToggleIcon from './icons/SidebarToggleIcon';
 import TrashIcon from './icons/TrashIcon';
 import LoginButton from './LoginButton';
-import LowCreditPurchaseOfferCard from './LowCreditPurchaseOfferCard';
 import { RemoteControlPopover } from './remote/RemoteControlPopover';
 import SidebarRemoteControlButton from './remote/SidebarRemoteControlButton';
 import type { SettingsOpenOptions } from './Settings';
 import { SettingsTabId } from './settings/settingsTabs';
 import SidebarCapabilitiesMenu from './SidebarCapabilitiesMenu';
-import SidebarExperienceSlot from './SidebarExperienceSlot';
 import {
   isSidebarFeatureBadgeUnseen,
   resolveRemoteControlTooltipKeys,
@@ -82,7 +79,6 @@ import {
 } from './sidebarNewFeatureBadge';
 import SidebarPluginOverflowMenu from './SidebarPluginOverflowMenu';
 import Tooltip, { TooltipAlign, TooltipPosition } from './ui/Tooltip';
-import { useSidebarPurchaseGuide } from './useSidebarPurchaseGuide';
 import { useIsWindowFullscreen } from './window/useIsWindowFullscreen';
 
 interface SidebarProps {
@@ -110,9 +106,6 @@ interface SidebarProps {
   onTaskFilterChange: (filter: SidebarTaskFilter) => void;
   onWidthChange?: (width: number) => void;
   updateNotice?: React.ReactNode;
-  /** The expanded update card owns the sidebar bottom; temporarily hide the
-   * promo banner while preserving it for a smooth return after collapse. */
-  hideAdBanner?: boolean;
   hideLogin?: boolean;
 }
 
@@ -120,7 +113,6 @@ const DEFAULT_SIDEBAR_WIDTH = 260;
 const MIN_SIDEBAR_WIDTH = 220;
 const MAX_SIDEBAR_WIDTH = 420;
 const SIDEBAR_COLLAPSE_TRANSITION_MS = 200;
-const SIDEBAR_LOGIN_PROMO_TIP_DURATION_MS = 5000;
 
 const normalizeAgentId = (agentId?: string | null) => agentId?.trim() || AgentId.Main;
 const sidebarNavItemBaseClassName =
@@ -243,15 +235,11 @@ const Sidebar: React.FC<SidebarProps> = ({
   onTaskFilterChange,
   onWidthChange,
   updateNotice,
-  hideAdBanner,
   hideLogin,
 }) => {
   const dispatch = useDispatch();
   const currentAgentId = useSelector((state: RootState) => state.agent.currentAgentId);
   const agents = useSelector((state: RootState) => state.agent.agents);
-  const isLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
-  const isAuthLoading = useSelector((state: RootState) => state.auth.isLoading);
-  const accountConnectionState = useSelector((state: RootState) => getAccountConnectionState(state.auth));
   const sessions = useSelector(selectCoworkSessions);
   const currentSessionId = useSelector(selectCurrentSessionId);
   const activeDelegatedRun = useSelector(selectActiveDelegatedRun);
@@ -275,10 +263,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isResizing, setIsResizing] = useState(false);
   const [hasAgentBottomScrollEdge, setHasAgentBottomScrollEdge] = useState(false);
-  const [isSidebarBannerVisible, setIsSidebarBannerVisible] = useState(false);
   const [showExpertsNewBadge, setShowExpertsNewBadge] = useState(false);
   const [showRemoteControlNewBadge, setShowRemoteControlNewBadge] = useState(false);
-  const [showLoginPromoTip, setShowLoginPromoTip] = useState(true);
   const [installedDshPlugins, setInstalledDshPlugins] = useState<DshPluginEntry[]>([]);
   const [dshPluginOrder, setDshPluginOrder] = useState<string[]>([]);
   const remoteControlBadgeDismissedRef = useRef(false);
@@ -287,10 +273,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   const resizeStartWidthRef = useRef(DEFAULT_SIDEBAR_WIDTH);
   const previousBodyCursorRef = useRef('');
   const agentScrollContainerRef = useRef<HTMLDivElement>(null);
-  const purchaseGuide = useSidebarPurchaseGuide();
-  const canShowPurchaseGuide = !isCollapsed && !isBatchMode && !hideLogin;
-  const paymentGuideVisible = canShowPurchaseGuide && purchaseGuide.candidate !== null;
-  const paymentGuideOwnsSlot = canShowPurchaseGuide && (paymentGuideVisible || purchaseGuide.loading);
   const isWindows = window.electron.platform === 'win32';
   const isMac = window.electron.platform === 'darwin';
   const showHeaderRow = !isWindows;
@@ -300,8 +282,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   const settingsShortcutHint = useShortcutHint(ShortcutAction.Settings);
   // macOS hides the traffic lights in full screen; take their slot instead of leaving a gap.
   const alignHeaderStart = isMac && isWindowFullscreen;
-  const showLoginPromo = !hideLogin && !isAuthLoading && !isLoggedIn && !accountConnectionState;
-  const shouldShowLoginPromoTip = showLoginPromo && showLoginPromoTip;
   const batchSelectableKeySet = useMemo(
     () => new Set(batchSelectableItems.map((item) => item.key)),
     [batchSelectableItems],
@@ -482,32 +462,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       ...(panel.icon ? { icon: panel.icon } : {}),
     });
   }, [activeView, isCollapsed, onSelectPluginPanel]);
-
-  useEffect(() => {
-    if (!showLoginPromo) {
-      setShowLoginPromoTip(true);
-      return undefined;
-    }
-
-    if (!showLoginPromoTip) {
-      return undefined;
-    }
-
-    const startMessage = 'starting login promo tip auto-hide timer';
-    console.debug(`[Sidebar] ${startMessage}`);
-    writeSidebarRendererLog('debug', startMessage);
-
-    const hideTimer = window.setTimeout(() => {
-      const message = 'auto hiding login promo tip';
-      console.debug(`[Sidebar] ${message}`);
-      writeSidebarRendererLog('debug', message);
-      setShowLoginPromoTip(false);
-    }, SIDEBAR_LOGIN_PROMO_TIP_DURATION_MS);
-
-    return () => {
-      window.clearTimeout(hideTimer);
-    };
-  }, [showLoginPromo, showLoginPromoTip]);
 
   const dismissExpertsNewBadge = useCallback(() => {
     if (!showExpertsNewBadge) return;
@@ -1041,9 +995,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div className="relative min-h-0 flex-1">
         <div
           ref={agentScrollContainerRef}
-          className={`scrollbar-hidden h-full overflow-y-auto px-2.5 ${
-            isSidebarBannerVisible && !isBatchMode ? 'pb-[152px]' : 'pb-10'
-          }`}
+          className="scrollbar-hidden h-full overflow-y-auto px-2.5 pb-10"
           onScroll={handleAgentScroll}
         >
           <MyAgentSidebarTree
@@ -1080,18 +1032,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             onBatchSelectableItemsChange={handleBatchSelectableItemsChange}
           />
         </div>
-        {!isBatchMode && (
-          <SidebarExperienceSlot
-            hidden={hideAdBanner || paymentGuideOwnsSlot}
-            onVisibleChange={setIsSidebarBannerVisible}
-          />
-        )}
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-0 z-[25] bg-gradient-to-t to-transparent transition-opacity duration-150 ${
-            isSidebarBannerVisible && !isBatchMode
-              ? 'h-16 from-[var(--lobster-sidebar-bg)] from-40% via-[var(--lobster-sidebar-bg)]/85'
-              : 'h-10 from-[var(--lobster-sidebar-bg)] via-[var(--lobster-sidebar-bg)]/80'
-          } ${
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-[25] h-10 bg-gradient-to-t from-[var(--lobster-sidebar-bg)] via-[var(--lobster-sidebar-bg)]/80 to-transparent transition-opacity duration-150 ${
             hasAgentBottomScrollEdge ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -1112,17 +1054,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           onShowCowork();
         }}
       />
-      {!isBatchMode && (updateNotice || paymentGuideVisible) && (
-        <div className="non-draggable px-2.5 pb-1.5 pt-1">
-          <div hidden={paymentGuideOwnsSlot}>{updateNotice}</div>
-          {paymentGuideVisible && purchaseGuide.candidate && (
-            <LowCreditPurchaseOfferCard
-              offer={purchaseGuide.candidate.offer}
-              variant={purchaseGuide.candidate.variant}
-              onClose={purchaseGuide.dismiss}
-            />
-          )}
-        </div>
+      {!isBatchMode && updateNotice && (
+        <div className="non-draggable px-2.5 pb-1.5 pt-1">{updateNotice}</div>
       )}
       {isBatchMode ? (
         <div className="border-t border-border px-2.5 pb-2.5 pt-2">
@@ -1182,9 +1115,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <LoginButton
                   onActivate={closeRemote}
                   dismissMenu={remoteOpen}
-                  contentLeftOffset={isCollapsed ? 0 : sidebarWidth}
                   loggedOutVariant="sidebarPromo"
-                  loginPromoTipVisible={shouldShowLoginPromoTip}
                 />
               </div>
             )}

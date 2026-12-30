@@ -1,4 +1,6 @@
 export const OPEN_SOURCE_REPO_URL = 'https://github.com/HIHU-COCO/WorkBot';
+export const WORKBOT_GUIDE_URL = OPEN_SOURCE_REPO_URL + '/blob/main/README_zh.md';
+export const WORKBOT_ISSUES_URL = OPEN_SOURCE_REPO_URL + '/issues';
 export const OPEN_SOURCE_FORK_URL = `${OPEN_SOURCE_REPO_URL}/fork`;
 export const OPEN_SOURCE_LICENSE_URL = `${OPEN_SOURCE_REPO_URL}/blob/main/THIRD_PARTY_NOTICES`;
 export const DSH_ENGINE_NAME = 'DeepSeek Harness';

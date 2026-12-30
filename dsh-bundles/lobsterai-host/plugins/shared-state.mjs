@@ -288,7 +288,7 @@ export function resolveSessionWorkspaceDir(ctx, state, sessionId, bound, agent) 
 export async function callLobsterBridge(state, pathname, payload, signal) {
   const hasIpc = Boolean(state.hostIpcClient);
   if (!hasIpc && !state.bridgeUrl) {
-    return { available: false, ok: false, error: 'LobsterAI host bridge URL is not configured' };
+    return { available: false, ok: false, error: 'WorkBot host bridge URL is not configured' };
   }
   const normalizedPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
   const url = hasIpc
@@ -313,7 +313,7 @@ export async function callLobsterBridge(state, pathname, payload, signal) {
   try {
     body = await response.json();
   } catch {
-    return { available: true, ok: false, status: response.status, error: 'Incomplete LobsterAI bridge response' };
+    return { available: true, ok: false, status: response.status, error: 'Incomplete WorkBot bridge response' };
   }
   if (typeof body?.bridgeError === 'string') {
     return { available: true, ok: false, status: response.status, error: body.bridgeError };
@@ -321,7 +321,7 @@ export async function callLobsterBridge(state, pathname, payload, signal) {
   if (!response.ok) {
     const message = (body && typeof body === 'object' && typeof body.error === 'string')
       ? body.error
-      : `LobsterAI host bridge returned HTTP ${response.status}`;
+      : `WorkBot host bridge returned HTTP ${response.status}`;
     return { available: true, ok: false, status: response.status, error: message, data: body };
   }
   return { available: true, ok: true, status: response.status, data: body };

@@ -106,7 +106,7 @@
 "profile.about.title" = "About WorkBot";
 "profile.about.source_code" = "Source Code";
 "profile.about.license" = "License";
-"profile.about.license_mit" = "MIT License";
+"profile.about.license_mit" = "Third-party notices";
 "profile.about.open_source.title" = "View WorkBot source code";
 "profile.about.open_source.prompt" = "If it has helped you, please star it on GitHub. Forks and contributions are welcome too.";
 "profile.about.open_source.star" = "Star";
@@ -879,7 +879,7 @@
 "iap.restore.loading" = "Restoring purchases...";
 "iap.restore.success" = "Active subscription restored";
 "iap.restore.active_with_history" = "Your Apple subscription is active. An earlier purchase still needs review.";
-"iap.restore.account_active" = "No active subscription was found to restore for this Apple Account. Your LobsterAI membership is still active.";
+"iap.restore.account_active" = "No active subscription was found to restore for this Apple Account. Your WorkBot membership is still active.";
 "iap.restore.empty" = "No active subscription";
 "iap.restore.failed_title" = "Could not restore purchases";
 "iap.restore.failed" = "Unable to confirm your subscription status. Please try again later.";
@@ -887,7 +887,7 @@
 "iap.manage" = "Manage Apple Subscriptions";
 "iap.support.retry" = "This transaction needs support review. Restore Purchases after it is resolved.";
 "iap.support.copy" = "Copy Support Reference";
-"iap.support.help" = "Provide this reference through official LobsterAI support. Restore Purchases after resolution; do not pay again.";
+"iap.support.help" = "Provide this reference through official WorkBot support. Restore Purchases after resolution; do not pay again.";
 "iap.preview.notice" = "Plan preview. Actual products, prices and benefits will be shown when purchasing becomes available.";
 
 "暂时无法加载会话" = "Unable to load conversations";
@@ -1007,8 +1007,8 @@
 "iap.conflict.in_progress" = "A subscription payment is in progress. Check again later to avoid paying twice.";
 "iap.conflict.payment" = "A subscription payment needs review. Contact support before making another payment.";
 "iap.conflict.recheck" = "Check again";
-"iap.change.multiple_apple_plans" = "Your LobsterAI account has %1$@ and is linked to multiple active Apple subscriptions. Open Apple to view or change the subscription for your current Apple Account.";
-"iap.change.separate_apple_plan" = "Your LobsterAI account has %1$@. This Apple Account pays for %2$@. You can view or change that subscription with Apple.";
+"iap.change.multiple_apple_plans" = "Your WorkBot account has %1$@ and is linked to multiple active Apple subscriptions. Open Apple to view or change the subscription for your current Apple Account.";
+"iap.change.separate_apple_plan" = "Your WorkBot account has %1$@. This Apple Account pays for %2$@. You can view or change that subscription with Apple.";
 "iap.conflict.manage_apple" = "Manage Apple subscription";
 
 /* Checkout stages share the existing primary action and restore link. */
@@ -1115,7 +1115,7 @@
 "devices.management.retireHint" = "Removes the computer registration and all mobile access. Register again on the computer to use it again.";
 
 /* Conversation error card */
-"remote.error.lobsterPlan" = "LobsterAI Plan";
+"remote.error.lobsterPlan" = "WorkBot Plan";
 "remote.error.model" = "Model: %@";
 "remote.error.details" = "Technical details";
 "remote.error.expanded" = "Expanded";
@@ -1296,11 +1296,11 @@
 "consent.welcome" = "Welcome to WorkBot";
 "consent.introduction" = "Thank you for choosing WorkBot. Your privacy and the security of your personal information matter to us.";
 "consent.read" = "Before getting started, please read and understand the ";
-"consent.agreement" = "LobsterAI Service Agreement";
-"consent.privacy" = "LobsterAI Personal Information Processing Rules";
+"consent.agreement" = "Account provider’s service agreement";
+"consent.privacy" = "Account provider’s privacy policy";
 "consent.and" = " and ";
 "consent.period" = ".";
-"consent.details" = "These documents describe what LobsterAI offers, the rules for using it, and how personal information is collected, used, stored, protected and shared. They also explain how you can manage your information and exercise your rights.";
+"consent.details" = "These documents describe the account services, the rules for using it, and how personal information is collected, used, stored, protected and shared. They also explain how you can manage your information and exercise your rights.";
 "consent.authorization" = "By tapping Agree, you accept these documents and consent to the processing of personal information necessary to provide our basic services. If a feature needs additional data processing or device permissions, we will explain why and ask for your consent before you use it.";
 "consent.decline" = "Disagree";
 "consent.accept" = "Agree";
@@ -1498,7 +1498,7 @@
 "iap.preflight.history_rejected" = "A previous Apple purchase could not be verified. Try Restore Purchases. If the issue continues, contact support. No new purchase was started.";
 "iap.preflight.history_limit" = "Your Apple subscription history could not be checked. Please contact support. No purchase was started.";
 "iap.preflight.recheck" = "Subscription information has changed or the check has expired. Tap subscribe again. No purchase was started.";
-"iap.preflight.account_conflict" = "This Apple subscription is linked to another LobsterAI account. Sign in to the original account or contact support. No purchase was started.";
+"iap.preflight.account_conflict" = "This Apple subscription is linked to another WorkBot account. Sign in to the original account or contact support. No purchase was started.";
 "iap.preflight.review_required" = "We could not confirm which account owns this Apple subscription. Tap Restore Purchases to sync your subscription history. If the issue persists, contact support. No purchase was started.";
 "iap.preflight.unavailable" = "The subscription check is temporarily unavailable. Please try again later. No purchase was started.";
 "iap.support.account_conflict" = "Apple reported a successful purchase, but an account ownership conflict is preventing activation. Do not purchase again. Contact support with the reference below.";
@@ -1577,7 +1577,7 @@
 "pricing.day.SATURDAY" = "Saturday";
 "pricing.day.SUNDAY" = "Sunday";
 "pricing.headline" = "Choose the right model for you";
-"pricing.subtitle" = "Compare the capabilities and prices of LobsterAI text, image, and video models to find the right fit for your workflow.";
+"pricing.subtitle" = "Compare the capabilities and prices of WorkBot text, image, and video models to find the right fit for your workflow.";
 
 "pricing.current" = "Current";
 "pricing.range" = "%@ < Input ≤ %@ tokens";
@@ -1756,12 +1756,14 @@
 /* Help & Feedback */
 "help.title" = "Help & Feedback";
 "help.resources" = "Get Help";
-"help.manual" = "User Manual";
-"help.manual.description" = "Learn about WorkBot features and how to use them";
+"workbot.guide" = "Getting started";
+"workbot.guide.detail" = "Explore example tasks and instructions";
+"help.manual" = "WorkBot project guide";
+"help.manual.description" = "Read the WorkBot project guide on GitHub";
 "help.community" = "GitHub Issues";
 "help.community.description" = "View public issues and feature requests";
 "help.contact" = "Contact Us";
-"help.feedback.description" = "Tell us about issues you encounter and help improve WorkBot";
+"help.feedback.description" = "View and report issues on GitHub";
 "help.email" = "Contact Email";
 "help.email.description" = "Email us with other questions or partnership inquiries";
 "help.copy" = "Copy";
@@ -3010,7 +3012,7 @@
 "trial.hero.highlight" = "free";
 "trial.hero.subtitle" = "With";
 "trial.hero.credits" = "1,000 credits";
-"trial.benefits.title" = "LobsterAI Standard";
+"trial.benefits.title" = "WorkBot Standard";
 "trial.benefits.subtitle" = "Save up to 30% with select Chinese AI models";
 "trial.benefits.ppt" = "Create slides";
 "trial.benefits.excel" = "Edit Excel";
@@ -3034,7 +3036,7 @@
 "trial.campaign.consent_title" = "Review subscription terms";
 "trial.campaign.continue" = "Continue";
 "trial.campaign.agreement_hint" = "Please accept the subscription terms first.";
-"trial.eligibility" = "One trial per LobsterAI account across all platforms. Apple introductory offer eligibility also applies.";
+"trial.eligibility" = "One trial per WorkBot account across all platforms. Apple introductory offer eligibility also applies.";
 "trial.conditions" = "Try your selected plan free for 7 days and get 1,000 credits. Unused trial credits expire when the trial ends.";
 "trial.renewal" = "After your trial, the subscription renews automatically at %@ per month. %@";
 "trial.cancel" = "To avoid renewal, cancel in App Store subscriptions at least 24 hours before your trial ends.";

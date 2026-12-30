@@ -11,7 +11,7 @@ export { OPENROUTER_DECISIONS_URL, TYPESAFE_SYSTEM_ONE_URL } from '../../shared/
 
 // OpenRouter attributes requests to the calling app through these headers.
 const OPENROUTER_APP_REFERER = 'https://lobsterai.youdao.com';
-const OPENROUTER_APP_TITLE = 'LobsterAI';
+const OPENROUTER_APP_TITLE = 'WorkBot';
 
 export const DEFAULT_DECISION_TIMEOUT_MS = 30_000;
 const CONNECTION_TEST_TIMEOUT_MS = 20_000;

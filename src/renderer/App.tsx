@@ -57,13 +57,10 @@ import {
 import CoworkNativeQuestionModal from './components/cowork/CoworkNativeQuestionModal';
 import CoworkPermissionModal from './components/cowork/CoworkPermissionModal';
 import CoworkQuestionWizard from './components/cowork/CoworkQuestionWizard';
-import { DailyCheckInCelebrationHost } from './components/DailyCheckInCelebration';
 import { DshEmbeddedPluginView } from './components/dsh/DshEmbeddedPluginView';
 import EngineSoftNoticeBar from './components/dsh/EngineSoftNoticeBar';
 import { getDshPluginPanelKey } from './components/dsh/pluginViewModel';
 import ExpertPlazaView from './components/experts/ExpertPlazaView';
-import FeedbackDialog from './components/feedback/FeedbackDialog';
-import LaunchAdModal from './components/LaunchAdModal';
 import LibraryView from './components/library/LibraryView';
 import FirstRunLoginIntroduction from './components/login/FirstRunLoginIntroduction';
 import { MigrationReportModal } from './components/migration/MigrationReportModal';
@@ -77,7 +74,6 @@ import Sidebar from './components/Sidebar';
 import { SkillsAndConnectorsView, SkillsConnectorsSection } from './components/skillsAndConnectors';
 import SkinBackdrop, { SkinBackdropVariant } from './components/skin/SkinBackdrop';
 import SkinPresentationScope from './components/skin/SkinPresentationScope';
-import StartupCreditCampaign from './components/StartupCreditCampaign';
 import {
   APP_SHOW_TOAST_EVENT,
   type ToastEventDetail,
@@ -107,7 +103,7 @@ import {
   isUnnamedCustomProvider,
   ShortcutAction,
 } from './config';
-import { selectIsEnterpriseAccount } from './features/enterpriseAccount/selectors';
+import { WORKBOT_ISSUES_URL } from './constants/openSource';
 import { SkinProvider } from './providers/SkinProvider';
 import { agentService } from './services/agent';
 import { apiService } from './services/api';
@@ -261,7 +257,6 @@ const App: React.FC = () => {
   }, [accountGeneration]);
 
   const [showSettings, setShowSettings] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
   const [settingsOptions, setSettingsOptions] = useState<SettingsOpenOptions & { requestId: number }>({ requestId: 0 });
   const [mainView, setMainView] = useState<MainView>(MainView.Cowork);
   const [activePluginPanel, setActivePluginPanel] = useState<DshEmbeddedPluginTarget | null>(null);
@@ -303,12 +298,8 @@ const App: React.FC = () => {
   const [currentAppVersion, setCurrentAppVersion] = useState<string | null>(null);
   const [whatsNewInfo, setWhatsNewInfo] = useState<AppUpdateInfo | null>(null);
   const [showUpdateInstallConfirm, setShowUpdateInstallConfirm] = useState(false);
-  const [isUpdateCardExpanded, setIsUpdateCardExpanded] = useState(false);
   const [isUserInitiatedUpdateFlowActive, setIsUserInitiatedUpdateFlowActive] = useState(false);
   const [privacyAgreed, setPrivacyAgreed] = useState<boolean | null>(null);
-  // Start blocked on mount so secondary startup pop-ups wait until LaunchAdModal
-  // finishes its initial eligibility check (or settles via its guard timer).
-  const [isLaunchAdBlocking, setIsLaunchAdBlocking] = useState(true);
   const [isNewUserOnboardingDismissed, setIsNewUserOnboardingDismissed] = useState(false);
   const [enterpriseConfig, setEnterpriseConfig] = useState<{
     ui?: Record<string, 'hide' | 'disable' | 'readonly'>;
@@ -339,7 +330,6 @@ const App: React.FC = () => {
   const authIsLoggedIn = useSelector((state: RootState) => state.auth.isLoggedIn);
   const authSessionStatus = useSelector((state: RootState) => state.auth.sessionStatus);
   const authAccessState = useSelector((state: RootState) => state.auth.accessState);
-  const isEnterpriseAccount = useSelector(selectIsEnterpriseAccount);
   const isWindows = window.electron.platform === 'win32';
   const [minimizedPermissionIds, setMinimizedPermissionIds] = useState<string[]>([]);
   const isPendingPermissionMinimized = pendingPermission
@@ -725,7 +715,6 @@ const App: React.FC = () => {
     if (isForcedLoginBlocked) {
       workspaceServicesBootstrappedRef.current = false;
       setShowSettings(false);
-      setShowFeedback(false);
     }
   }, [isForcedLoginBlocked]);
 
@@ -1588,7 +1577,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (isAuthGateRestricted || event.repeat || event.defaultPrevented || showFeedback || isShortcutInputActive()) return;
+      if (isAuthGateRestricted || event.repeat || event.defaultPrevented || isShortcutInputActive()) return;
 
       const { shortcuts } = configService.getConfig();
       const activeShortcuts = {
@@ -1798,7 +1787,6 @@ const App: React.FC = () => {
     isUpdateInteractionBlocked,
     mainView,
     isPermissionModalOpen,
-    showFeedback,
     showSettings,
     showUpdateModal,
   ]);
@@ -1815,7 +1803,6 @@ const App: React.FC = () => {
         isAuthGateRestricted
         || mainView !== MainView.Cowork
         || showSettings
-        || showFeedback
         || showUpdateModal
         || isPermissionModalOpen
         || isUpdateInteractionBlocked
@@ -1824,7 +1811,7 @@ const App: React.FC = () => {
     };
     window.addEventListener('mouseup', handleMouseUp);
     return () => window.removeEventListener('mouseup', handleMouseUp);
-  }, [isAuthGateRestricted, isPermissionModalOpen, isUpdateInteractionBlocked, mainView, showFeedback, showSettings, showUpdateModal]);
+  }, [isAuthGateRestricted, isPermissionModalOpen, isUpdateInteractionBlocked, mainView, showSettings, showUpdateModal]);
 
   // Listen for toast events from child components
   useEffect(() => {
@@ -1931,7 +1918,7 @@ const App: React.FC = () => {
   }, [handleShowSettings]);
 
   useEffect(() => {
-    const openFeedback = () => setShowFeedback(true);
+    const openFeedback = () => { void window.electron.shell.openExternal(WORKBOT_ISSUES_URL); };
     window.addEventListener(FeedbackUiEvent.Open, openFeedback);
     return () => window.removeEventListener(FeedbackUiEvent.Open, openFeedback);
   }, []);
@@ -2149,9 +2136,7 @@ const App: React.FC = () => {
   // surface so they never stack on top of another dialog.
   const isWhatsNewVisible = whatsNewInfo !== null
     && privacyAgreed === true
-    && !isLaunchAdBlocking
     && !showSettings
-    && !showFeedback
     && !showUpdateModal
     && !showUpdateInstallConfirm
     && !isPermissionModalOpen
@@ -2159,7 +2144,6 @@ const App: React.FC = () => {
     && !shouldShowNewUserOnboarding
     && !isAuthGateRestricted;
   const isOverlayActive = showSettings
-    || showFeedback
     || showUpdateModal
     || showUpdateInstallConfirm
     || isPermissionModalOpen
@@ -2176,20 +2160,19 @@ const App: React.FC = () => {
   useEffect(() => ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC ? ownershipBatchService.start() : undefined, []);
 
   useEffect(() => {
-    if (pendingRemoteControl === null || isOverlayActive || isLaunchAdBlocking || sidebarBatchMode || !isInitialized) return;
+    if (pendingRemoteControl === null || isOverlayActive || sidebarBatchMode || !isInitialized) return;
     if (pendingRemoteControl === accountGeneration) {
       setIsSidebarCollapsed(false);
       setRemoteControlGeneration(accountGeneration);
     }
     setPendingRemoteControl(null);
-  }, [pendingRemoteControl, accountGeneration, isOverlayActive, isLaunchAdBlocking, sidebarBatchMode, isInitialized]);
+  }, [pendingRemoteControl, accountGeneration, isOverlayActive, sidebarBatchMode, isInitialized]);
 
   useEffect(() => {
     const summary = legacySummarySnapshot.summary;
     if (
       privacyAgreed !== true
       || isOverlayActive
-      || isLaunchAdBlocking
       || sidebarBatchMode
       || !isInitialized
       || !summary?.shouldPrompt
@@ -2210,7 +2193,6 @@ const App: React.FC = () => {
   }, [
     privacyAgreed,
     isOverlayActive,
-    isLaunchAdBlocking,
     sidebarBatchMode,
     isInitialized,
     legacySummarySnapshot.summary,
@@ -2230,7 +2212,6 @@ const App: React.FC = () => {
       updateState={appUpdateState}
       onUpdate={handleConfirmUpdate}
       onShowDetails={handleOpenUpdateModal}
-      onExpandedChange={setIsUpdateCardExpanded}
     />
   ) : null;
   const canUseWindowsTopBarActions = isInitialized
@@ -2394,15 +2375,6 @@ const App: React.FC = () => {
         <OwnershipHost onOpenTask={handleOpenOwnershipTask} />
         <LegacyHistorySyncModal onOpenTask={handleOpenLegacyTask} />
       </>}
-      <LaunchAdModal
-        enabled={privacyAgreed === true && !isOverlayActive}
-        onBlockingChange={setIsLaunchAdBlocking}
-      />
-      <StartupCreditCampaign
-        enabled={privacyAgreed === true && !isEnterpriseAccount}
-        deferred={isLaunchAdBlocking}
-      />
-      <DailyCheckInCelebrationHost />
       {windowsStandaloneTitleBar}
       <div
         className="relative flex flex-1 min-h-0 overflow-hidden"
@@ -2415,7 +2387,7 @@ const App: React.FC = () => {
           remoteControlOpen={remoteControlGeneration === accountGeneration}
           onRemoteControlOpenChange={handleRemoteControlOpen}
           onBatchModeChange={setSidebarBatchMode}
-          remoteControlBlocked={isOverlayActive || isLaunchAdBlocking}
+          remoteControlBlocked={isOverlayActive}
           activeView={mainView}
           onShowCowork={handleShowCowork}
           onShowScheduledTasks={handleShowScheduledTasks}
@@ -2433,7 +2405,6 @@ const App: React.FC = () => {
           onTaskFilterChange={handleTaskFilterChange}
           onWidthChange={setSidebarWidth}
           updateNotice={!isSidebarCollapsed && !isUpdateInteractionBlocked ? updateCard : null}
-          hideAdBanner={isUpdateCardExpanded}
           hideLogin={enterpriseConfig?.ui?.login === 'hide'}
         />
         <div className="flex-1 min-w-0">
@@ -2528,7 +2499,7 @@ const App: React.FC = () => {
       </div>
 
       <EngineSoftNoticeBar
-        suspended={showSettings || showFeedback || showUpdateModal || showUpdateInstallConfirm || isPermissionModalOpen || isAuthGateRestricted || isWhatsNewVisible}
+        suspended={showSettings || showUpdateModal || showUpdateInstallConfirm || isPermissionModalOpen || isAuthGateRestricted || isWhatsNewVisible}
       />
 
       <MigrationReportModal />
@@ -2547,7 +2518,6 @@ const App: React.FC = () => {
           enterpriseConfig={enterpriseConfig}
         />
       )}
-      {showFeedback && <FeedbackDialog onClose={() => setShowFeedback(false)} />}
       {showUpdateModal && updateInfo && (
         <AppUpdateModal
           updateState={appUpdateState}

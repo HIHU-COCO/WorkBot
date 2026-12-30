@@ -263,8 +263,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         override fun component2(): (LoginUser?) -> Unit = { value = it }
     }
     private var profileLoginReturn: Pair<String, Screen>? = null
-    private var checkInLoginEnvironment: EnvironmentScope? = null
-    private var checkInLoginReturnRevision by mutableStateOf(0)
     private val feedbackState: FeedbackState by viewModels()
     private fun createProfileHttp() = HttpProfileService(tokenProvider = { owner, credentials, force, rejected ->
         val accountSession = com.youdao.lobsterai.auth.AuthSession(
@@ -1364,9 +1362,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                 else -> Unit
             }
         }
-        LaunchedEffect(checkInLoginReturnRevision) {
-            if (checkInLoginReturnRevision > 0 && screen == Screen.HOME && user != null) drawerState.open()
-        }
         var drawerNavigationPending by remember { mutableStateOf(false) }
         val readClient = remoteClient
         LaunchedEffect(Unit) {
@@ -1478,18 +1473,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                 }
             }
         }
-        val checkInState = remember(account?.ownerId, environment, sessionGeneration) {
-            account?.takeIf { it.enterpriseId == null }?.let { owner ->
-                val current = { LoginGateway.sessionGeneration() == sessionGeneration &&
-                    user?.ownerId == owner.ownerId && AppConfiguration.capture() === environment }
-                DailyCheckInState(DailyCheckInService(token = { force, rejected ->
-                    LoginGateway.businessAccessToken(applicationContext, owner,
-                        LoginGateway.currentSession(applicationContext), force, rejected)
-                }, environment = environment, isCurrent = current), isCurrent = current)
-            }
-        }
-        DisposableEffect(checkInState) { onDispose { checkInState?.invalidate() } }
-        HomeDailyCheckInFeedback(checkInState, true, languageStore.language)
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
@@ -1643,7 +1626,7 @@ class MainActivity : AdaptiveOrientationActivity() {
             onDragStarted = { focusManager.clearFocus(); keyboardController?.hide(); cancelVoiceInput() },
             drawerContent = {
                 androidx.compose.runtime.key(user?.ownerId) {
-                    DrawerContent(isActive = drawerState.isOpenAndSettled, checkInState = checkInState, claimScope = scope) { captureSearch, destination ->
+                    DrawerContent { captureSearch, destination ->
                         if (drawerState.isOpenAndSettled && !drawerNavigationPending) {
                             drawerNavigationPending = true
                             focusManager.clearFocus()
@@ -1717,7 +1700,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                                         }
                                     } else LaunchedEffect(Unit) { agentSettingsRequest = null; screen = Screen.HOME }
                                 }
-                                Screen.HOME -> HomeScreen(openDrawer, !drawerState.isOpen, checkInState, scope, promotions,
+                                Screen.HOME -> HomeScreen(openDrawer, !drawerState.isOpen, promotions,
                                     availableVersion?.takeIf { !updateDismissed && drawerState.isClosedAndSettled &&
                                         !openHistoryDrawer && !drawerNavigationPending }) { updateDismissed = true }
                                 Screen.SCHEDULES -> if (cloudWorkspace != null) {
@@ -1956,8 +1939,7 @@ class MainActivity : AdaptiveOrientationActivity() {
     }
 
     @Composable
-    private fun DrawerContent(isActive: Boolean, checkInState: DailyCheckInState?,
-        claimScope: kotlinx.coroutines.CoroutineScope, navigate: (Boolean, () -> Unit) -> Unit) {
+    private fun DrawerContent(navigate: (Boolean, () -> Unit) -> Unit) {
         fun navigateFromDrawer(captureSearch: Boolean = false, action: () -> Unit) = navigate(captureSearch) {
             val previousEntry = analyticsNavigationEntry
             analyticsNavigationEntry = "drawer"
@@ -2070,20 +2052,13 @@ class MainActivity : AdaptiveOrientationActivity() {
                 )
             },
             account = {
-                DailyCheckInAccountRow(
+                DrawerAccountRow(
                     name = profileContent?.takeIf { user != null && profileOwnerId == user?.userId }?.displayName
                         ?: user?.maskedDisplayName ?: t("登录"),
                     subtitle = if (user == null) t("登录后同步任务") else drawerPlanName(),
                     avatarUrl = profileContent?.takeIf { profileOwnerId == account?.userId }?.avatarUrl ?: account?.avatarUrl,
-                    state = checkInState, signedIn = account != null, isActive = isActive, language = languageStore.language,
-                    ownsState = false, claimScope = claimScope,
-                    onLogin = { navigateFromDrawer {
-                        checkInLoginEnvironment = AppConfiguration.capture()
-                        profileLoginReturn = null
-                        screen = Screen.LOGIN_METHOD
-                    } },
-                    onBalanceChanged = { if (user?.ownerId == account?.ownerId) account?.let(::reloadProfile) },
-                    onAccount = { navigateFromDrawer {
+                    signedIn = account != null, settingsLabel = storageText("设置", "Settings", languageStore.language),
+                    onClick = { navigateFromDrawer {
                         profileReturnScreen = screen
                         usageReturnScreen = screen
                         val team = user?.enterpriseId != null
@@ -2305,8 +2280,7 @@ class MainActivity : AdaptiveOrientationActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, checkInState: DailyCheckInState?,
-        claimScope: kotlinx.coroutines.CoroutineScope, promotions: MobilePromotions, pendingUpdate: String?, dismissUpdate: () -> Unit) {
+    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, promotions: MobilePromotions, pendingUpdate: String?, dismissUpdate: () -> Unit) {
         var editing by remember { mutableStateOf(false) }
         val homeDensity = LocalDensity.current
         val homeImeInsets = WindowInsets.ime
@@ -2386,14 +2360,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                     AppAnalytics.record(RLogAction.RECOMMENDATION, "operation" to "open_category", "recommendation_id" to capability.id)
                     selectedRecommendation = capability
                 }
-                val owner = user
-                HomeDailyCheckInBanner(checkInState, isActive, languageStore.language, claimScope,
-                    modifier = Modifier.padding(top = 12.dp), ownerId = owner?.ownerId,
-                    onLogin = {
-                        profileLoginReturn = null
-                        screen = Screen.LOGIN_METHOD
-                    },
-                    onBalanceChanged = { if (owner != null && user?.ownerId == owner.ownerId) reloadProfile(owner) })
             }
         }
         if (pendingUpdate != null && readForeground && LocalPageTransitionReady.current &&
@@ -6085,11 +6051,7 @@ class MainActivity : AdaptiveOrientationActivity() {
     private fun ProfileHelpScreen() {
         PageScaffold(feedbackText("帮助与反馈", "Help & Feedback", languageStore.language), onBack = ::back,
             centered = true, compactProfileHeader = true) { modifier ->
-            HelpFeedbackScreen(languageStore.language, modifier, onFeedback = {
-                feedbackState.configure(user?.ownerId)
-                FeedbackDiagnostics.record(DiagnosticEvent.FEEDBACK_OPENED)
-                requireLogin(Screen.PROFILE_FEEDBACK)
-            })
+            HelpFeedbackScreen(languageStore.language, modifier)
         }
     }
 
@@ -6321,7 +6283,6 @@ class MainActivity : AdaptiveOrientationActivity() {
             screen = Screen.LOGIN_METHOD
         }
         AndroidAttribution.observe(this, user?.ownerId)
-        checkInLoginEnvironment = null
         resetTestModeUnlock()
         cancelVoiceInput()
         voiceInputInstance = null
@@ -6506,7 +6467,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         loginConsentPrompt.value = false
         profileLoginReturn = null
         scheduleAfterLogin = false
-        checkInLoginEnvironment = null
         screen = Screen.HOME
     }
 
@@ -13684,8 +13644,6 @@ class MainActivity : AdaptiveOrientationActivity() {
             else profileLoginReturn?.takeIf { target -> target.first == account.ownerId }?.second ?: Screen.HOME
         scheduleAfterLogin = false
         profileLoginReturn = null
-        if (checkInLoginEnvironment === AppConfiguration.capture()) checkInLoginReturnRevision++
-        checkInLoginEnvironment = null
     }
 
     private fun clearSignedInState(logoutProvider: Boolean = true, manualLogout: Boolean = false) {
@@ -13701,7 +13659,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         searchReturnScreen = Screen.HOME
         taskSearchState = TaskSearchState()
         searchEntry++
-        checkInLoginEnvironment = null
         mediaPermissionNotice = null
         AppAnalytics.record(RLogAction.AUTH, "operation" to "clear_session")
         cancelVoiceInput()

@@ -106,7 +106,7 @@
 "profile.about.title" = "关于 WorkBot";
 "profile.about.source_code" = "开源地址";
 "profile.about.license" = "开源协议";
-"profile.about.license_mit" = "MIT 协议";
+"profile.about.license_mit" = "第三方许可声明";
 "profile.about.open_source.title" = "查看 WorkBot 项目源码";
 "profile.about.open_source.prompt" = "如果它帮到了你，欢迎到 GitHub 点个 Star，也欢迎 Fork 一起共建。";
 "profile.about.open_source.star" = "Star";
@@ -879,7 +879,7 @@
 "iap.restore.loading" = "正在恢复购买...";
 "iap.restore.success" = "已恢复有效订阅";
 "iap.restore.active_with_history" = "已确认当前 Apple 订阅有效。之前的购买记录仍待核实。";
-"iap.restore.account_active" = "当前 Apple 账号没有可恢复的有效订阅。你的 LobsterAI 会员权益仍然有效。";
+"iap.restore.account_active" = "当前 Apple 账号没有可恢复的有效订阅。你的 WorkBot 会员权益仍然有效。";
 "iap.restore.empty" = "暂无有效订阅";
 "iap.restore.failed_title" = "恢复购买失败";
 "iap.restore.failed" = "暂时无法确认订阅状态，请稍后重试。";
@@ -887,7 +887,7 @@
 "iap.manage" = "管理 Apple 订阅";
 "iap.support.retry" = "该交易需要人工核实，处理后请点击恢复购买重试。";
 "iap.support.copy" = "复制客服核实编号";
-"iap.support.help" = "请通过 LobsterAI 官方客服渠道提供此编号。处理完成后可点击恢复购买重试，请勿再次付款。";
+"iap.support.help" = "请通过 WorkBot 官方客服渠道提供此编号。处理完成后可点击恢复购买重试，请勿再次付款。";
 "iap.preview.notice" = "当前为套餐预览，实际商品、价格及权益以开通时展示为准。";
 
 "暂时无法加载会话" = "暂时无法加载会话";
@@ -1007,8 +1007,8 @@
 "iap.conflict.in_progress" = "订阅支付正在处理中，请稍后重新检查，避免重复付款。";
 "iap.conflict.payment" = "存在需要人工核对的订阅付款，请联系客服确认，避免重复付款。";
 "iap.conflict.recheck" = "重新检查";
-"iap.change.multiple_apple_plans" = "你的 LobsterAI 账号已享有%1$@，并关联了多笔有效的 Apple 订阅。打开 Apple 可查看或更改当前 Apple 账户的订阅。";
-"iap.change.separate_apple_plan" = "你的 LobsterAI 账号已享有%1$@。当前 Apple 账户订阅的是%2$@，可在 Apple 查看或更改这笔订阅。";
+"iap.change.multiple_apple_plans" = "你的 WorkBot 账号已享有%1$@，并关联了多笔有效的 Apple 订阅。打开 Apple 可查看或更改当前 Apple 账户的订阅。";
+"iap.change.separate_apple_plan" = "你的 WorkBot 账号已享有%1$@。当前 Apple 账户订阅的是%2$@，可在 Apple 查看或更改这笔订阅。";
 "iap.conflict.manage_apple" = "管理 Apple 订阅";
 
 /* Checkout stages share the existing primary action and restore link. */
@@ -1115,7 +1115,7 @@
 "devices.management.retireHint" = "移除电脑登记及所有手机授权。再次使用需在电脑端重新登记。";
 
 /* Conversation error card */
-"remote.error.lobsterPlan" = "LobsterAI 套餐";
+"remote.error.lobsterPlan" = "WorkBot 套餐";
 "remote.error.model" = "模型：%@";
 "remote.error.details" = "技术详情";
 "remote.error.expanded" = "已展开";
@@ -1296,11 +1296,11 @@
 "consent.welcome" = "欢迎使用 WorkBot";
 "consent.introduction" = "感谢您选择 WorkBot。我们重视您的隐私与个人信息安全。";
 "consent.read" = "开始使用前，请阅读并了解";
-"consent.agreement" = "《LobsterAI服务协议》";
-"consent.privacy" = "《LobsterAI个人信息处理规则》";
+"consent.agreement" = "《账号服务提供方协议》";
+"consent.privacy" = "《账号服务提供方隐私政策》";
 "consent.and" = "与";
 "consent.period" = "。";
-"consent.details" = "这两份文件介绍了 LobsterAI 的服务内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。";
+"consent.details" = "这两份文件介绍了账号服务的内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。";
 "consent.authorization" = "点击“同意”，表示您接受上述协议与政策，并同意我们在提供基本服务所必需的范围内处理您的个人信息。涉及额外的信息处理或设备权限时，我们会在您使用相应功能前说明用途，并另行征求您的同意。";
 "consent.decline" = "不同意";
 "consent.accept" = "同意";
@@ -1498,7 +1498,7 @@
 "iap.preflight.history_rejected" = "有一笔 Apple 购买记录未能通过验证。请尝试恢复购买，如仍有问题请联系客服。本次尚未发起付款。";
 "iap.preflight.history_limit" = "Apple 订阅记录暂时无法完成检查，请联系客服。尚未发起购买。";
 "iap.preflight.recheck" = "订阅信息已变化或检查已过期，请重新点击订阅。尚未发起购买。";
-"iap.preflight.account_conflict" = "此 Apple 订阅已关联其他 LobsterAI 账号，请使用原账号或联系客服。尚未发起购买。";
+"iap.preflight.account_conflict" = "此 Apple 订阅已关联其他 WorkBot 账号，请使用原账号或联系客服。尚未发起购买。";
 "iap.preflight.review_required" = "暂时无法确认 Apple 订阅的账号归属。可点「恢复购买」同步订阅记录。如仍无法确认，请联系客服。尚未发起购买。";
 "iap.preflight.unavailable" = "暂时无法检查订阅，请稍后重试。尚未发起购买。";
 "iap.support.account_conflict" = "Apple 已返回购买成功，但订阅账号归属存在冲突，暂未开通权益。请勿重复购买，请联系客服并提供支持编号。";
@@ -1577,7 +1577,7 @@
 "pricing.day.SATURDAY" = "周六";
 "pricing.day.SUNDAY" = "周日";
 "pricing.headline" = "选择适合你的模型";
-"pricing.subtitle" = "对比 LobsterAI 提供的文本、图片、视频模型的能力与价格，帮你快速匹配你的工作流";
+"pricing.subtitle" = "对比 WorkBot 提供的文本、图片、视频模型的能力与价格，帮你快速匹配你的工作流";
 
 "pricing.current" = "当前";
 "pricing.range" = "%@ < 输入 ≤ %@ tokens";
@@ -1756,12 +1756,14 @@
 /* Help & Feedback */
 "help.title" = "帮助与反馈";
 "help.resources" = "获取帮助";
-"help.manual" = "用户手册";
-"help.manual.description" = "了解 WorkBot 的功能与使用方法";
+"workbot.guide" = "入门指南";
+"workbot.guide.detail" = "浏览任务示例和使用方法";
+"help.manual" = "WorkBot 项目说明";
+"help.manual.description" = "在 GitHub 阅读 WorkBot 项目说明和使用文档";
 "help.community" = "项目交流";
 "help.community.description" = "查看公开问题和改进建议";
 "help.contact" = "联系我们";
-"help.feedback.description" = "告诉我们遇到的问题，帮助 WorkBot 做得更好";
+"help.feedback.description" = "在 GitHub Issues 查看问题或提交反馈";
 "help.email" = "联系邮箱";
 "help.email.description" = "其他问题或合作咨询，欢迎来信";
 "help.copy" = "复制";
@@ -3010,7 +3012,7 @@
 "trial.hero.highlight" = "免费";
 "trial.hero.subtitle" = "含";
 "trial.hero.credits" = "1,000 积分";
-"trial.benefits.title" = "LobsterAI 标准版权益";
+"trial.benefits.title" = "WorkBot 标准版权益";
 "trial.benefits.subtitle" = "支持国内顶级模型，部分模型低至 7 折";
 "trial.benefits.ppt" = "制作 PPT";
 "trial.benefits.excel" = "处理 Excel";
@@ -3034,7 +3036,7 @@
 "trial.campaign.consent_title" = "请确认订阅协议";
 "trial.campaign.continue" = "继续开通";
 "trial.campaign.agreement_hint" = "请先勾选订阅协议";
-"trial.eligibility" = "每个 LobsterAI 账号在各端合计只能试用 1 次，还需符合 Apple 首购优惠条件。";
+"trial.eligibility" = "每个 WorkBot 账号在各端合计只能试用 1 次，还需符合 Apple 首购优惠条件。";
 "trial.conditions" = "免费试用所选套餐 7 天，获赠 1000 积分。试用结束时，未用完的体验积分自动失效。";
 "trial.renewal" = "免费试用结束后按 %@/月自动续订。%@";
 "trial.cancel" = "如不续订，请至少在试用结束前 24 小时前往 App Store 订阅管理取消。";

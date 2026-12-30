@@ -211,7 +211,7 @@ export function scheduledImDeliveryInstruction(
   }
   const channelLabel = platform === RetainedImPlatform.Weixin ? 'WeChat (微信 ClawBot)' : platform;
   const parts = [
-    `LobsterAI will automatically deliver your final reply to the configured ${channelLabel} chat.`,
+    `WorkBot will automatically deliver your final reply to the configured ${channelLabel} chat.`,
     'Write the result directly. Do not use a script, send tool, or webhook to post it to this chat.',
   ];
   if (canDeliverImFiles(platform)) {
