@@ -37,6 +37,10 @@ const builderHooks = repoFile('scripts/electron-builder-hooks.cjs');
 const packageScripts = (JSON.parse(repoFile('package.json')) as { scripts: Record<string, string> })
   .scripts;
 const electronBuilderConfig = JSON.parse(repoFile('electron-builder.json')) as {
+  productName: string;
+  appId: string;
+  extraMetadata?: { author?: { name?: string } };
+  protocols?: Array<{ name: string; schemes: string[] }>;
   files?: Array<string | { from?: string; to?: string }>;
   extraResources?: Array<string | { from?: string; to?: string }>;
   win?: { extraResources?: Array<string | { from?: string; to?: string }> };
@@ -66,6 +70,16 @@ const classifyFreshTarget = ({
 };
 
 describe('Windows installer hardening contracts', () => {
+  test('shows the WorkBot publisher and keeps the installed app and callback identities', () => {
+    expect(electronBuilderConfig.productName).toBe('WorkBot');
+    expect(electronBuilderConfig.extraMetadata?.author?.name).toBe(electronBuilderConfig.productName);
+    expect(electronBuilderConfig.appId).toBe('com.lobsterai.app');
+    expect(electronBuilderConfig.protocols).toContainEqual({ name: 'WorkBot', schemes: ['lobsterai'] });
+    expect(electronBuilderConfig.extraResources).toContainEqual({
+      from: 'THIRD_PARTY_NOTICES', to: 'licenses/THIRD_PARTY_NOTICES',
+    });
+  });
+
   test('can force channel double-click installs into silent mode before init logging', () => {
     const start = installerInclude.indexOf('!macro customInit');
     const end = installerInclude.indexOf('!macroend', start);
