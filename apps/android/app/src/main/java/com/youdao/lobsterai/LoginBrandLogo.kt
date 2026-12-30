@@ -61,7 +61,7 @@ private fun pulse(running: Boolean, duration: Int): State<Float> {
 internal fun LoginBrandLogo(modifier: Modifier, running: Boolean = false, halo: Boolean = false) {
     val progress by pulse(running && halo, 3200)
     val dark = isLobsterInDarkTheme()
-    val shadow = if (dark) Color(0xFFFF6B4D) else Color(0xFFE7421A)
+    val shadow = if (dark) Color(0xFF72B4FF) else Color(0xFF296AE4)
     val shape = RoundedCornerShape(28)
     Image(painterResource(R.drawable.launch_logo), null, modifier.drawBehind {
         if (halo) {

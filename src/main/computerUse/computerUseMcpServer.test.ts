@@ -15,7 +15,7 @@ const originalResourcesPath = process.resourcesPath;
 vi.mock('electron', () => ({
   app: {
     getAppPath: vi.fn(() => process.cwd()),
-    getName: vi.fn(() => 'LobsterAI'),
+    getName: vi.fn(() => 'WorkBot'),
     getPath: vi.fn((name: string) => (name === 'userData' ? TEST_USER_DATA : '')),
     isPackaged: false,
   },
@@ -317,9 +317,9 @@ describe('resolveComputerUseRuntimePaths', () => {
     expect(server?.env?.[ComputerUseMcpEnv.LogLevel]).toBe('info');
     expect(server?.env?.[ComputerUseMcpEnv.LogRetentionDays]).toBe('7');
     expect(server?.env?.[ComputerUseMcpEnv.Locale]).toBe('zh');
-    expect(server?.env?.[ComputerUseMcpEnv.SelfAppName]).toBe('LobsterAI');
+    expect(server?.env?.[ComputerUseMcpEnv.SelfAppName]).toBe('WorkBot');
     expect(server?.env?.[ComputerUseMcpEnv.HostInfoUrl]).toBe(HOST_INFO_URL);
-    expect(config.strings?.usingComputer).toBe('WorkBot正在使用你的电脑');
+    expect(config.strings?.usingComputer).toBe('WorkBot 正在使用你的电脑');
     expect(config.strings?.escToCancel).toBe('按 Esc 取消');
   });
 

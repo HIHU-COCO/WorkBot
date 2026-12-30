@@ -58,12 +58,12 @@ class RLogPrivacyScreenTest {
             prefs.edit().remove(RLogPreferences.KEY).commit()
             instrumentation.runOnMainSync { language.select(AppLanguagePreference.SIMPLIFIED_CHINESE) }
             activity = launch()
-            var toggle = switch("帮助改进 LobsterAI")
+            var toggle = switch("帮助改进 WorkBot")
             assertTrue(toggle.isChecked)
             val bounds = Rect().also(toggle::getBoundsInScreen)
             assertTrue(bounds.height() >= (48 * context.resources.displayMetrics.density).toInt())
             visible { it.text?.toString() == "允许发送基础使用统计，帮助我们改进功能体验。不会上传对话内容、文件内容或 API Key。" }
-            toggle = switch("帮助改进 LobsterAI")
+            toggle = switch("帮助改进 WorkBot")
             assertTrue(toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             instrumentation.waitForIdleSync()
             assertFalse(RLogPreferences.create(context).enabled)
@@ -72,7 +72,7 @@ class RLogPrivacyScreenTest {
             instrumentation.waitForIdleSync()
             instrumentation.runOnMainSync { language.select(AppLanguagePreference.ENGLISH) }
             activity = launch()
-            toggle = switch("Help improve LobsterAI")
+            toggle = switch("Help improve WorkBot")
             assertFalse(toggle.isChecked)
             visible { it.text?.toString() == "Allow basic usage analytics to help improve the product. Chat content, file content, and API keys are not uploaded." }
             val screenshot = automation.takeScreenshot()
@@ -80,7 +80,7 @@ class RLogPrivacyScreenTest {
                 screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
             }
             screenshot.recycle()
-            toggle = switch("Help improve LobsterAI")
+            toggle = switch("Help improve WorkBot")
             assertTrue(toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK))
             instrumentation.waitForIdleSync()
             assertTrue(RLogPreferences.create(context).enabled)

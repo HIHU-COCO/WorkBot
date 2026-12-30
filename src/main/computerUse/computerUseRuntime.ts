@@ -122,7 +122,7 @@ export const ComputerUseHelperStrings = {
   zh: {
     locale: 'zh-CN',
     escToCancel: '按 Esc 取消',
-    usingComputer: 'WorkBot正在使用你的电脑',
+    usingComputer: 'WorkBot 正在使用你的电脑',
     stopped: '已停止电脑操作',
   },
   en: {

@@ -1,3 +1,5 @@
+<img src="public/logo.png" alt="" width="88" height="88" />
+
 # WorkBot
 
 **AI Office Agent - from tasks to results.**
@@ -8,7 +10,7 @@ WorkBot is our office-agent project for task planning, tool execution, document 
 
 ## Current codebase
 
-This initial import is based on LobsterAI **2026.12.25** (upstream commit `9b71ed3`). It includes the desktop agent, office-document capabilities, skills, MCP integration, and companion-client sources inherited from that project. The desktop display name and project package now use WorkBot. Internal compatibility identifiers, existing artwork, and upstream service integrations are retained.
+This initial import is based on LobsterAI **2026.12.25** (upstream commit `9b71ed3`). It includes the desktop agent, office-document capabilities, skills, MCP integration, and companion-client sources inherited from that project. The desktop name, app icons and package use WorkBot. Internal compatibility identifiers and upstream service integrations are retained.
 
 ## Develop locally
 
@@ -23,6 +25,10 @@ On Windows, you can also run [Start-WorkBot.cmd](Start-WorkBot.cmd) after instal
 
 The original setup, architecture, and build instructions are preserved below as upstream reference documentation. Its release links refer to upstream distributions.
 
+### Generate application icons
+
+The source artwork is in [build/icons](build/icons), starting with [workbot.svg](build/icons/workbot.svg). With `sharp` available locally or in the prepared DSH runtime, run `npm run generate:workbot-icons` to rebuild desktop and mobile icons. Append `-- --desktop` or `-- --mobile` to target a single platform group.
+
 ## Licensing
 
 The inherited code retains its original terms. The complete upstream copyright and MIT license are preserved in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES); [LICENSE](LICENSE) points to that notice. This import does not designate MIT as a blanket license for future WorkBot-specific original additions. Other dependency notices continue to apply.
@@ -31,8 +37,6 @@ The inherited code retains its original terms. The complete upstream copyright a
 <summary>Upstream reference documentation - LobsterAI</summary>
 
 <div align="center">
-
-<img src="public/logo.png" alt="LobsterAI logo" width="88" />
 
 # LobsterAI
 

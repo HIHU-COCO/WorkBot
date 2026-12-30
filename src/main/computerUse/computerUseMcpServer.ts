@@ -249,7 +249,7 @@ const askUserUrl = requireEnv('LOBSTER_COMPUTER_USE_ASKUSER_URL');
 const bridgeSecret = requireEnv('LOBSTER_MCP_BRIDGE_SECRET');
 const helperStateHome = requireEnv('LOBSTER_COMPUTER_USE_HOME');
 const locale = String(env.LOBSTER_COMPUTER_USE_LOCALE || 'zh').toLowerCase().startsWith('en') ? 'en' : 'zh';
-const selfAppName = String(env.LOBSTER_COMPUTER_USE_SELF_APP || 'LobsterAI').trim();
+const selfAppName = String(env.LOBSTER_COMPUTER_USE_SELF_APP || 'WorkBot').trim();
 const hostIpcSocket = String(env.LOBSTERAI_HOST_IPC_SOCKET || '').trim();
 const explicitHostPid = Number(env.LOBSTER_COMPUTER_USE_HOST_PID || '');
 const hostInfoUrl = String(env.LOBSTER_COMPUTER_USE_HOST_INFO_URL || '').trim();
@@ -312,7 +312,7 @@ async function readSelfPid() {
     const pid = Number((await response.json())?.pid);
     return Number.isInteger(pid) && pid > 0 ? pid : null;
   } catch (error) {
-    console.error('[computer-use] could not read the LobsterAI process id, matching LobsterAI by name only: '
+    console.error('[computer-use] could not read the WorkBot process id, matching WorkBot by name only: '
       + (error instanceof Error ? error.message : String(error)));
     return null;
   }
@@ -434,7 +434,9 @@ function isSelfApp(label, pid) {
   if (selfPid && Number(pid) === selfPid) {
     return true;
   }
-  return Boolean(selfAppName) && appKey(label) === appKey(selfAppName);
+  // Keep both process names protected when an upgraded helper cannot resolve the host PID.
+  const key = appKey(label);
+  return key === 'workbot' || key === 'lobsterai' || (Boolean(selfAppName) && key === appKey(selfAppName));
 }
 
 function rememberWindows(windows) {

@@ -206,7 +206,7 @@ export struct DeviceSetup {
   }
   private async share(): Promise<void> {
     const data = new systemShare.SharedData({utd:'general.plain-text',
-      content:this.tr('在电脑浏览器打开 WorkBot 官网，查看手机连接指南：')+' '+website});
+      content:this.tr('在电脑上打开 WorkBot 主页，查看安装和使用说明：')+' '+website});
     try {
       await new systemShare.ShareController(data).show(this.getUIContext().getHostContext() as common.UIAbilityContext,{});
     } catch (_) { this.getUIContext().getPromptAction().showToast({message:this.tr('分享失败')}); }
@@ -255,7 +255,7 @@ export struct DeviceSetup {
       Button({type:ButtonType.Normal,stateEffect:false}) {
         Row({space:8}) {
           this.glyph($r('app.media.device_share'),16,$r('app.color.primary_action_text'))
-          Text(this.tr('发送下载链接到电脑')).fontColor($r('app.color.primary_action_text')).fontSize(15.5).lineHeight('22fp').fontWeight(600)
+          Text(this.tr('发送主页链接到电脑')).fontColor($r('app.color.primary_action_text')).fontSize(15.5).lineHeight('22fp').fontWeight(600)
         }
       }.borderRadius(12).id('device-share').width('100%').constraintSize({minHeight:44}).padding({left:12,right:12,top:8,bottom:8})
         .backgroundColor($r('app.color.primary_action_surface')).onClick(() => this.share())
@@ -274,7 +274,7 @@ export struct DeviceSetup {
   steps() {
     Column({space:12}) {
       Text(this.tr('3 步连接你的电脑')).fontSize(15.5).fontWeight(600)
-      this.item('1.  '+this.tr('电脑安装 WorkBot 桌面版'),'在电脑浏览器打开 hihu-coco.github.io/WorkBot/ 查看入门指南')
+      this.item('1.  '+this.tr('电脑安装 WorkBot 桌面版'),'在电脑上打开 WorkBot 主页，查看入门指南')
       this.item('2.  '+this.tr('登录同一账号并开启远控'),'在电脑端设置中开启“手机控制电脑”')
       this.item('3.  '+this.tr('回到 App 立即开始遥控'),'同账号电脑会自动关联，随时切过去发任务')
       Button(this.tr(this.loading ? '正在检测电脑…' : '我已开启，检查连接'),{type:ButtonType.Normal,stateEffect:false}).borderRadius(12).fontSize(15.5).fontWeight(600).enabled(this.canRefresh()).id('device-check').width('100%').constraintSize({minHeight:44})

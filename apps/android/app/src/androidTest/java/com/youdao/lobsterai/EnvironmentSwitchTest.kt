@@ -41,7 +41,7 @@ class EnvironmentSwitchTest {
                 setUser.invoke(activity, LoginUser("environment-switch-test", null, null, null))
             }
             route(activity, "PROFILE_ABOUT")
-            awaitNode("LobsterAI")
+            awaitNode("WorkBot")
             block(activity)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
@@ -73,7 +73,7 @@ class EnvironmentSwitchTest {
         throw AssertionError("Missing node: $label")
     }
     private fun tapLogo(count: Int) {
-        val bounds = Rect().also { awaitNode("LobsterAI").getBoundsInScreen(it) }
+        val bounds = Rect().also { awaitNode("WorkBot").getBoundsInScreen(it) }
         repeat(count) {
             val time = SystemClock.uptimeMillis()
             listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->

@@ -71,7 +71,7 @@ struct InstallationPrivacy {
                 .onClick(() => this.openPolicy('personal_information_processing.html'))
               Span(this.tr('。'))
             }.fontSize(16).lineHeight('24fp').fontColor($r('app.color.ink')).width('100%').enabled(!this.saving)
-            this.paragraph('这两份文件介绍了 WorkBot 的服务内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。')
+            this.paragraph('这两份文件介绍了账号服务的内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。')
             this.paragraph('点击“同意”，表示您接受上述协议与政策，并同意我们在提供基本服务所必需的范围内处理您的个人信息。涉及额外的信息处理或设备权限时，我们会在您使用相应功能前说明用途，并另行征求您的同意。')
           }.width('100%')
         }.width('100%').constraintSize({maxHeight:Math.max(64,Math.min(680,this.availableHeight-32)-128)}).scrollBar(BarState.Auto)

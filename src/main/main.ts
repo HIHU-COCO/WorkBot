@@ -5389,7 +5389,7 @@ if (process.platform === 'win32') console.log('[Main] single-instance lock', { p
 
 if (!gotTheLock) {
   if (isDev) {
-    console.warn('[Main] Development startup skipped: another LobsterAI instance is already running. Quit that instance and restart electron:dev to load the current source.');
+    console.warn('[Main] Development startup skipped: another WorkBot instance is already running. Quit that instance and restart electron:dev to load the current source.');
   }
   app.quit();
 } else {

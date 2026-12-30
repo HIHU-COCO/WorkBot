@@ -76,6 +76,7 @@
     "codown:publish": "node scripts/codown-publish.cjs",
     "codown:verify": "node scripts/codown-publish.cjs --verify",
     "clean:release": "rimraf release",
+    "generate:workbot-icons": "node scripts/generate-workbot-icons.cjs",
     "generate:tray-icons": "node scripts/generate-tray-icons.js",
     "setup:mingit": "node scripts/setup-mingit.js",
     "setup:python-runtime": "node scripts/setup-python-runtime.js",

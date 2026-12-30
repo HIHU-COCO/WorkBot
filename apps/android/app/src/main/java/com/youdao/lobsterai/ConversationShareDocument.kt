@@ -68,8 +68,8 @@ internal object ConversationShareDocument {
                 <span class="check" aria-hidden="true"></span><div class="message $type">${content(message)}</div></section>"""
             }
         }.joinToString("\n")
-        val header = if (selecting) "" else """<header><div class="brand"><img class="logo" src="brand.png">WorkBot</div><h1>${escape(title)}</h1><div class="date">${escape(DateFormat.getDateInstance(DateFormat.LONG).format(date))} · ${shareText("对话分享", "Conversation")}</div></header>"""
-        val footer = if (selecting) "" else """<footer><span>${shareText("内容由 AI 生成，仅供参考", "AI-generated content. For reference only.")}</span><img class="website-qr" src="share-website-qr.png" alt="WorkBot"></footer>"""
+        val header = if (selecting) "" else """<header><div class="brand"><img class="logo" src="brand.png" alt="">WorkBot</div><h1>${escape(title)}</h1><div class="date">${escape(DateFormat.getDateInstance(DateFormat.LONG).format(date))} · ${shareText("对话分享", "Conversation")}</div></header>"""
+        val footer = if (selecting) "" else """<footer><span>${shareText("内容由 AI 生成，仅供参考", "AI-generated content. For reference only.")}</span></footer>"""
         return """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=${if (selecting) "device-width" else "540"},initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
         <link rel="stylesheet" href="katex.min.css"><link rel="stylesheet" href="conversation-share.css">

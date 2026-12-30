@@ -30,7 +30,7 @@ enum ConversationShareDocument {
         formatter.dateStyle = .long
         let dateLabel = L10n.text("conversation.share.export_date", formatter.string(from: date))
         let logo = UIImage(named: "LaunchLogo")?.pngData().map {
-            "<img class=\"logo\" src=\"data:image/png;base64,\($0.base64EncodedString())\">"
+            "<img class=\"logo\" alt=\"\" src=\"data:image/png;base64,\($0.base64EncodedString())\">"
         } ?? ""
         let blockIDs = messages.flatMap { $0.blocks.map(\.id) }
         let configuration: [String: Any] = ["jobID": jobID, "blocks": blockIDs]
@@ -77,11 +77,10 @@ enum ConversationShareDocument {
           white-space:normal; overflow-wrap:normal; line-height:1.8;
         }
         .math-fallback { white-space:pre-wrap; overflow-wrap:anywhere; font-family:ui-monospace,Menlo,monospace; font-size:.9em; }
-        footer { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:30px; border-top:1px solid #e5e5e9; padding-top:14px; font-size:12px; color:#626570; }
-        .website-qr { width:78px; height:78px; flex:none; image-rendering:pixelated; }
+        footer { margin-top:30px; border-top:1px solid #e5e5e9; padding-top:14px; font-size:12px; color:#626570; }
         </style></head><body><main id="capture"><header><div class="brand">\(logo)\(escape(L10n.text("usage.share_brand")))</div><h1>\(escape(title))</h1><div class="date">\(escape(dateLabel))</div></header>
         \(sections)
-        <footer><span>\(escape(L10n.text("conversation.share.disclaimer")))</span><img class="website-qr" src="share-website-qr.png" alt="WorkBot"></footer></main>
+        <footer><span>\(escape(L10n.text("conversation.share.disclaimer")))</span></footer></main>
         <script>window.shareConfiguration=\(json);</script>
         <script src="katex.min.js"></script><script src="math-layout.js"></script><script src="conversation-share.js"></script>
         </body></html>

@@ -8,7 +8,7 @@
  * Usage:
  *   import { t, setLanguage } from './i18n';
  *   setLanguage('en');
- *   const label = t('trayShowWindow'); // "Open LobsterAI"
+ *   const label = t('trayShowWindow'); // "Open WorkBot"
  *   const msg = t('imMissingCredentials', { fields: 'appId, appSecret' });
  */
 

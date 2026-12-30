@@ -37,6 +37,7 @@ import tagIconUrl from '../../assets/agent-avatars/tag.svg';
 import translationIconUrl from '../../assets/agent-avatars/translation.svg';
 import translationAltIconUrl from '../../assets/agent-avatars/translation-alt.svg';
 import travelIconUrl from '../../assets/agent-avatars/travel.svg';
+import DefaultAgentIcon from '../icons/DefaultAgentIcon';
 
 export const AGENT_AVATAR_SVG_OPTIONS: Array<{ svg: AgentAvatarSvg; labelKey: string }> = [
   { svg: AgentAvatarSvg.Lobster, labelKey: 'agentAvatarSvgLobster' },
@@ -153,6 +154,10 @@ const AgentAvatarIcon: React.FC<AgentAvatarIconProps> = ({
   if (expertFallback) {
     return <img src={expertDefaultAvatarUrl} alt="" decoding="async"
       className={`inline-block shrink-0 rounded-full object-cover ${className}`} />;
+  }
+
+  if (!value?.trim()) {
+    return <DefaultAgentIcon size={40} className={`inline-block shrink-0 object-contain ${className}`} />;
   }
 
   return (

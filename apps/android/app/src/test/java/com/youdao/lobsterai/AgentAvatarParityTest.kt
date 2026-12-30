@@ -75,7 +75,7 @@ class AgentAvatarParityTest {
     }
     @Test fun mainIdentityOverridesIconPaletteInBothAppearances() {
         listOf(null, "", "agent-avatar-svg:unknown", "🤖", "agent-avatar-svg_lobster", "agent-avatar-svg:code").forEach {
-            assertEquals(AgentAvatarPalette(0xFFFF785A, 0xFFDF3F20), AgentAvatarPalettes.resolve(it, true))
+            assertEquals(AgentAvatarPalette(0xFF7FBCFF, 0xFF205CCA), AgentAvatarPalettes.resolve(it, true))
         }
         assertNotEquals(AgentAvatarPalettes.main, AgentAvatarPalettes.resolve("agent-avatar-svg_lobster"))
     }

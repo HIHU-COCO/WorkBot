@@ -240,7 +240,7 @@
 "%lld分%lld秒" = "%lldm %llds";
 "%lld时%lld分%lld秒" = "%lldh %lldm %llds";
 "Agent 列表 · %lld" = "Agents · %lld";
-"WorkBot" = "WorkBot";
+"app.displayName" = "WorkBot";
 "·" = "·";
 "浙ICP备2023037206号-67A" = "浙ICP备2023037206号-67A";
 "仅显示当前账号可同步的会话；旧版未关联账号的历史仍保留在电脑端。" = "Only conversations synced to this account are shown. Older unlinked history remains on your computer.";
@@ -1208,9 +1208,9 @@
 
 /* Device download introduction */
 "devices.download.message" = "Install WorkBot on your computer. Send tasks from your phone and check results on the go.";
-"devices.download.copy" = "Copy desktop download website";
+"devices.download.copy" = "Copy WorkBot home page link";
 "devices.download.copied" = "Website address copied";
-"devices.download.share" = "Share desktop download website";
+"devices.download.share" = "Share WorkBot home page link";
 "devices.mobileCode.copy" = "Copy device code";
 "devices.mobileCode.copied" = "Device code copied";
 "devices.badge.current" = "In Use";
@@ -1224,13 +1224,13 @@
 "devices.hero.feature2.subtitle" = "Execute commands, scripts, and desktop workflows right on your machine";
 "devices.hero.feature3.title" = "Background runs with mobile approval";
 "devices.hero.feature3.subtitle" = "Track long tasks away from your desk and approve steps from your phone";
-"devices.download.sendToComputer" = "Send Download Link to Computer";
-"devices.download.shareMessage" = "Visit the WorkBot website on your computer for the phone connection guide:";
+"devices.download.sendToComputer" = "Send Link to Computer";
+"devices.download.shareMessage" = "Open the WorkBot home page on your computer for setup instructions:";
 "devices.download.copyShort" = "Copy link";
 "devices.download.copiedShort" = "Copied";
 "devices.steps.title" = "Connect in 3 Steps";
 "devices.steps.1.title" = "Install WorkBot on your computer";
-"devices.steps.1.detail" = "Visit hihu-coco.github.io/WorkBot/ on your computer for the setup guide";
+"devices.steps.1.detail" = "Open the WorkBot home page on your computer for setup instructions";
 "devices.steps.2.title" = "Sign in & enable Phone Control";
 "devices.steps.2.detail" = "Sign in with the same account and turn on Phone Control in desktop settings";
 "devices.steps.3.title" = "Return here to start controlling";
@@ -1296,11 +1296,11 @@
 "consent.welcome" = "Welcome to WorkBot";
 "consent.introduction" = "Thank you for choosing WorkBot. Your privacy and the security of your personal information matter to us.";
 "consent.read" = "Before getting started, please read and understand the ";
-"consent.agreement" = "WorkBot Service Agreement";
-"consent.privacy" = "WorkBot Personal Information Processing Rules";
+"consent.agreement" = "Account provider’s service agreement";
+"consent.privacy" = "Account provider’s privacy policy";
 "consent.and" = " and ";
 "consent.period" = ".";
-"consent.details" = "These documents describe what WorkBot offers, the rules for using it, and how personal information is collected, used, stored, protected and shared. They also explain how you can manage your information and exercise your rights.";
+"consent.details" = "These documents describe the account services, the rules for using it, and how personal information is collected, used, stored, protected and shared. They also explain how you can manage your information and exercise your rights.";
 "consent.authorization" = "By tapping Agree, you accept these documents and consent to the processing of personal information necessary to provide our basic services. If a feature needs additional data processing or device permissions, we will explain why and ask for your consent before you use it.";
 "consent.decline" = "Disagree";
 "consent.accept" = "Agree";
@@ -1760,8 +1760,8 @@
 "workbot.guide.detail" = "Explore example tasks and instructions";
 "help.manual" = "WorkBot project guide";
 "help.manual.description" = "Read the WorkBot project guide on GitHub";
-"help.community" = "Official Community";
-"help.community.description" = "Join the official community and share tips with other users";
+"help.community" = "GitHub Issues";
+"help.community.description" = "View public issues and feature requests";
 "help.contact" = "Contact Us";
 "help.feedback.description" = "View and report issues on GitHub";
 "help.email" = "Contact Email";

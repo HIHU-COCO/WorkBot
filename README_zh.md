@@ -1,3 +1,5 @@
+<img src="public/logo.png" alt="" width="88" height="88" />
+
 # WorkBot
 
 **智能办公 Agent：从任务到成果。**
@@ -10,7 +12,7 @@ WorkBot 是我们的办公智能体项目，面向任务规划、工具执行、
 
 ## 当前代码基础
 
-首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。桌面显示名与项目包名现使用 WorkBot；内部兼容标识、现有图标和上游服务配置继续保留。
+首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。桌面显示名、应用图标和项目包名使用 WorkBot，保留内部兼容标识和上游服务配置。
 
 ## 本地开发
 
@@ -33,6 +35,10 @@ Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) �
 
 在项目根目录的 `.env.local` 或构建环境中设置 `VITE_WORKBOT_MOBILE_DOWNLOAD_URL`，填入手机端公开的 HTTPS 下载地址，重新启动开发服务或重新构建。设备设置和手机连接弹窗共用这个地址，留空时不显示二维码，也不会跳到官网或上游下载页。
 
+### 生成应用图标
+
+图标源文件位于 [build/icons](build/icons)，主图为 [workbot.svg](build/icons/workbot.svg)。运行环境中需要有 `sharp`（可使用已准备好的本地 DSH 运行时）。运行 `npm run generate:workbot-icons` 同步桌面端和移动端图标，也可以加 `-- --desktop` 或 `-- --mobile` 只生成一端。
+
 ## 许可说明
 
 继承的上游代码维持原许可。完整版权声明与 MIT 条款集中保存在 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)，[LICENSE](LICENSE) 指向该声明。此导入不将未来 WorkBot 原创新增部分统一设为 MIT；其他依赖的许可声明继续保留。
@@ -41,8 +47,6 @@ Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) �
 <summary>上游参考文档 - LobsterAI</summary>
 
 <div align="center">
-
-<img src="public/logo.png" alt="LobsterAI logo" width="88" />
 
 # LobsterAI
 

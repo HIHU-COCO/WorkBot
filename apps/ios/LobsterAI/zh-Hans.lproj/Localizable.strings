@@ -103,11 +103,11 @@
 "profile.privacy.usage_analytics.title" = "帮助改进 WorkBot";
 "profile.privacy.usage_analytics.description" = "允许发送基础使用统计，帮助我们改进功能体验。不会上传对话内容、文件内容或 API Key。";
 "profile.about.test_mode" = "测试模式";
-"profile.about.title" = "关于WorkBot";
+"profile.about.title" = "关于 WorkBot";
 "profile.about.source_code" = "开源地址";
 "profile.about.license" = "开源协议";
 "profile.about.license_mit" = "第三方许可声明";
-"profile.about.open_source.title" = "查看 WorkBot 源码";
+"profile.about.open_source.title" = "查看 WorkBot 项目源码";
 "profile.about.open_source.prompt" = "如果它帮到了你，欢迎到 GitHub 点个 Star，也欢迎 Fork 一起共建。";
 "profile.about.open_source.star" = "Star";
 "profile.about.open_source.fork" = "Fork";
@@ -240,7 +240,7 @@
 "%lld分%lld秒" = "%lld分%lld秒";
 "%lld时%lld分%lld秒" = "%lld时%lld分%lld秒";
 "Agent 列表 · %lld" = "Agent 列表 · %lld";
-"WorkBot" = "WorkBot";
+"app.displayName" = "WorkBot";
 "·" = "·";
 "浙ICP备2023037206号-67A" = "浙ICP备2023037206号-67A";
 "仅显示当前账号可同步的会话；旧版未关联账号的历史仍保留在电脑端。" = "仅显示当前账号可同步的会话；旧版未关联账号的历史仍保留在电脑端。";
@@ -1208,9 +1208,9 @@
 
 /* Device download introduction */
 "devices.download.message" = "电脑端安装 WorkBot，手机随时派任务，结果随手可查看。";
-"devices.download.copy" = "复制官网下载地址";
+"devices.download.copy" = "复制 WorkBot 主页链接";
 "devices.download.copied" = "官网地址已复制";
-"devices.download.share" = "分享官网下载地址";
+"devices.download.share" = "分享 WorkBot 主页链接";
 "devices.mobileCode.copy" = "复制设备识别码";
 "devices.mobileCode.copied" = "设备识别码已复制";
 "devices.badge.current" = "当前使用";
@@ -1224,13 +1224,13 @@
 "devices.hero.feature2.subtitle" = "在你的电脑上执行命令、脚本与本地工作流";
 "devices.hero.feature3.title" = "后台长时执行，手机随时审批";
 "devices.hero.feature3.subtitle" = "离开工位也能实时查看进度并远程确认操作";
-"devices.download.sendToComputer" = "发送下载链接到电脑";
-"devices.download.shareMessage" = "在电脑浏览器打开 WorkBot 官网，查看手机连接指南：";
+"devices.download.sendToComputer" = "发送主页链接到电脑";
+"devices.download.shareMessage" = "在电脑上打开 WorkBot 主页，查看安装和使用说明：";
 "devices.download.copyShort" = "复制链接";
 "devices.download.copiedShort" = "已复制";
 "devices.steps.title" = "3 步连接你的电脑";
 "devices.steps.1.title" = "电脑安装 WorkBot 桌面版";
-"devices.steps.1.detail" = "在电脑浏览器打开 hihu-coco.github.io/WorkBot/ 查看入门指南";
+"devices.steps.1.detail" = "在电脑上打开 WorkBot 主页，查看入门指南";
 "devices.steps.2.title" = "登录同一账号并开启远控";
 "devices.steps.2.detail" = "在电脑端设置中开启“手机控制电脑”";
 "devices.steps.3.title" = "回到 App 立即开始遥控";
@@ -1300,7 +1300,7 @@
 "consent.privacy" = "《账号服务提供方隐私政策》";
 "consent.and" = "与";
 "consent.period" = "。";
-"consent.details" = "这两份文件介绍了 WorkBot 的服务内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。";
+"consent.details" = "这两份文件介绍了账号服务的内容和使用规则，以及个人信息的收集、使用、存储、保护和对外提供方式。您也可以从中了解如何管理个人信息、行使相关权利。";
 "consent.authorization" = "点击“同意”，表示您接受上述协议与政策，并同意我们在提供基本服务所必需的范围内处理您的个人信息。涉及额外的信息处理或设备权限时，我们会在您使用相应功能前说明用途，并另行征求您的同意。";
 "consent.decline" = "不同意";
 "consent.accept" = "同意";
@@ -1760,8 +1760,8 @@
 "workbot.guide.detail" = "浏览任务示例和使用方法";
 "help.manual" = "WorkBot 项目说明";
 "help.manual.description" = "在 GitHub 阅读 WorkBot 项目说明和使用文档";
-"help.community" = "官方社群";
-"help.community.description" = "加入官方社群，与其他用户交流使用经验";
+"help.community" = "项目交流";
+"help.community.description" = "查看公开问题和改进建议";
 "help.contact" = "联系我们";
 "help.feedback.description" = "在 GitHub Issues 查看问题或提交反馈";
 "help.email" = "联系邮箱";

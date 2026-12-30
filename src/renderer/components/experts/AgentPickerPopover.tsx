@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { i18nService } from '../../services/i18n';
 import { reportExpertJourney } from '../../services/usageAnalytics';
 import type { RootState } from '../../store';
-import { getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import AgentAvatarIcon from '../agent/AgentAvatarIcon';
 import SearchIcon from '../icons/SearchIcon';
 
@@ -228,7 +228,7 @@ const AgentPickerPopover: React.FC<AgentPickerPopoverProps> = ({
                 }`}
               >
                 <AgentAvatarIcon
-                  value={agent.icon}
+                  value={getAgentAvatarValue(agent)}
                   expertFallback={usesManagedPresetAvatar(agent)}
                   className={
                     narrow

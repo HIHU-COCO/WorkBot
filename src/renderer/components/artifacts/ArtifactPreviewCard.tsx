@@ -20,6 +20,7 @@ import { openArtifactPreviewTab } from '@/store/slices/artifactSlice';
 import { type Artifact, ArtifactTypeValue } from '@/types/artifact';
 import { revealLocalPathWithToast, showShellFailureToast } from '@/utils/localFileActions';
 
+import DefaultAgentIcon from '../icons/DefaultAgentIcon';
 import ServiceDeploymentIcon from '../icons/ServiceDeploymentIcon';
 import {
   ArtifactPreviewActionSource,
@@ -272,7 +273,7 @@ export const ArtifactOpenDropdown: React.FC<ArtifactOpenDropdownProps> = ({
           onClick={handleBrowserOpen}
           className={menuItemClassName}
         >
-          <img src="logo.png" alt="" className={menuIconClassName} draggable={false} />
+          <DefaultAgentIcon size={18} className={menuIconClassName} />
           <span className="truncate">{browserOpenAction.label}</span>
         </button>
       )}

@@ -130,7 +130,7 @@ struct Profile {
     AppStorage.setOrCreate('profileSection',this.page);
     const page = this.policy ? 'legal_document' : this.page === '积分与用量' ? 'usage' :
       this.page === '语言' ? 'language' : this.page === '字体大小' ? 'fontSize' : this.page === '隐私与权限' ? 'privacy' :
-      this.page === '帮助与反馈' ? 'help' : this.page === '关于WorkBot' ? 'about' : 'profile';
+      this.page === '帮助与反馈' ? 'help' : this.page === '关于 WorkBot' ? 'about' : 'profile';
     analytics.page(page);
     if (this.pageVisible && this.page === '我的') this.loadSummary(true);
   }
@@ -259,7 +259,7 @@ struct Profile {
     const params = router.getParams() as ProfileParams;
     this.account = params?.account || '未登录';
     if (params?.showUsage) this.page = '积分与用量';
-    if (params?.showAbout) this.page = '关于WorkBot';
+    if (params?.showAbout) this.page = '关于 WorkBot';
     const additionalPolicies:PolicyDocument[] = [{title:'注销须知',file:'cancel_account.html'},
       {title:'人工注销方式',file:'closure-manual',url:MANUAL_CLOSURE_URL},
       {title:'订阅服务条款',file:'service_terms.html'},{title:'会员自动续费规则',file:'auto_penewal.html'}];
@@ -280,7 +280,7 @@ struct Profile {
     this.resetGesture();
     const params = router.getParams() as ProfileParams;
     if (params?.feedbackPolicy || params?.policyFile || params?.showUsage && this.page === '积分与用量') { router.back(); return; }
-    if (this.policy) { this.policy = ''; this.page = '关于WorkBot'; }
+    if (this.policy) { this.policy = ''; this.page = '关于 WorkBot'; }
     else if (this.page !== '我的') { this.page = '我的'; }
     else { router.back(); }
   }
@@ -536,8 +536,8 @@ struct Profile {
         }.backgroundColor($r('app.color.surface')).borderRadius(18).border({width:.5,color:$r('app.color.border'),radius:18}).clip(true)
         Column() {
           Column() {
-            this.row('关于WorkBot',$r('app.media.profile_about_circle'),$r('app.media.profile_disclosure'))
-          }.id('profile-about').onClick(() => { this.page = '关于WorkBot'; })
+            this.row('关于 WorkBot',$r('app.media.profile_about_circle'),$r('app.media.profile_disclosure'))
+          }.id('profile-about').onClick(() => { this.page = '关于 WorkBot'; })
           Divider().strokeWidth(0.5).color($r('app.color.profile_separator')).margin({left:52,right:18})
           Column() { this.row(this.tr('当前版本')+' '+this.version,$r('app.media.profile_version'),$r('app.media.profile_disclosure'),true) }
             .id('profile-version').accessibilityRole(AccessibilityRoleType.BUTTON)
@@ -645,7 +645,7 @@ struct Profile {
       Row({space:12}) {
         Image($r('app.media.profile_github_mark')).width(24).height(24)
         Column({space:6}) {
-          Text(this.tr('查看 WorkBot 源码')).fontSize(15.5).lineHeight('22fp').fontWeight(600).fontColor($r('app.color.ink'))
+          Text(this.tr('查看 WorkBot 项目源码')).fontSize(15.5).lineHeight('22fp').fontWeight(600).fontColor($r('app.color.ink'))
           Text(this.tr('如果它帮到了你，欢迎到 GitHub 点个 Star，也欢迎 Fork 一起共建。'))
             .fontSize(14).lineHeight('20fp').fontColor($r('app.color.secondary'))
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
@@ -737,7 +737,7 @@ struct Profile {
               .onLoadIntercept(e => this.policy === MANUAL_CLOSURE_URL ? e.data.getRequestUrl().split('#')[0] !== MANUAL_CLOSURE_URL : !this.allowed(e.data.getRequestUrl())).onProgressChange(e => { this.progress = Math.max(0,Math.min(100,e.newProgress)); })
             if (this.progress < 100) { Progress({value:this.progress,total:100}).width('100%').height(4) }
           }.width('100%').layoutWeight(1).padding({bottom:1}).backgroundColor($r('app.color.profile_canvas'))
-        } else if (this.page === '关于WorkBot') { this.about() }
+        } else if (this.page === '关于 WorkBot') { this.about() }
         else if (this.page === '积分与用量') { ProfileUsage({focusRecords:(router.getParams() as ProfileParams)?.focusRecords === true,initialBalance:this.balance,pageVisible:this.pageVisible,
           onDialogVisible:(visible:boolean) => { this.dialogOpen = visible; },
           showTrial:!!this.trial && freePlan(this.plan),onTrial:() => this.startTrial(),

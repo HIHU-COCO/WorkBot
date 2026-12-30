@@ -304,7 +304,7 @@ internal val IOS_ENGLISH_SOURCE: Map<String, String> = mapOf(
     "%@ \u00B7 %@" to "%@ \u00B7 %@",
     "%lld\u79D2" to "%llds",
     "Agent \u5217\u8868 \u00B7 %lld" to "Agents \u00B7 %lld",
-    "WorkBot" to "WorkBot",
+    "LobsterAI" to "WorkBot",
     "\u00B7" to "\u00B7",
     "\u6D59ICP\u59072023037206\u53F7-67A" to "\u6D59ICP\u59072023037206\u53F7-67A",
     "\u4EC5\u663E\u793A\u5F53\u524D\u8D26\u53F7\u53EF\u540C\u6B65\u7684\u4F1A\u8BDD\uFF1B\u65E7\u7248\u672A\u5173\u8054\u8D26\u53F7\u7684\u5386\u53F2\u4ECD\u4FDD\u7559\u5728\u7535\u8111\u7AEF\u3002" to "Only conversations synced to this account are shown. Older unlinked history remains on your computer.",

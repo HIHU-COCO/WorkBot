@@ -68,10 +68,10 @@ internal fun RemoteDeviceDownloadCard(language: AppLanguage, compact: Boolean = 
             if (expanded) {
                 if (compact) HorizontalDivider(thickness = .5.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 if (compact) Text(t("在电脑端安装 WorkBot、登录同一账号并开启“手机控制电脑”，回到此页刷新即可自动关联。"), style = LobsterTypography.Caption)
-                RemoteDeviceButton(t("发送下载链接到电脑"), RemoteDeviceButtonStyle.PRIMARY, Modifier.fillMaxWidth(), leadingIcon = LobsterIconName.Share) {
+                RemoteDeviceButton(t("发送主页链接到电脑"), RemoteDeviceButtonStyle.PRIMARY, Modifier.fillMaxWidth(), leadingIcon = LobsterIconName.Share) {
                     val share = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, t("在电脑浏览器打开 WorkBot 官网，查看手机连接指南：") + " " + website)
-                    context.startActivity(Intent.createChooser(share, t("发送下载链接到电脑")))
+                        .putExtra(Intent.EXTRA_TEXT, t("在电脑上打开 WorkBot 主页，查看安装和使用说明：") + " " + website)
+                    context.startActivity(Intent.createChooser(share, t("发送主页链接到电脑")))
                 }
                 Surface(shape = RoundedCornerShape(12.dp), color = RemoteDevicePalette.homeAuxiliarySurface, onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -93,7 +93,7 @@ internal fun RemoteDeviceDownloadCard(language: AppLanguage, compact: Boolean = 
         DeviceSetupCard {
             Text(t("3 步连接你的电脑"), style = LobsterTypography.CardTitle)
             listOf(
-                "电脑安装 WorkBot 桌面版" to "在电脑浏览器打开 hihu-coco.github.io/WorkBot/ 查看入门指南",
+                "电脑安装 WorkBot 桌面版" to "在电脑上打开 WorkBot 主页，查看入门指南",
                 "登录同一账号并开启远控" to "在电脑端设置中开启“手机控制电脑”",
                 "回到 App 立即开始遥控" to "同账号电脑会自动关联，随时切过去发任务",
             ).forEachIndexed { index, (title, detail) ->

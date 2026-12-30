@@ -77,7 +77,9 @@ const WindowsAppTitleBar: React.FC<WindowsAppTitleBarProps> = ({
       >
         <div className="flex min-w-0 items-center gap-2 overflow-hidden">
           <img
-            src="logo.png"
+            src="workbot-32.png"
+            width={16}
+            height={16}
             alt=""
             draggable={false}
             className="h-4 w-4 max-w-none shrink-0"

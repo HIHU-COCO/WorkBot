@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1695" height="1410" viewBox="0 0 565 470">
+  <title>WorkBot</title>
+  <defs>
+    <linearGradient id="scene" x1=".1" y1="0" x2=".9" y2="1">
+      <stop stop-color="#e8f1ff"/><stop offset=".55" stop-color="#edf8ff"/><stop offset="1" stop-color="#dbdeff"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e2ecff"/></linearGradient>
+    <linearGradient id="edge" x2=".5" y2=".7"><stop stop-color="#feffff"/><stop offset=".65" stop-color="#bacdf6"/><stop offset="1" stop-color="#869fda"/></linearGradient>
+    <linearGradient id="bubble" x2=".45" y2="1"><stop stop-color="#559dff"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+    <filter id="shadow" x="-.25" width="1.55" y="-.25" height="1.7"><feGaussianBlur stdDeviation="11"/></filter>
+    <clipPath id="frame"><rect width="565" height="470" rx="28"/></clipPath>
+    <g id="tick"><circle r="11" fill="#dff6f1"/><path d="M-5 0L-1 4L6-4" stroke="#00a47b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+    <g id="doc">
+      <rect width="42" height="50" rx="7" fill="#dbeaff"/>
+      <path d="M27 0H35Q42 0 42 7V16H33Q27 16 27 10Z" fill="#aacfff"/>
+      <path d="M10 24H32M10 32H32M10 40H24" fill="none" stroke="#3979ed" stroke-width="3.5" stroke-linecap="round"/>
+    </g>
+    <g id="spark"><path d="M0-14Q2-2 13 0Q2 2 0 14Q-2 2-13 0Q-2-2 0-14" fill="#468fff"/></g>
+    <!-- WORKBOT_MARK -->
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="565" height="470" fill="url(#scene)"/>
+    <circle cx="497" cy="12" r="175" fill="#d4e3ff" opacity=".56"/>
+    <path d="M-6 413C174 326 127 543 313 436S629 265 497 100S159 99 60-10" fill="none" stroke="#8daffb" stroke-dasharray="6 8" stroke-width="2" opacity=".68"/>
+    <use xlink:href="#spark" x="296" y="39"/><use xlink:href="#spark" transform="translate(316 51) scale(.5)"/>
+    <use xlink:href="#spark" transform="translate(74 414) scale(.76)"/>
+    <g transform="translate(-30 77)">
+      <rect width="452" height="298" rx="24" transform="translate(0 17)" fill="#597ad2" opacity=".22" filter="url(#shadow)"/>
+      <rect width="452" height="298" rx="24" fill="url(#glass)" stroke="#fff" stroke-width="3"/>
+      <rect x="8" y="9" width="435" height="277" rx="17" fill="#fff"/>
+      <path d="M0 46H452" stroke="#eef3fb" stroke-width="2"/>
+      <g fill="#c0d3f3"><circle cx="56" cy="28" r="5"/><circle cx="73" cy="28" r="5"/><circle cx="90" cy="28" r="5"/></g>
+      <use xlink:href="#workbot" x="62" y="67" width="58" height="58"/>
+      <text x="133" y="106" font-family="Segoe UI,Arial,sans-serif" font-size="30" font-weight="700" fill="#122e63">WorkBot</text>
+      <use xlink:href="#tick" x="78" y="153"/><use xlink:href="#tick" x="78" y="191"/>
+      <g fill="#9badcf"><rect x="103" y="148" width="175" height="10" rx="5"/><rect x="103" y="186" width="132" height="10" rx="5"/></g>
+      <rect x="60" y="219" width="232" height="47" rx="11" fill="#f3f7ff"/>
+      <use xlink:href="#doc" transform="translate(74 226) scale(.65)"/>
+      <rect x="116" y="234" width="140" height="7" rx="3.5" fill="#7797d1"/><rect x="116" y="248" width="68" height="6" rx="3" fill="#b5c5e7"/>
+      <path d="M-8 295H476L508 308Q501 317 477 317H0" fill="url(#edge)"/>
+      <path d="M158 296H259Q254 304 248 304H169Q162 304 158 296Z" fill="#afc1e0"/>
+    </g>
+    <g transform="translate(334 36) rotate(6 100 196)">
+      <rect width="204" height="396" rx="35" transform="translate(-5 19)" fill="#3155ae" opacity=".31" filter="url(#shadow)"/>
+      <rect width="204" height="396" rx="36" fill="url(#edge)" stroke="#fff" stroke-width="3"/>
+      <rect x="6" y="6" width="192" height="384" rx="31" fill="#f6f9ff" stroke="#fff" stroke-width="2"/>
+      <rect x="70" y="16" width="64" height="15" rx="8" fill="#142342"/>
+      <use xlink:href="#workbot" x="41" y="44" width="29" height="29"/>
+      <text x="76" y="65" font-family="Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#122e63">WorkBot</text>
+      <rect x="54" y="96" width="128" height="55" rx="14" fill="url(#bubble)"/>
+      <g fill="#fff"><rect x="70" y="112" width="96" height="6" rx="3"/><rect x="70" y="127" width="61" height="6" rx="3"/></g>
+      <rect x="21" y="171" width="162" height="128" rx="15" fill="#fff" stroke="#e5eefb"/>
+      <use xlink:href="#tick" transform="translate(43 195) scale(.8)"/>
+      <rect x="60" y="191" width="94" height="7" rx="3.5" fill="#7394ca"/>
+      <rect x="34" y="218" width="135" height="66" rx="11" fill="#f0f5ff"/>
+      <use xlink:href="#doc" transform="translate(45 233) scale(.73)"/>
+      <rect x="87" y="240" width="68" height="7" rx="3.5" fill="#7797d1"/><rect x="87" y="255" width="40" height="5" rx="2.5" fill="#b5c5e7"/>
+      <rect x="22" y="330" width="161" height="35" rx="17.5" fill="white" stroke="#dfe8fc"/>
+      <circle cx="164" cy="348" r="12" fill="#427ffc"/><path d="M164 354V342M159 347L164 342L169 347" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" fill="none"/>
+      <rect x="71" y="377" width="62" height="4" rx="2" fill="#a3b1ca"/>
+    </g>
+  </g>
+</svg>

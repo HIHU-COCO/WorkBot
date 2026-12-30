@@ -68,10 +68,10 @@ export struct LoginBrandMotion {
     } else {
       Stack() {
         Row().width(146.2).height(146.2)
-          .radialGradient({center:['50%','50%'],radius:73.1,colors:[[this.dark ? '#38FF6B4D' : '#2EE7421A',0],[Color.Transparent,1]]})
+          .radialGradient({center:['50%','50%'],radius:73.1,colors:[[this.dark ? '#3872B4FF' : '#2E296AE4',0],[Color.Transparent,1]]})
           .scale({x:this.scaleFactor(),y:this.scaleFactor()}).opacity(this.running ? .72 + .28 * this.phase : 1)
         Image($r('app.media.login_brand')).width(68).height(68).borderRadius(19)
-          .shadow({radius:12,color:this.dark ? '#50FF6B4D' : '#40E7421A'})
+          .shadow({radius:12,color:this.dark ? '#5072B4FF' : '#40296AE4'})
       }.width(68).height(68).clip(false).opacity(this.entrance).translate({y:10*(1-this.entrance)}).accessibilityLevel('no')
     }
   }

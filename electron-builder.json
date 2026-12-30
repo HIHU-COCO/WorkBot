@@ -2,6 +2,12 @@
   "appId": "com.lobsterai.app",
   "productName": "WorkBot",
   "executableName": "WorkBot",
+  "extraMetadata": {
+    "author": {
+      "name": "WorkBot"
+    }
+  },
+  "copyright": "Copyright (c) 2026 NetEase Youdao (upstream code)",
   "directories": {
     "output": "release"
   },

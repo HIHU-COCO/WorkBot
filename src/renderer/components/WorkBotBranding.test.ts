@@ -22,13 +22,15 @@ test.each(['zh', 'en'] as const)('WorkBot links and settings are consistent in %
   expect(OPEN_SOURCE_LICENSE_URL).toBe(OPEN_SOURCE_REPO_URL + '/blob/main/THIRD_PARTY_NOTICES');
   expect(about).toContain(OPEN_SOURCE_REPO_URL);
   expect(about).toContain(WORKBOT_HOME_URL);
+  expect(i18nService.t('coworkExportImageTagline')).not.toContain('LobsterAI');
+  expect(i18nService.t('coworkExportImageDisclaimer')).toContain('AI');
   expect(WORKBOT_DOCS_URL).toBe('https://hihu-coco.github.io/WorkBot/docs/');
   expect(help).toContain(WORKBOT_DOCS_URL);
   expect(help).toContain(WORKBOT_GUIDE_URL);
   expect(help).toContain(WORKBOT_ISSUES_URL);
   expect(about + help).not.toMatch(/LobsterAI|NetEase|网易|有道|官方社群|Official Community|@rd\./i);
   for (const key of ['shortcutGroupCowork', 'shortcutDescNewChat', 'shortcutDescStopCurrentTask',
-    'browserBlockedHostnamesDescription', 'browserAddBlockedHostnameDescription', 'workbotExportTitle']) {
+    'browserBlockedHostnamesDescription', 'browserAddBlockedHostnameDescription']) {
     expect(i18nService.t(key)).toContain('WorkBot');
   }
 });

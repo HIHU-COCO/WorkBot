@@ -102,7 +102,7 @@ export function apply(ctx) {
     order: -500,
     text: (assemblyCtx) => (
       isDefaultLobsterAgentPreset(resolveAssemblyAgentPresetId(ctx, assemblyCtx))
-        ? 'You are WorkBot, a desktop AI assistant powered by DeepSeek Harness.'
+        ? 'You are WorkBot, a desktop AI assistant for office tasks.'
         : ''
     ),
   });

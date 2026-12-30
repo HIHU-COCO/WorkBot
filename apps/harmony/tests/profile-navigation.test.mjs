@@ -22,7 +22,7 @@ test('policy pages return to About or to the external caller and reset the hidde
   view.openPolicy({title:'服务协议',file:'service_agreement.html'});
   assert.equal(view.policy,'https://c.youdao.com/dict/hardware/law/service_agreement.html');
   view.back();
-  assert.equal(view.page,'关于LobsterAI');
+  assert.equal(view.page,'关于 WorkBot');
   assert.equal(view.policy,'');
   view.back();
   assert.equal(view.page,'我的');
@@ -53,38 +53,38 @@ test('help opens a single external browser action per tap burst and reports fail
     visited.push(uri);
     return new Promise((_,fail)=>{reject=fail;});
   }})});
-  const pending=view.open('docs/lobsterai_user_manual');
-  await view.open('about');
-  assert.deepEqual(visited,['https://lobsterai.youdao.com/#/docs/lobsterai_user_manual']);
+  const pending=view.open('docs');
+  await view.open('issues');
+  assert.deepEqual(visited,['https://hihu-coco.github.io/WorkBot/docs/']);
   reject(Error('browser unavailable'));
   await pending;
   assert.equal(errors,1);
-  const next=view.open('about');
-  assert.equal(visited.at(-1),'https://lobsterai.youdao.com/#/about');
+  const next=view.open('issues');
+  assert.equal(visited.at(-1),'https://github.com/HIHU-COCO/WorkBot/issues');
   view.active=false;
   reject(Error('browser unavailable'));
   await next;
   assert.equal(errors,1);
 });
 
-test('help feedback and browser actions share one navigation while opening and can retry after returning',async()=>{
+test('help opens GitHub Issues and the project guide, preventing double taps until navigation finishes',async()=>{
   const routes=[];
   let finish;
-  const view=handlers('components/ProfileHelp',['open'],{
-    router:{pushUrl:({url})=>new Promise(resolve=>{ routes.push(url);finish=resolve; })}
-  });
-  Object.assign(view,{active:true,pageVisible:true,getUIContext:()=>({getHostContext:()=>({startAbility:({uri})=>routes.push(uri)})})});
-  const first=view.open('');
-  assert.deepEqual(routes,['pages/Feedback']);
-  await view.open('');await view.open('about');
+  const view=handlers('components/ProfileHelp',['open'],{});
+  const startAbility=({uri})=>new Promise(resolve=>{ routes.push(uri);finish=resolve; });
+  Object.assign(view,{active:true,pageVisible:true,getUIContext:()=>({getHostContext:()=>({startAbility})})});
+  const first=view.open('issues');
+  assert.deepEqual(routes,['https://github.com/HIHU-COCO/WorkBot/issues']);
+  await view.open('docs');await view.open('issues');
   assert.equal(routes.length,1);
   finish();await first;
   view.pageVisible=false;
-  await view.open('');
+  await view.open('issues');
   assert.equal(routes.length,1);
   view.pageVisible=true;
-  await view.open('about');
-  assert.equal(routes.at(-1),'https://lobsterai.youdao.com/#/about');
+  const second=view.open('blob/main/README_zh.md');
+  assert.equal(routes.at(-1),'https://github.com/HIHU-COCO/WorkBot/blob/main/README_zh.md');
+  finish();await second;
 });
 
 for(const [child,section,action] of [['ProfileHelp','帮助与反馈','showLinkError'],['ProfileUsage','积分与用量','showRange']]){
@@ -123,7 +123,7 @@ for(const [child,section,action] of [['ProfileHelp','帮助与反馈','showLinkE
 test('profile and policy navigation use fixed page names and omit arbitrary titles and URLs',()=>{
   const log=recordingAnalytics();
   const view=handlers('pages/Profile',['rememberSection'],{analytics:log,AppStorage:{setOrCreate(){}}});
-  for(const page of ['我的','语言','字体大小','隐私与权限','帮助与反馈','积分与用量','关于LobsterAI']){
+  for(const page of ['我的','语言','字体大小','隐私与权限','帮助与反馈','积分与用量','关于 WorkBot']){
     view.page=page;view.rememberSection();view.rememberSection();
   }
   view.policy='https://example.invalid/private';view.page='private';view.rememberSection();
@@ -131,16 +131,17 @@ test('profile and policy navigation use fixed page names and omit arbitrary titl
   assert.doesNotMatch(JSON.stringify(log.events),/private/);
 });
 
-test('help link attempts distinguish a rejected browser from a successful handoff; internal feedback is a different route',async()=>{
+test('help reports browser failures and successful handoffs without logging URLs',async()=>{
   const log=recordingAnalytics();
-  const view=handlers('components/ProfileHelp',['open'],{analytics:log,router:{pushUrl:async()=>{}}});
+  const view=handlers('components/ProfileHelp',['open'],{analytics:log});
   Object.assign(view,{active:true,pageVisible:true,showLinkError(){},getUIContext:()=>({getHostContext:()=>({
-    startAbility:async({uri})=>{if(uri.includes('user_manual'))throw Error('private URL');}
+    startAbility:async({uri})=>{if(uri==='https://hihu-coco.github.io/WorkBot/docs/')throw Error('private URL');}
   })})});
-  await view.open('docs/lobsterai_user_manual');await view.open('about');await view.open('');
+  await view.open('docs');await view.open('issues');await view.open('blob/main/README_zh.md');
   assert.deepEqual(log.events.map(({action,fields})=>[action,fields.page,fields.operation,fields.outcome]),[
     ['help_action','help','open_manual','started'],['help_action','help','open_manual','failed'],
-    ['help_action','help','open_community','started'],['help_action','help','open_community','accepted']
+    ['help_action','help','open_feedback','started'],['help_action','help','open_feedback','accepted'],
+    ['help_action','help','open_manual','started'],['help_action','help','open_manual','accepted']
   ]);
   assert.doesNotMatch(JSON.stringify(log.events),/private|https:/);
 });
@@ -183,8 +184,8 @@ test('About uses public browser links for the repository, license, Star, Fork an
   const source=readFileSync(new URL('../entry/src/main/ets/pages/Profile.ets',import.meta.url),'utf8');
   const urls=source.slice(source.indexOf('const REPOSITORY_URL'),source.indexOf('const MANUAL_CLOSURE_URL'));
   const links=runInNewContext(urls+'\n;({REPOSITORY_URL,LICENSE_URL,FORK_URL})');
-  const repo='https://github.com/netease-youdao/LobsterAI';
-  assert.deepEqual([links.REPOSITORY_URL,links.LICENSE_URL,links.FORK_URL],[repo,repo+'/blob/main/LICENSE',repo+'/fork']);
+  const repo='https://github.com/HIHU-COCO/WorkBot';
+  assert.deepEqual([links.REPOSITORY_URL,links.LICENSE_URL,links.FORK_URL],[repo,repo+'/blob/main/THIRD_PARTY_NOTICES',repo+'/fork']);
   const requests=[];
   const view=handlers('pages/Profile',['openAboutLink'],{});
   view.ctx=()=>({startAbility:async want=>requests.push(want)});
@@ -195,7 +196,7 @@ test('About uses public browser links for the repository, license, Star, Fork an
   assert.deepEqual(buttons.map(([,label])=>label),['Star','Fork','Star','Fork']);
   for(const [,,target] of buttons)await view.openAboutLink(links[target]);
   await view.openAboutLink(source.match(/this\.openAboutLink\('(https:\/\/beian\.miit\.gov\.cn\/)'\)/)[1]);
-  assert.deepEqual(requests.map(r=>r.uri),[repo,repo+'/blob/main/LICENSE',repo,repo+'/fork',repo,repo+'/fork','https://beian.miit.gov.cn/']);
+  assert.deepEqual(requests.map(r=>r.uri),[repo,repo+'/blob/main/THIRD_PARTY_NOTICES',repo,repo+'/fork',repo,repo+'/fork','https://beian.miit.gov.cn/']);
   for(const request of requests){
     assert.equal(request.action,'ohos.want.action.viewData');
     assert.deepEqual([...request.entities],['entity.system.browsable']);
@@ -221,8 +222,8 @@ test('About handles browser rejection and synchronous failures without leaving s
 test('About uses the Android open-source copy, compact logo, themed icons and large-text button layout',()=>{
   const source=readFileSync(new URL('../entry/src/main/ets/pages/Profile.ets',import.meta.url),'utf8');
   for(const [zh,en] of [
-    ['开源地址','Source Code'],['开源协议','License'],['MIT 协议','MIT License'],
-    ['LobsterAI 已基于 MIT 协议开源','LobsterAI is open source under the MIT License'],
+    ['开源地址','Source Code'],['开源协议','License'],['第三方许可声明','Third-party notices'],
+    ['查看 WorkBot 项目源码','View WorkBot source code'],
     ['如果它帮到了你，欢迎到 GitHub 点个 Star，也欢迎 Fork 一起共建。','If it has helped you, please star it on GitHub. Forks and contributions are welcome too.']
   ]){
     assert.ok(source.includes(zh));
