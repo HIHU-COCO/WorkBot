@@ -29,13 +29,13 @@ export default function BrowserLoginWaitPanel({ session, onRetry, onCancel }: {
   const step = opening || openFailed ? 0 : verifying ? 2 : 1;
   const title = opening ? 'firstRunOpeningTitle' : verifying ? 'firstRunVerifyingTitle'
     : expired ? 'firstRunExpiredTitle' : failed ? 'firstRunFailedTitle'
-      : openFailed ? 'browserLoginOpenFailedTitle' : 'browserLoginWaitingTitle';
+      : openFailed ? 'browserLoginOpenFailedTitle' : 'wbBrowserWaiting';
   const hint = opening ? 'firstRunOpeningHint' : verifying ? 'firstRunVerifyingHint'
     : expired ? 'firstRunExpiredHint' : failed ? 'firstRunFailedHint'
-      : openFailed ? 'firstRunOpenFailedHint' : 'firstRunWaitingHint';
+      : openFailed ? 'firstRunOpenFailedHint' : 'wbBrowserHint';
   const status = opening ? 'chatLoginExperienceStarting' : verifying ? 'firstRunVerifyingStatus'
     : expired ? 'firstRunExpiredStatus' : failed ? 'firstRunFailedStatus'
-      : openFailed ? 'browserLoginOpenFailedTitle' : 'firstRunWaitingStatus';
+      : openFailed ? 'browserLoginOpenFailedTitle' : 'wbStatusWaiting';
 
   useEffect(() => {
     setHelpOpen(false);
@@ -58,7 +58,10 @@ export default function BrowserLoginWaitPanel({ session, onRetry, onCancel }: {
   return (
     <div className="login-first-run-panel" data-testid="first-run-login-wait" data-state={session.status}>
       <div>
-        <p className="login-first-run-eyebrow">{t('firstRunConnectingAccount')}</p>
+        <p className="wb-wait-brand">
+          <img src="logo.png" alt="" width={30} height={30} draggable={false} />
+          {t('wbLegacyLabel')}
+        </p>
         <h1 className="login-first-run-title">{t(title)}</h1>
         <p className="login-first-run-description">{t(hint)}</p>
       </div>
@@ -80,17 +83,17 @@ export default function BrowserLoginWaitPanel({ session, onRetry, onCancel }: {
             {t(copied ? 'copied' : 'browserLoginCopyLoginLink')}
           </button>
         ) : (
-          <button type="button" className="login-first-run-secondary" disabled={busy} onClick={onRetry}>
-            <ArrowTopRightOnSquareIcon aria-hidden="true" />{t(busy ? status : needsRetry ? 'firstRunLoginRetry' : 'firstRunReopenLogin')}
+          <button type="button" className="login-first-run-primary" disabled={busy} onClick={onRetry}>
+            <ArrowTopRightOnSquareIcon aria-hidden="true" />{t(busy ? status : needsRetry ? 'firstRunLoginRetry' : 'wbOpenAgain')}
           </button>
         )}
-        <button type="button" className="login-first-run-text" onClick={onCancel}>{t('browserLoginDismiss')}</button>
+        <button type="button" className="login-first-run-text" onClick={onCancel}>{t('wbBack')}</button>
       </div>
       {(waiting || openFailed) && (
         <div className="login-first-run-help">
-          <button type="button" className="login-first-run-text" aria-expanded={helpOpen || openFailed} onClick={() => setHelpOpen(value => !value)}>{t('firstRunLoginHelp')}</button>
+          {!openFailed && <button type="button" className="login-first-run-text" aria-expanded={helpOpen} onClick={() => setHelpOpen(value => !value)}>{t('firstRunLoginHelp')}</button>}
           {(helpOpen || openFailed) && <div className="flex flex-wrap justify-center gap-x-4">
-            {openFailed ? <button type="button" className="login-first-run-text" onClick={onRetry}>{t('firstRunReopenLogin')}</button>
+            {openFailed ? <button type="button" className="login-first-run-text" onClick={onRetry}>{t('wbOpenAgain')}</button>
               : session.url && <button type="button" className="login-first-run-text" onClick={() => { void copy(session.url!); }}>{t(copied ? 'copied' : 'browserLoginCopyLoginLink')}</button>}
             <button type="button" className="login-first-run-text" disabled={checking} onClick={() => { void checkLogin(); }}>{t(checking ? 'firstRunCheckingLogin' : 'firstRunCheckLogin')}</button>
           </div>}

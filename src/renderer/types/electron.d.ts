@@ -2417,6 +2417,9 @@ interface IElectronAPI {
   };
   auth: {
     login: (loginUrl?: string) => Promise<AuthLoginResult>;
+    workBotOrigin: () => Promise<string | null>;
+    workBotSignIn: (input: import('../../shared/auth/workbotAccount').WorkBotSignIn) =>
+      Promise<import('../../shared/auth/workbotAccount').WorkBotResult>;
     getAccessState: () => Promise<import('../../shared/auth/constants').AuthAccessState>;
     cancelLogin: () => Promise<{ success: boolean }>;
     exchange: (

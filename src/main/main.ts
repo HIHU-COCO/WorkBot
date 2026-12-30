@@ -428,6 +428,7 @@ import { registerSkillHandlers } from './ipcHandlers/skills';
 import { registerSubscriptionTrialIpcHandlers } from './ipcHandlers/subscriptionTrial';
 import { registerTerminalHandlers } from './ipcHandlers/terminal/handlers';
 import { registerWordPanelHandlers } from './ipcHandlers/wordPanel';
+import { registerWorkBotAccountHandlers } from './ipcHandlers/workbotAccount/handlers';
 import { LibraryFileAccessError, LibraryFileAccessPolicy } from './library/libraryFileAccess';
 import { LibraryIndexService } from './library/libraryIndexService';
 import { registerLibraryIpcHandlers } from './library/libraryIpc';
@@ -783,6 +784,7 @@ import { TaskUsageAnalytics } from './libs/usageAnalytics';
 import { type UsageTitleOutbox, UsageTitleSync } from './libs/usageTitleSync';
 import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
+import { isWorkBotGrant, resolveWorkBotOrigin, WorkBotAccount } from './libs/workbotAccount';
 import { getLogFilePath, initLogger } from './logger';
 import { McpRuntime } from './mcp/mcpRuntime';
 import { createNeteaseMailDesktop } from './mcp/neteaseMail/desktop';
@@ -2458,6 +2460,7 @@ let resolvedCloudSyncDefaultPolicy: CloudSyncDefaultPolicy = CloudSyncDefaultPol
 let lastAuthGateSessionChangeReason: AuthSessionChangeReason | null = null;
 let authGateLifecycle: AuthGateLifecycleCoordinator | null = null;
 
+let workBotSession: ReturnType<typeof registerWorkBotAccountHandlers> | undefined;
 const getAuthAccessState = (): AuthAccessState => {
   if (!store) {
     const loginRequired = resolvedAuthAccessPolicy === AuthAccessPolicy.LoginRequired;
@@ -2469,10 +2472,11 @@ const getAuthAccessState = (): AuthAccessState => {
     };
   }
   const enterpriseConfig = store.get<{ ui?: Record<string, string> }>('enterprise_config');
+  const credentials = store.get(AccountStoreKey.Tokens);
   return evaluateAuthAccessState({
     policy: resolvedAuthAccessPolicy,
     enterpriseLoginHidden: enterpriseConfig?.ui?.login === 'hide',
-    hasCredentials: Boolean(store.get(AccountStoreKey.Tokens)),
+    hasCredentials: isWorkBotGrant(credentials) ? !!workBotSession?.active(credentials) : Boolean(credentials),
     lastSessionChangeReason: lastAuthGateSessionChangeReason,
     privacyAgreed: store.get<boolean>('privacy_agreed') === true,
   });
@@ -5975,7 +5979,13 @@ if (!gotTheLock) {
   const isAuthStoreClosed = () => isQuitting && !store?.getDatabase().open;
   const getAuthTokens = (): { accessToken: string; refreshToken: string } | null => {
     if (isAuthStoreClosed()) return null;
-    return getStore().get<{ accessToken: string; refreshToken: string }>(AccountStoreKey.Tokens) || null;
+    const value = getStore().get<{ accessToken: string; refreshToken: string }>(AccountStoreKey.Tokens);
+    // A WorkBot website session must never become a legacy API Bearer token.
+    return isWorkBotGrant(value) ? null : value || null;
+  };
+  const getWorkBotGrant = () => {
+    const value = isAuthStoreClosed() ? null : getStore().get(AccountStoreKey.Tokens);
+    return isWorkBotGrant(value) ? value : null;
   };
 
   const captureAuthStateSnapshot = (): AuthStateSnapshot | null => {
@@ -5995,6 +6005,7 @@ if (!gotTheLock) {
   );
 
   const clearAuthTokens = () => {
+    workBotSession?.retire();
     getStore().delete(AccountStoreKey.Tokens);
   };
 
@@ -9203,6 +9214,37 @@ if (!gotTheLock) {
     return quota;
   };
 
+  const accountOrigin = resolveWorkBotOrigin(process.env.WORKBOT_ACCOUNT_ORIGIN
+    ?? (app.isPackaged ? undefined : 'http://127.0.0.1:4310'));
+  workBotSession = registerWorkBotAccountHandlers({
+    ipcMain, attempt: authLoginAttempt, read: getWorkBotGrant,
+    client: accountOrigin && !resolveEnterpriseConfigPath() ? new WorkBotAccount(accountOrigin, safeStorage) : null,
+    mainWindowId: () => mainWindow?.webContents.id,
+    hasOtherAccount: () => !!getAuthTokens(),
+    stopBrowser: async () => { authCallbackRouter.clearPending(); await stopAuthLocalCallback(); },
+    save: (grant, user) => {
+      getStore().transactionWithChanges(() => {
+        clearEnterpriseAccountContext(getStore());
+        clearStartupAuthCache(getStore());
+        getStore().set(AccountStoreKey.Tokens, grant);
+        getStore().set(LogReporterStoreKey.AuthUser, user);
+      });
+      authAccountGeneration += 1;
+      clearServerModelMetadata();
+      resetAuthQuotaGateState();
+    },
+    onExpired: () => clearLocalAuthSession({ reason: AuthSessionChangeReason.RefreshRejected, notifyRenderer: true }),
+    onVerified: (sender) => {
+      lastAuthGateSessionChangeReason = null;
+      emitAuthAccessStateChanged();
+      void authGateLifecycle?.syncState('user-login');
+      if (sender !== undefined) {
+        emitAuthSessionChanged({ status: AuthSessionStatus.Authenticated, reason: AuthSessionChangeReason.UserLogin }, sender);
+        desktopCompanionManager?.handleLoginSucceeded();
+      }
+    },
+  });
+
   ipcMain.handle(AuthIpcChannel.Login, async (_event, { loginUrl }: { loginUrl?: string } = {}) => {
     const generation = authLoginAttempt.begin();
     authCallbackRouter.clearPending();
@@ -9295,6 +9337,7 @@ if (!gotTheLock) {
   };
 
   ipcMain.handle(AuthIpcChannel.Exchange, (_event, { code }: { code: string }) => authLoginAttempt.runExchange(async (loginAttempt) => {
+    if (getWorkBotGrant()) return { success: false, error: t('authAccountChanged') };
     const startingTokens = getAuthTokens();
     const startingScopePending = getStore().get<boolean>(remoteScopePendingKey) === true;
     const startingUser = getAuthUser();
@@ -9473,6 +9516,7 @@ if (!gotTheLock) {
 
   ipcMain.handle(AuthIpcChannel.GetCachedSnapshot, () => {
     try {
+      if (getWorkBotGrant()) return { success: false, hasCredentials: false };
       const tokens = getAuthTokens();
       if (!tokens) {
         return {
@@ -9504,6 +9548,8 @@ if (!gotTheLock) {
   });
 
   ipcMain.handle(AuthIpcChannel.GetUser, async () => {
+    const grant = getWorkBotGrant();
+    if (grant && workBotSession) return workBotSession.refresh(grant);
     const createUnavailableResponse = () => {
       const hasCredentials = Boolean(getAuthTokens());
       return {
@@ -9847,6 +9893,9 @@ if (!gotTheLock) {
   });
 
   ipcMain.handle(AuthIpcChannel.Logout, async () => {
+    authLoginAttempt.cancel();
+    const grant = getWorkBotGrant();
+    if (grant) workBotSession?.logout(grant);
     const tokens = getAuthTokens();
     const enterpriseHeaders = getEnterpriseAccountHeaders();
     const logoutBody = JSON.stringify(withKeyfromBody({}));
@@ -10043,6 +10092,7 @@ if (!gotTheLock) {
 
   ipcMain.handle(AuthIpcChannel.GetModels, async () => {
     try {
+      if (getWorkBotGrant()) return { success: true, models: [] };
       const tokens = getAuthTokens();
       if (!tokens) {
         console.log('[Auth:getModels] No auth tokens available');

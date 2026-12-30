@@ -126,8 +126,8 @@ export function Auth({ reload }: Pick<PageProps, 'reload'>) {
           <p className="login-note">
             <ShieldCheckIcon />
             {t(
-              '网站账号独立于桌面端，请设置专用密码。',
-              'Your web account is separate from the desktop app. Use a unique password.',
+              '可在连接本站的 WorkBot 桌面端使用此账号。',
+              'Use this account on WorkBot desktops connected to this site.',
             )}
           </p>
           {feedback}

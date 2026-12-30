@@ -1,0 +1,168 @@
+.wb-login {
+  --wb-surface: #fff;
+  --wb-ink: #222331;
+  --wb-secondary: #51576b;
+  --wb-border: #d9dce6;
+  --wb-quiet: #f1f2f6;
+  --wb-action: #242530;
+  --wb-inverted: #fff;
+  --wb-accent: #225cd2;
+  --wb-danger: #ae293f;
+  --wb-hover: #e8edf9;
+  background: radial-gradient(ellipse at 54% -5%, #e9e1ff 0%, transparent 55%),
+    radial-gradient(ellipse at 0 34%, #ffe2d5, transparent 62%), #fff9f7;
+}
+.wb-login .login-introduction-card {
+  width: min(994px, calc(100vw - 80px));
+  height: auto;
+  max-height: calc(100vh - 60px);
+  background: transparent;
+  color: var(--wb-ink);
+  padding: 0;
+  box-shadow: none;
+  border-radius: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.wb-login .login-introduction-content {
+  height: auto;
+  grid-template-columns: minmax(0, 1fr) min(44%, 430px);
+  align-items: center;
+  gap: clamp(24px, 3.6vw, 48px);
+}
+.wb-login .login-introduction-welcome {
+  background: var(--wb-surface);
+  padding: 29px;
+  border-radius: 24px;
+  border: 1px solid var(--wb-border);
+  overflow: visible;
+  gap: 0;
+}
+.wb-login .login-first-run-panel { min-height: 0; gap: 16px; }
+.wb-welcome, .wb-wait-brand { display: flex; align-items: center; gap: 12px; }
+.wb-welcome { line-height: 1.25; font-weight: 600; font-size: clamp(21px, 2.2vw, 25px); letter-spacing: -0.035em; }
+.wb-welcome img, .wb-wait-brand img { flex: none; border-radius: 9px; }
+.wb-modes { display: grid; grid-template-columns: 1fr 1fr; border-radius: 24px; padding: 3px; background: var(--wb-quiet); }
+.wb-modes button { min-height: 37px; padding: 4px 12px; border-radius: 22px; color: var(--wb-secondary); font-size: 14px; }
+.wb-modes button[aria-pressed='true'] { background: var(--wb-surface); color: var(--wb-ink); font-weight: 600; box-shadow: 0 1px 6px #27235423; }
+.wb-modes button[aria-pressed='false']:hover, .wb-login .login-first-run-text:hover { color: var(--wb-accent); }
+.wb-login button:not(:disabled) { cursor: pointer; }
+.wb-login :is(input,button):focus-visible {
+  outline: 3px solid var(--wb-accent);
+  outline-offset: 2px;
+  scroll-margin-block: 16px;
+}
+.wb-form { display: grid; gap: 15px; }
+.wb-form label { display: grid; gap: 7px; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.wb-form input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--wb-border);
+  border-radius: 12px;
+  background: var(--wb-surface);
+  color: var(--wb-ink);
+  padding: 0 14px;
+  height: 46px;
+  font: inherit;
+  font-weight: 400;
+}
+.wb-form input::placeholder { color: var(--wb-secondary); opacity: .91; }
+.wb-form input:hover:enabled { border-color: var(--wb-secondary); }
+.wb-form input:focus-visible { border-color: var(--wb-accent); outline-width: 2px; }
+.wb-password { position: relative; }
+.wb-password input { padding-right: 50px; }
+.wb-show { position: absolute; right: 3px; bottom: 3px; border-radius: 10px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--wb-secondary); }
+.wb-login .wb-show svg { width: 20px; height: 20px; }
+.wb-show:hover { color: var(--wb-accent); background: var(--wb-quiet); }
+.wb-error, .wb-server { line-height: 1.6; font-size: 13px; overflow-wrap: anywhere; }
+.wb-server { display: flex; gap: 7px; align-items: center; color: var(--wb-secondary); }
+.wb-error { color: var(--wb-danger); }
+.wb-login :is(.login-first-run-primary,.login-first-run-secondary) { border-radius: 24px; min-height: 46px; }
+.wb-login .login-first-run-primary { background: var(--wb-action); color: var(--wb-inverted); border-color: transparent; }
+.wb-login .login-first-run-primary:hover:enabled { filter: brightness(1.28); }
+.wb-login .login-first-run-secondary { color: var(--wb-ink); border-color: var(--wb-border); background: var(--wb-surface); }
+.wb-login .login-first-run-secondary svg { color: var(--wb-accent); }
+.wb-login .login-first-run-secondary:hover:enabled { background: var(--wb-hover); border-color: var(--wb-accent); }
+.wb-divider { font-size: 12px; color: var(--wb-secondary); display: flex; align-items: center; gap: 12px; }
+.wb-divider::before, .wb-divider::after { content: ''; flex: 1; height: 1px; background: var(--wb-border); }
+.wb-login :is(.login-first-run-text,.login-first-run-note,.login-first-run-description,.login-first-run-agreement,.login-first-run-step-number) { color: var(--wb-secondary); }
+.wb-login .login-first-run-agreement { line-height: 1.65; }
+.wb-login .login-first-run-agreement button { color: var(--wb-accent); }
+.wb-login .login-first-run-description { margin-top: 5px; line-height: 1.65; }
+.wb-login .login-first-run-notice { background: var(--wb-quiet); border: none; color: var(--wb-secondary); }
+.wb-wait-brand { margin-bottom: 22px; font-weight: 600; font-size: 15px; }
+.wb-login .login-first-run-title { font-size: clamp(22px, 2.1vw, 27px); letter-spacing: -0.025em; text-wrap: balance; }
+.wb-login .login-first-run-panel[data-state] { gap: 22px; }
+.wb-login .login-first-run-steps { margin-block: 3px; }
+.wb-login .login-first-run-steps li { color: var(--wb-secondary); font-size: 13px; }
+.wb-login .login-first-run-steps li:not(:last-child)::after { top: 16px; background: var(--wb-border); width: calc(100% - 35px); left: calc(50% + 22px); }
+.wb-login .login-first-run-step-number { width: 32px; height: 32px; background: var(--wb-quiet); }
+.wb-login [aria-current='step'] .login-first-run-step-number { background: var(--wb-action); color: var(--wb-inverted); }
+.wb-login .login-first-run-steps [aria-current='step'] { color: var(--wb-ink); font-weight: 600; }
+.wb-login .login-first-run-status { color: var(--wb-accent); background: var(--wb-hover); padding: 13px 16px; border-radius: 12px; font-size: 14px; }
+.wb-login .login-first-run-spinner { border-color: currentColor; border-right-color: transparent; }
+.wb-login .login-first-run-help { padding-top: 8px; border-top: 1px solid var(--wb-border); }
+.wb-login .login-first-run-help .login-first-run-text { font-size: 13px; }
+.wb-login .login-first-run-help .flex button { color: var(--wb-accent); }
+.wb-cases {
+  --paper: #eff7fc;
+  --glow: #c4eaff;
+  --tint: #e9f7ff;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 24px;
+  color: #1c2a40;
+}
+.wb-cases[data-slide='1'] { --paper: #fff4ee; --glow: #ffd6ba; --tint: #ffede1; }
+.wb-cases[data-slide='2'] { --paper: #eaf9f6; --glow: #abeadf; --tint: #e2fffa; }
+.wb-cases .login-art { aspect-ratio: 512 / 400; }
+.wb-cases .login-window { top: 8%; }
+.wb-caption { padding: 20px 28px 0; }
+.wb-caption h2 { font-size: clamp(26px, 2.5vw, 33px); white-space: pre-line; font-weight: 500; letter-spacing: -.04em; line-height: 1.32; }
+.wb-caption p { margin: 10px 0 14px; color: #435369; font-size: 14px; line-height: 1.6; }
+.wb-caption span { font-size: 13px; display: inline-flex; gap: 7px; align-items: center; padding: 6px 10px; border: 1px solid #2b475d30; border-radius: 7px; }
+.wb-caption svg, .wb-controls svg { width: 16px; height: 16px; }
+.wb-controls { display: flex; justify-content: center; align-items: center; margin: 7px 0 8px; }
+.wb-controls button { width: 38px; height: 40px; display: grid; place-items: center; color: #4d627a; border-radius: 12px; }
+.wb-controls button[aria-pressed]::before { content: ''; width: 6px; height: 6px; background: #738499; border-radius: 20px; }
+.wb-controls button[aria-pressed='true']::before { width: 18px; background: #202c40; }
+.wb-controls button:hover { background: #ffffffbf; }
+@media (max-height: 740px) {
+  .wb-login .login-introduction-welcome { padding: 22px 25px; }
+  .wb-login .login-first-run-panel, .wb-form { gap: 12px; }
+  .wb-cases .login-art { aspect-ratio: auto; height: min(48vh, 35vw); }
+  .wb-cases .login-window { width: min(91%, 55vh); }
+  .wb-caption { padding-top: 14px; }
+  .wb-caption h2 { font-size: 27px; }
+}
+@media (max-width: 860px) {
+  .wb-login .login-introduction-card { width: min(440px, calc(100vw - 32px)); }
+  .wb-login .login-introduction-content { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .wb-login .login-introduction-welcome { grid-row: 1; padding: 24px; }
+  .wb-cases { display: none; }
+}
+@media (max-width: 440px) {
+  .wb-login .login-introduction-welcome { padding: 22px 16px; }
+  .wb-login .login-first-run-panel { gap: 13px; }
+}
+.dark .wb-login {
+  --wb-surface: #212431;
+  --wb-ink: #f7f8ff;
+  --wb-secondary: #bdc5db;
+  --wb-border: #484e62;
+  --wb-quiet: #303545;
+  --wb-action: #e3ebff;
+  --wb-inverted: #17203a;
+  --wb-accent: #9ebdff;
+  --wb-danger: #ffabb5;
+  --wb-hover: #303b59;
+  background: radial-gradient(ellipse at 55% 0%, #292841, transparent 60%),
+    radial-gradient(ellipse at 0 36%, #352932, transparent 60%), #151722;
+}
+.dark .wb-cases { background: #202939; color: #f2f6ff; }
+.dark .wb-caption p, .dark .wb-controls button { color: #becce2; }
+.dark .wb-caption span { border-color: #52617a; }
+.dark .wb-controls button:hover { background: #ffffff1c; }
+.dark .wb-controls button[aria-pressed='true']::before { background: white; }
+.dark .wb-cases .login-art { --glow: #445f87; --tint: #213352; --paper: #202939; }
+.dark .wb-cases .login-window { filter: brightness(.85); }

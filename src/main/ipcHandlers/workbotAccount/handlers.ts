@@ -1,0 +1,100 @@
+import type { IpcMain } from 'electron';
+
+import { AuthIpcChannel, AuthSessionStatus } from '../../../shared/auth/constants';
+import { WorkBotAuthError as Failure, type WorkBotProfile, type WorkBotResult, type WorkBotSignIn } from '../../../shared/auth/workbotAccount';
+import type { AuthLoginAttempt } from '../../libs/authLoginAttempt';
+import { type WorkBotAccount, workBotError, type WorkBotGrant } from '../../libs/workbotAccount';
+
+interface Deps {
+  ipcMain: Pick<IpcMain, 'handle'>;
+  client: WorkBotAccount | null;
+  mainWindowId: () => number | undefined;
+  attempt: AuthLoginAttempt;
+  read: () => WorkBotGrant | null;
+  hasOtherAccount: () => boolean;
+  save: (grant: WorkBotGrant, user: WorkBotProfile) => void;
+  onVerified: (sender?: number) => void;
+  onExpired: () => void;
+  stopBrowser: () => Promise<void>;
+}
+
+// No website cookie or server response body is exposed to a renderer. Only a
+// verified account can open the gate, even if a previous launch saved a grant.
+export function registerWorkBotAccountHandlers(deps: Deps) {
+  const { client, attempt, read } = deps;
+  let verified: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const retire = () => {
+    verified = null;
+    clearTimeout(timer);
+  };
+  const active = (grant: WorkBotGrant) => !!verified && verified === grant.sealed && grant.expires > Date.now();
+  const schedule = (grant: WorkBotGrant) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (read()?.sealed === grant.sealed) void refresh(grant);
+    }, Math.max(1000, Math.min(grant.expires - Date.now(), 5 * 60_000)));
+    timer.unref();
+  };
+  const unavailable = (hasCredentials: boolean) => ({
+    success: false, status: AuthSessionStatus.TemporarilyUnavailable, hasCredentials,
+  });
+  async function refresh(grant: WorkBotGrant) {
+    try {
+      if (!client) throw new Error(Failure.Session);
+      const user = await client.restore(grant);
+      if (read()?.sealed !== grant.sealed) return unavailable(false);
+      const first = !active(grant);
+      verified = grant.sealed;
+      schedule(grant);
+      if (first) deps.onVerified();
+      return { success: true, status: AuthSessionStatus.Authenticated, user, hasCredentials: true, enterpriseContext: null as null };
+    } catch (err) {
+      if (read()?.sealed !== grant.sealed) return unavailable(false);
+      if (workBotError(err) !== Failure.Session && grant.expires > Date.now()) {
+        if (active(grant)) schedule(grant);
+        return unavailable(active(grant));
+      }
+      retire();
+      deps.onExpired();
+      return { success: false, status: AuthSessionStatus.Expired, hasCredentials: false };
+    }
+  }
+
+  deps.ipcMain.handle(AuthIpcChannel.WorkBotOrigin, () => client?.origin ?? null);
+  deps.ipcMain.handle(AuthIpcChannel.WorkBotSignIn, async (event, input: WorkBotSignIn): Promise<WorkBotResult> => {
+    if (!client || event.sender.id !== deps.mainWindowId() || event.senderFrame !== event.sender.mainFrame
+      || deps.hasOtherAccount() || verified) return { success: false, error: Failure.Unavailable };
+    const generation = attempt.begin();
+    try {
+      await deps.stopBrowser();
+      if (!attempt.isCurrent(generation)) return { success: false, error: Failure.Cancelled };
+      return await attempt.runExchange<WorkBotResult>(async ({ signal, isCurrent }) => {
+        const { grant, user } = await client.signIn(input, signal);
+        if (!isCurrent() || deps.hasOtherAccount() || verified) {
+          void client.logout(grant);
+          return { success: false, error: Failure.Cancelled };
+        }
+        try {
+          deps.save(grant, user);
+        } catch {
+          void client.logout(grant);
+          return { success: false, error: Failure.Unavailable };
+        }
+        verified = grant.sealed;
+        schedule(grant);
+        deps.onVerified(event.sender.id);
+        return { success: true, user };
+      });
+    } catch (err) {
+      return { success: false, error: attempt.isCurrent(generation) ? workBotError(err) : Failure.Cancelled };
+    }
+  });
+  return {
+    active, refresh, retire,
+    logout(grant: WorkBotGrant) {
+      retire();
+      if (client) void client.logout(grant);
+    },
+  };
+}
