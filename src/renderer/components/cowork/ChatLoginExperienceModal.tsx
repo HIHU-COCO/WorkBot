@@ -9,6 +9,7 @@ import { i18nService } from '../../services/i18n';
 import Modal from '../common/Modal';
 import LoginShowcase from '../login/LoginShowcase';
 import { useBrowserLoginSession, useCopyLoginLink } from '../login/useBrowserLoginSession';
+import WorkBotShowcase from '../login/WorkBotShowcase';
 
 interface ChatLoginExperienceModalProps {
   loginPending: boolean;
@@ -54,7 +55,9 @@ const ChatLoginExperienceModal: React.FC<ChatLoginExperienceModalProps> = ({
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key !== 'Tab') return;
-    const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)');
+    const buttons = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), a[href]',
+    ) ?? []).filter(el => el.getClientRects().length > 0);
     if (!buttons?.length) return;
     const first = buttons[0];
     const last = buttons[buttons.length - 1];
@@ -71,7 +74,7 @@ const ChatLoginExperienceModal: React.FC<ChatLoginExperienceModalProps> = ({
     <Modal
       onClose={() => { if (dismissOnBackdrop) onClose(); }}
       onEscape={allowEscape ? onClose : undefined}
-      overlayClassName="login-introduction-overlay draggable fixed inset-0 z-[10050] flex items-center justify-center pt-6"
+      overlayClassName={'login-introduction-overlay draggable fixed inset-0 z-[10050] flex items-center justify-center pt-6' + (children ? ' wb-login' : '')}
       className="login-introduction-card non-draggable relative overflow-hidden rounded-2xl bg-white text-[#1c1b19]"
     >
       <div
@@ -84,7 +87,7 @@ const ChatLoginExperienceModal: React.FC<ChatLoginExperienceModalProps> = ({
         className="login-introduction-content grid h-full outline-none"
         onKeyDown={handleKeyDown}
       >
-        <LoginShowcase paused={showcasePaused} />
+        {children ? <WorkBotShowcase /> : <LoginShowcase paused={showcasePaused} />}
         <div className={`login-introduction-welcome flex min-w-0 flex-col justify-between${children ? ' login-introduction-first-run' : ''}`}>
           {children ?? <>
             <div className="relative isolate">

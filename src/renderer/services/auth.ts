@@ -10,6 +10,7 @@ import {
   AuthSessionStatus,
   AuthSubscriptionStatus,
 } from '@shared/auth/constants';
+import { WorkBotAuthError, type WorkBotResult, type WorkBotSignIn } from '@shared/auth/workbotAccount';
 import { EnterpriseAccountMode } from '@shared/enterpriseAccount/constants';
 import {
   type ModelThinkingConfig,
@@ -629,6 +630,28 @@ class AuthService {
     });
   }
 
+  async workBotOrigin(): Promise<string | null> {
+    return window.electron.auth.workBotOrigin?.() ?? null;
+  }
+
+  async signInWorkBot(input: WorkBotSignIn): Promise<WorkBotResult> {
+    const attemptId = ++this.loginAttemptSequence;
+    try {
+      const result = await window.electron.auth.workBotSignIn(input);
+      if (attemptId !== this.loginAttemptSequence) return { success: false, error: WorkBotAuthError.Cancelled };
+      if (!result.success) return result;
+      this.cancelAuthRecovery();
+      browserLoginSession.clear();
+      store.dispatch(clearMediaAccountState());
+      this.applyAuthenticatedState(result.user, null, null, null);
+      // A portal login supplies identity, not legacy cloud-model entitlements.
+      void this.loadServerModels();
+      return result;
+    } catch {
+      return { success: false, error: WorkBotAuthError.Unavailable };
+    }
+  }
+
   /**
    * Initiate login (opens system browser).
    */
@@ -926,6 +949,7 @@ class AuthService {
    * Logout.
    */
   async logout() {
+    this.loginAttemptSequence += 1;
     this.cancelAuthRecovery();
     clearPendingPublishingConversionAttribution();
     await window.electron.auth.logout();

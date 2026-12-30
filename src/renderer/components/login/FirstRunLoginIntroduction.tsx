@@ -1,8 +1,9 @@
-import { CloudIcon, ComputerDesktopIcon, KeyIcon, SparklesIcon } from '@heroicons/react/24/outline';
+import './workbotLogin.css';
+
+import { ArrowTopRightOnSquareIcon, ComputerDesktopIcon, KeyIcon } from '@heroicons/react/24/outline';
 import { AuthGateReason } from '@shared/auth/constants';
 import React, { useEffect, useState } from 'react';
 
-import { APP_NAME } from '../../constants/app';
 import { authService } from '../../services/auth';
 import { i18nService } from '../../services/i18n';
 import { reportOnboardingAction } from '../../services/onboardingAnalytics';
@@ -10,6 +11,7 @@ import ChatLoginExperienceModal from '../cowork/ChatLoginExperienceModal';
 import BrowserLoginWaitPanel from './BrowserLoginWaitPanel';
 import { useBrowserLoginSession } from './useBrowserLoginSession';
 import WorkBotAgreementNotice from './WorkBotAgreementNotice';
+import WorkBotLoginForm from './WorkBotLoginForm';
 
 interface FirstRunLoginIntroductionProps {
   onContinueAsGuest?: () => Promise<void>;
@@ -29,6 +31,16 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
 }) => {
   const session = useBrowserLoginSession();
   const [showGuest, setShowGuest] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [origin, setOrigin] = useState<string | null | undefined>();
+
+  useEffect(() => {
+    let current = true;
+    void authService.workBotOrigin().catch(() => null).then(value => {
+      if (current) setOrigin(value);
+    });
+    return () => { current = false; };
+  }, []);
   const [continuing, setContinuing] = useState(false);
   const [continueFailed, setContinueFailed] = useState(false);
   const t = i18nService.t.bind(i18nService);
@@ -68,7 +80,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
   };
 
   const close = () => {
-    if (continuing) return;
+    if (continuing || busy) return;
     if (session) {
       cancel();
       return;
@@ -108,9 +120,9 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
       onStart={start}
       onClose={close}
       showcasePaused={session !== null || (!forced && showGuest)}
-      hideClose={forced || session !== null || showGuest}
+      hideClose
       dismissOnBackdrop={false}
-      allowEscape={!forced || session !== null}
+      allowEscape={!busy && (!forced || session !== null)}
     >
       {session ? <BrowserLoginWaitPanel session={session} onRetry={start} onCancel={cancel} /> : !forced && showGuest ? (
         <div className="login-first-run-panel" data-testid="first-run-guest">
@@ -135,28 +147,26 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
         </div>
       ) : (
         <div className="login-first-run-panel" data-testid={forced ? 'forced-login-welcome' : 'first-run-welcome'}>
-          <div className="relative isolate">
-            <div className="login-introduction-glow" aria-hidden="true" />
-            <p className="login-first-run-eyebrow">{t('chatLoginExperienceTitlePrefix')}</p>
-            <h1 className="login-introduction-brand flex items-center gap-2 font-semibold tracking-[-1px]">
-              {APP_NAME}<img src="logo.png" alt="" width={28} height={28} className="shrink-0 rounded-lg" draggable={false} />
-            </h1>
-            <p className="login-first-run-description">{t('firstRunLoginDescription')}</p>
-          </div>
-          {forcedNoticeKey && (
-            <p role="status" className="login-first-run-notice">
-              {t(forcedNoticeKey)}
-            </p>
+          <h1 className="wb-welcome">
+            <img src="logo.png" alt="" width={36} height={36} draggable={false} />
+            {t('wbWelcome')}
+          </h1>
+          {forcedNoticeKey && <p role="status" className="login-first-run-notice">{t(forcedNoticeKey)}</p>}
+          {origin === undefined ? <p role="status" className="login-first-run-note">{t('loading')}</p> : (
+            <>
+              {origin ? <WorkBotLoginForm origin={origin} busy={busy} setBusy={setBusy} />
+                : <p className="login-first-run-description">{t('wbNoEndpoint')}</p>}
+              {origin && <div className="wb-divider">{t('wbAlt')}</div>}
+              <button type="button" disabled={busy}
+                className={origin ? 'login-first-run-secondary' : 'login-first-run-primary'} onClick={start}>
+                <ArrowTopRightOnSquareIcon aria-hidden="true" />{t('wbLegacyLogin')}
+              </button>
+              {!forced && onContinueAsGuest && (
+                <button type="button" disabled={busy} className="login-first-run-text" onClick={close}>{t('wbGuest')}</button>
+              )}
+              {agreement}
+            </>
           )}
-          <div className="login-first-run-benefits">
-            <p><SparklesIcon aria-hidden="true" />{t('firstRunAccountModels')}</p>
-            <p><CloudIcon aria-hidden="true" />{t('firstRunCloudResources')}</p>
-          </div>
-          <div className="login-first-run-actions">
-            <button type="button" className="login-first-run-primary" onClick={start}>{t('firstRunLoginStart')}</button>
-            <p className="login-first-run-note text-center">{t('firstRunBrowserHandoffHint')}</p>
-          </div>
-          {agreement}
         </div>
       )}
     </ChatLoginExperienceModal>

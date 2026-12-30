@@ -19,6 +19,8 @@ export const AuthIpcChannel = {
   GetUser: 'auth:getUser',
   LifecycleEvent: 'auth:lifecycleEvent',
   Login: 'auth:login',
+  WorkBotOrigin: 'auth:workbotOrigin',
+  WorkBotSignIn: 'auth:workbotSignIn',
   Logout: 'auth:logout',
   QuotaChanged: 'auth:quotaChanged',
   RefreshToken: 'auth:refreshToken',

@@ -1,0 +1,155 @@
+import { createHash } from 'node:crypto';
+
+import {
+  WorkBotAuthError as Failure,
+  type WorkBotProfile,
+  type WorkBotSignIn,
+} from '../../shared/auth/workbotAccount';
+
+const PROVIDER = 'workbot-portal';
+const requestTimeout = 12_000;
+const sevenDays = 7 * 24 * 60 * 60 * 1000;
+
+export interface WorkBotGrant {
+  provider: typeof PROVIDER;
+  origin: string;
+  sealed: string;
+  expires: number;
+}
+
+export interface AccountCipher {
+  isEncryptionAvailable(): boolean;
+  encryptString(value: string): Buffer;
+  decryptString(value: Buffer): string;
+  getSelectedStorageBackend?(): string;
+}
+
+export function isWorkBotGrant(value: unknown): value is WorkBotGrant {
+  return !!value && typeof value === 'object' && 'provider' in value && value.provider === PROVIDER;
+}
+
+// Only the main process selects the destination. Never derive it from a renderer,
+// a downloaded link, the static marketing site or the model gateway.
+export function resolveWorkBotOrigin(value: string | undefined): string | null {
+  if (!value?.trim()) return null;
+  try {
+    const url = new URL(value);
+    const local = url.protocol === 'http:' && url.hostname === '127.0.0.1' && url.port;
+    if ((!local && url.protocol !== 'https:') || url.username || url.password
+      || url.pathname !== '/' || url.search || url.hash || url.hostname.endsWith('.github.io')) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function validate(input: WorkBotSignIn) {
+  if (!input || typeof input.email !== 'string' || input.email.length > 254
+    || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())
+    || typeof input.password !== 'string' || input.password.length < 10 || input.password.length > 128
+    || typeof input.register !== 'boolean'
+    || (input.register && (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 36))) {
+    throw new Error(Failure.Invalid);
+  }
+}
+
+export function workBotError(e: unknown): Failure {
+  return Object.values(Failure).find(code => e instanceof Error && e.message === code) ?? Failure.Unavailable;
+}
+
+export class WorkBotAccount {
+  constructor(
+    readonly origin: string,
+    private readonly cipher: AccountCipher,
+    private readonly request: typeof fetch = globalThis.fetch,
+  ) {
+    if (!origin || resolveWorkBotOrigin(origin) !== origin) throw new Error(Failure.Invalid);
+  }
+
+  private async send(path: string, signal: AbortSignal, session?: string, data?: object) {
+    const response = await this.request(this.origin + path, {
+      method: data ? 'POST' : 'GET',
+      headers: {
+        ...(session ? { Cookie: 'wb_session=' + session } : {}),
+        ...(data ? { Origin: this.origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' } : {}),
+      },
+      body: data ? JSON.stringify(data) : undefined,
+      redirect: 'error',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(requestTimeout)]),
+    });
+    if (response.status === 401) throw new Error(session ? Failure.Session : Failure.Credentials);
+    if (response.status === 409) throw new Error(Failure.Duplicate);
+    if (response.status === 429) throw new Error(Failure.Busy);
+    if (response.status === 400) throw new Error(Failure.Invalid);
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      throw new Error(Failure.Unavailable);
+    }
+    return response;
+  }
+
+  private async verify(session: string, signal: AbortSignal): Promise<WorkBotProfile> {
+    const res = await this.send('/api/state', signal, session);
+    const { user } = await res.json() as { user?: { id: number; name: string } | null };
+    if (user === null) throw new Error(Failure.Session);
+    if (!user || !Number.isSafeInteger(user.id) || user.id <= 0 || typeof user.name !== 'string' || !user.name.trim()) {
+      throw new Error(Failure.Unavailable);
+    }
+    // Scope IDs to the issuer. Never reuse numeric IDs from the legacy provider.
+    const id = 'workbot-' + createHash('sha256').update(this.origin).digest('hex').slice(0, 20) + '-' + user.id;
+    return { userId: id, yid: id, nickname: user.name, avatarUrl: null, accountMode: 'personal' };
+  }
+
+  async signIn(input: WorkBotSignIn, signal: AbortSignal) {
+    validate(input);
+    if (!this.cipher.isEncryptionAvailable() || this.cipher.getSelectedStorageBackend?.() === 'basic_text') {
+      throw new Error(Failure.Unavailable);
+    }
+    const res = await this.send(input.register ? '/api/register' : '/api/login', signal, undefined, {
+      email: input.email.trim(), password: input.password,
+      ...(input.register ? { name: input.name!.trim() } : {}),
+    });
+    const session = res.headers.get('set-cookie')?.match(/^wb_session=([\w-]{43});/i)?.[1];
+    if (!session || !(await res.json() as { ok?: boolean }).ok) throw new Error(Failure.Unavailable);
+    try {
+      const user = await this.verify(session, signal);
+      signal.throwIfAborted();
+      const expires = Date.now() + sevenDays;
+      const sealed = this.cipher.encryptString(JSON.stringify({ session, origin: this.origin, expires })).toString('base64');
+      const grant: WorkBotGrant = { provider: PROVIDER, origin: this.origin, sealed, expires };
+      return { grant, user };
+    } catch (err) {
+      void this.revoke(session);
+      throw err;
+    }
+  }
+
+  private open(grant: WorkBotGrant): string {
+    try {
+      if (grant.origin === this.origin && grant.expires > Date.now() && this.cipher.isEncryptionAvailable()
+        && this.cipher.getSelectedStorageBackend?.() !== 'basic_text') {
+        const data = JSON.parse(this.cipher.decryptString(Buffer.from(grant.sealed, 'base64')));
+        if (data.origin === this.origin && data.expires === grant.expires
+          && typeof data.session === 'string' && /^[\w-]{43}$/.test(data.session)) return data.session;
+      }
+    } catch {
+      // The OS may no longer be able to decrypt a session from an older installation.
+    }
+    throw new Error(Failure.Session);
+  }
+
+  async restore(grant: WorkBotGrant): Promise<WorkBotProfile> {
+    return this.verify(this.open(grant), AbortSignal.timeout(requestTimeout));
+  }
+
+  private async revoke(session: string) {
+    try {
+      await this.send('/api/logout', AbortSignal.timeout(4000), session, {});
+    } catch {
+      // Local credentials must still be discarded while offline.
+    }
+  }
+
+  async logout(grant: WorkBotGrant) {
+    try { await this.revoke(this.open(grant)); } catch { /* Expired, unreadable, or a different issuer. */ }
+  }
+}

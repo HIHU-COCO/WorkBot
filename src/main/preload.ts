@@ -1991,6 +1991,9 @@ contextBridge.exposeInMainWorld('electron', {
   },
   auth: {
     getAccessState: (): Promise<AuthAccessState> => ipcRenderer.invoke(AuthIpcChannel.GetAccessState),
+    workBotOrigin: () => ipcRenderer.invoke(AuthIpcChannel.WorkBotOrigin),
+    workBotSignIn: (input: import('../shared/auth/workbotAccount').WorkBotSignIn) =>
+      ipcRenderer.invoke(AuthIpcChannel.WorkBotSignIn, input),
     login: (loginUrl?: string) => ipcRenderer.invoke(AuthIpcChannel.Login, { loginUrl }),
     cancelLogin: () => ipcRenderer.invoke(AuthIpcChannel.CancelLogin),
     exchange: (code: string) => ipcRenderer.invoke(AuthIpcChannel.Exchange, { code }),
