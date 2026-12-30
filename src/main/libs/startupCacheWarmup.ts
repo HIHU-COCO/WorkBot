@@ -8,6 +8,7 @@ import {
   type ServerModelResponseEntry,
   updateServerModelMetadataFromResponse,
 } from './claudeSettings';
+import { withSharedDeepseek } from './sharedDeepseekCatalog';
 
 export type ServerModelEntry = ServerModelResponseEntry;
 
@@ -16,6 +17,8 @@ export type StartupCacheWarmupDeps = {
   fetchWithAuth: (url: string, options?: RequestInit) => Promise<Response>;
   appendKeyfromQuery: (url: string) => string;
   cachedSubscriptionStatus: string;
+  isCurrentSession?: () => boolean;
+  sharedDeepseekEnabled?: () => boolean;
   clientVersion: string;
   t: (key: string) => string;
 };
@@ -95,9 +98,11 @@ export async function runStartupCacheWarmup(deps: StartupCacheWarmupDeps): Promi
         });
         if (!resp.ok) return;
         const data = (await resp.json()) as { code: number; data: ServerModelEntry[] };
-        if (data.code !== 0 || !data.data) return;
+        if (data.code !== 0 || !Array.isArray(data.data) || deps.isCurrentSession?.() === false) return;
         serverModels = data.data;
-        modelsChanged = Boolean(updateServerModelMetadataFromResponse(data.data));
+        modelsChanged = updateServerModelMetadataFromResponse(
+          withSharedDeepseek(serverModels, deps.sharedDeepseekEnabled?.() ?? false),
+        );
         console.log(`[Main] startup cache warmup: loaded ${data.data.length} server models`);
       } catch (err) {
         console.debug('[Main] startup cache warmup: models fetch failed (non-fatal):', err);

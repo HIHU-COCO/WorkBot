@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { ModelPresetId } from '../../../shared/modelPresets/constants';
+import { SHARED_DEEPSEEK_MODEL_ID, SHARED_DEEPSEEK_MODEL_NAME } from '../../../shared/providers/sharedDeepseek';
 import { resetAccountSessionData } from '../accountSessionBoundary';
 import type { Model } from './modelSlice';
 import modelReducer, {
@@ -21,6 +22,20 @@ const modelB: Model = { id: 'glm-5.1', name: 'GLM 5.1', providerKey: 'zhipu' };
 const modelC: Model = { id: 'claude-3-sonnet', name: 'Claude 3 Sonnet', providerKey: 'anthropic' };
 const serverModel: Model = { id: 'server-model', name: 'Server Model', providerKey: 'lobsterai-server', isServerModel: true };
 const lockedServerModel: Model = { ...serverModel, accessible: false };
+
+test('login offers shared DeepSeek by default, honors a personal choice and clears it on logout', () => {
+  const shared = { ...serverModel, id: SHARED_DEEPSEEK_MODEL_ID, name: SHARED_DEEPSEEK_MODEL_NAME };
+  let state = modelReducer(undefined, setAvailableModels([]));
+  state = modelReducer(state, setServerModels([shared, serverModel]));
+  expect(state.defaultSelectedModel).toEqual(shared);
+  state = modelReducer(state, clearServerModels());
+  expect(state.availableModels).toEqual([]);
+  expect(state.defaultSelectedModel.id).not.toBe(SHARED_DEEPSEEK_MODEL_ID);
+  const personal = { id: SHARED_DEEPSEEK_MODEL_NAME, name: 'Personal', providerKey: 'deepseek' };
+  state = modelReducer(state, setAvailableModels([personal]));
+  state = modelReducer(state, setServerModels([shared, serverModel]));
+  expect(state.defaultSelectedModel).toEqual(personal);
+});
 
 test('account changes clear server models and preserve readable local models', () => {
   let state = modelReducer(undefined, setAvailableModels([modelA]));

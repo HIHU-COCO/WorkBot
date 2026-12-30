@@ -7,6 +7,15 @@ import electron from 'vite-plugin-electron';
 import renderer from 'vite-plugin-electron-renderer';
 
 import { remoteWorkerBuilds } from './remote-workers.config';
+import { sharedDeepseekEndpointForOrigin } from './src/shared/providers/sharedDeepseek';
+
+function sharedDeepseekEndpoint() {
+  const origin = process.env.WORKBOT_SHARED_API_ORIGIN?.trim();
+  if (!origin) return null;
+  const endpoint = sharedDeepseekEndpointForOrigin(origin);
+  if (!endpoint) throw new Error('WORKBOT_SHARED_API_ORIGIN must be a canonical HTTPS origin');
+  return endpoint;
+}
 
 function buildRevision(): string {
   try {
@@ -116,7 +125,10 @@ export default defineConfig(({ command }) => {
         // 主进程入口文件
         entry: 'src/main/main.ts',
         vite: {
-          define: { __LOBSTERAI_BUILD_REVISION__: JSON.stringify(buildRevision()) },
+          define: {
+            __LOBSTERAI_BUILD_REVISION__: JSON.stringify(buildRevision()),
+            __WORKBOT_SHARED_DEEPSEEK_ENDPOINT__: JSON.stringify(sharedDeepseekEndpoint()),
+          },
           plugins: [silkWasmAssetPlugin()],
           resolve: {
             // Force Node/CJS entries for audio WASM decoders:

@@ -31,6 +31,7 @@ import {
   LOBSTERAI_CLIENT_CAPABILITIES_HEADER,
   LOBSTERAI_CLIENT_VERSION_HEADER,
 } from '../../shared/providers/modelRuntimeProfiles';
+import { isSharedDeepseekEndpoint, SHARED_DEEPSEEK_MODEL_ID } from '../../shared/providers/sharedDeepseek';
 import type { EnterpriseAuthSessionSnapshot } from '../enterpriseAccount/membershipRevocation';
 import { createLlmSpanId, createLlmTraceId } from './llmTrace';
 import { clearLlmUsageContexts, getLlmUsageContext, getLlmUsageHeaders, LlmUsageHeader } from './llmUsageContext';
@@ -100,6 +101,7 @@ let tokenRefresher: (
   (reason: AuthRefreshReasonValue) => Promise<AuthTokenRefreshResult>
 ) | null = null;
 let serverBaseUrlGetter: (() => string) | null = null;
+let sharedDeepseekEndpointGetter: OpenClawTokenProxyConfig['getSharedDeepseekEndpoint'];
 let accountContextHeadersGetter: (() => Record<string, string>) | null = null;
 let sessionKeyGetter: (() => string | null) | null = null;
 let networkRecovery: ModelNetworkRecovery | undefined;
@@ -152,6 +154,8 @@ export type OpenClawTokenProxyConfig = {
   getAuthTokens: () => { accessToken: string; refreshToken: string } | null;
   refreshToken: (reason: AuthRefreshReasonValue) => Promise<AuthTokenRefreshResult>;
   getServerBaseUrl: () => string;
+  /** Trusted WorkBot account backend from the release configuration, never a model provider URL. */
+  getSharedDeepseekEndpoint?: () => string | null;
   getAccountContextHeaders?: () => Record<string, string>;
   getSessionKey?: () => string | null;
   networkRecovery?: ModelNetworkRecovery;
@@ -210,6 +214,7 @@ type ProxyRequestTrace = {
   status: number | null;
   finished: boolean;
   owner?: string | null;
+  sharedDeepseek?: boolean;
   usageOrigin?: { traceId: string; sessionId: string; owner: string };
   /** Prompt prefix compared with the previous request of the same conversation. */
   promptPrefix?: { key: string; observation: PromptPrefixObservation };
@@ -240,6 +245,7 @@ function applyGatewayConfig(config: OpenClawTokenProxyConfig): void {
   tokenGetter = config.getAuthTokens;
   tokenRefresher = config.refreshToken;
   serverBaseUrlGetter = config.getServerBaseUrl;
+  sharedDeepseekEndpointGetter = config.getSharedDeepseekEndpoint;
   accountContextHeadersGetter = config.getAccountContextHeaders ?? null;
   sessionKeyGetter = config.getSessionKey ?? null;
   networkRecovery = config.networkRecovery;
@@ -310,6 +316,7 @@ export function stopOpenClawTokenProxy(): void {
   tokenGetter = null;
   tokenRefresher = null;
   serverBaseUrlGetter = null;
+  sharedDeepseekEndpointGetter = undefined;
   accountContextHeadersGetter = null;
   sessionKeyGetter = null;
   networkRecovery = undefined;
@@ -365,7 +372,7 @@ function pruneTraceStats(): void {
 }
 
 function recordProxyRequestStarted(trace: ProxyRequestTrace, bodyBytes: number): void {
-  if (!trace.generated && isValidLlmTraceId(trace.traceId)) {
+  if (!trace.sharedDeepseek && !trace.generated && isValidLlmTraceId(trace.traceId)) {
     const stats = traceStatsById.get(trace.traceId) ?? {
       requests: 0,
       completed: 0,
@@ -422,7 +429,7 @@ function finishProxyRequest(
   if (!trace || trace.finished) return;
   trace.finished = true;
   const completed = outcome === ProxyRequestOutcome.Completed;
-  const stats = trace.generated ? undefined : traceStatsById.get(trace.traceId);
+  const stats = trace.generated || trace.sharedDeepseek ? undefined : traceStatsById.get(trace.traceId);
   if (stats) {
     if (completed) {
       stats.completed += 1;
@@ -456,6 +463,8 @@ function finishProxyRequest(
   } catch {
     console.debug('[OpenClawTokenProxy] Request completion observation skipped');
   }
+  // Shared API calls do not create a LobsterAI billing entry or change the plan balance.
+  if (trace.sharedDeepseek) return;
   // Capture attribution at admission, never from the latest turn/account at completion.
   if (trace.usageOrigin && trace.usageOrigin.owner === sessionKeyGetter?.()) {
     try {
@@ -1013,6 +1022,13 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       if (upstream) {
         try {
           const body = await collectRequestBody(req);
+          // A stale provider choice must never send shared-model conversations to another provider.
+          const parsed = parseJsonBody(body);
+          if (isRecord(parsed) && parsed.model === SHARED_DEEPSEEK_MODEL_ID) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Unsupported shared model provider' }));
+            return;
+          }
           const buildRequestHeaders = (upstreamHeaders: Record<string, string>): Record<string, string> => ({
             'content-type': typeof req.headers['content-type'] === 'string'
               ? req.headers['content-type']
@@ -1137,23 +1153,40 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         }
       }
     }
-    recordProxyRequestStarted(requestTrace, body.length);
     const parsedBody = parseJsonBody(body);
     // Invalid/non-JSON bodies are forwarded unchanged and receive no mode label.
     const requestModel = isRecord(parsedBody) ? parsedBody.model : undefined;
-    try {
-      requestTrace.onObservedFinish = requestObserver?.({
-        traceId: requestTrace.traceId,
-        spanId: requestTrace.spanId,
-        path: requestTrace.path,
-        method: req.method || 'POST',
-        model: requestModel,
-        dshInstanceId: req.headers[DSH_INSTANCE_HEADER],
-      });
-    } catch {
-      console.debug('[OpenClawTokenProxy] Request observation skipped');
+    const shared = requestModel === SHARED_DEEPSEEK_MODEL_ID;
+    const sharedEndpoint = shared ? sharedDeepseekEndpointGetter?.() : null;
+    if (shared) {
+      if (req.method !== 'POST' || effectiveReqUrl !== '/v1/chat/completions') {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unsupported shared model route' }));
+        return;
+      }
+      if (!requestSessionKey || !sharedEndpoint || !isSharedDeepseekEndpoint(sharedEndpoint)) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Shared model unavailable' }));
+        return;
+      }
+      requestTrace.sharedDeepseek = true;
     }
-    observePromptPrefix(requestTrace, parsedBody, body.length, requestModel);
+    recordProxyRequestStarted(requestTrace, body.length);
+    if (!shared) {
+      try {
+        requestTrace.onObservedFinish = requestObserver?.({
+          traceId: requestTrace.traceId,
+          spanId: requestTrace.spanId,
+          path: requestTrace.path,
+          method: req.method || 'POST',
+          model: requestModel,
+          dshInstanceId: req.headers[DSH_INSTANCE_HEADER],
+        });
+      } catch {
+        console.debug('[OpenClawTokenProxy] Request observation skipped');
+      }
+      observePromptPrefix(requestTrace, parsedBody, body.length, requestModel);
+    }
     const upstreamBody = shouldHydrateGeminiChatCompletionsBody(effectiveReqUrl)
       ? hydrateGeminiChatCompletionsBody(body)
       : body;
@@ -1164,7 +1197,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Only the two virtual-model resolution routes share this authenticated loopback transport.
     const resolutionPath = /^\/models\/(yd-fast|yd-ultra)\/resolve$/.test(effectiveReqUrl);
     const upstreamPath = resolutionPath ? `/api${effectiveReqUrl}` : `/api/proxy${effectiveReqUrl || '/'}`;
-    const upstreamUrl = `${serverBaseUrl}${upstreamPath}`;
+    const upstreamUrl = sharedEndpoint ?? `${serverBaseUrl}${upstreamPath}`;
 
     const clientVersion = clientVersionGetter?.() ?? '';
     if (!await waitForDispatch()) return;
@@ -1824,10 +1857,10 @@ function inspectProxySSEPacket(
   const parsed = parseProxySSEPacket(packet);
   const proxyError = extractStructuredProxyError(parsed.payload, parsed.event);
   const quotaError = extractQuotaErrorFromProxyErrorPayload(parsed.payload, parsed.event);
-  if (quotaError) {
+  if (quotaError && !scanState?.requestTrace?.sharedDeepseek) {
     rememberQuotaError(quotaError, now);
   }
-  notifyEnterpriseMembershipRevoked(proxyError, scanState);
+  if (!scanState?.requestTrace?.sharedDeepseek) notifyEnterpriseMembershipRevoked(proxyError, scanState);
   if (!scanState) {
     return;
   }
@@ -1917,23 +1950,33 @@ async function forwardRequest(
   signal: AbortSignal,
 ): Promise<UpstreamResult> {
   signal.throwIfAborted();
-  let accountContextHeaders: Record<string, string> = {};
-  try {
-    accountContextHeaders = accountContextHeadersGetter?.() ?? {};
-  } catch (error) {
-    console.warn('[OpenClawTokenProxy] failed to read account context headers; forwarding with token only:', error);
+  const shared = requestModel === SHARED_DEEPSEEK_MODEL_ID;
+  let headers: Record<string, string>;
+  if (shared) {
+    // Re-check the pin after network waits and token refresh. Never attach cookies, account
+    // context, local proxy keys, usage headers or a caller-supplied destination.
+    if (url !== sharedDeepseekEndpointGetter?.()) throw new Error('Shared model endpoint changed');
+    headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+  } else {
+    let accountContextHeaders: Record<string, string> = {};
+    try {
+      accountContextHeaders = accountContextHeadersGetter?.() ?? {};
+    } catch (error) {
+      console.warn('[OpenClawTokenProxy] failed to read account context headers; forwarding with token only:', error);
+    }
+    headers = buildUpstreamRequestHeaders(
+      accessToken,
+      incomingHeaders,
+      clientVersion,
+      accountContextHeaders,
+      traceparent,
+      requestModel,
+    );
   }
-  const headers = buildUpstreamRequestHeaders(
-    accessToken,
-    incomingHeaders,
-    clientVersion,
-    accountContextHeaders,
-    traceparent,
-    requestModel,
-  );
 
   const resp = await net.fetch(url, {
     redirect: 'error',
+    ...(shared ? { credentials: 'omit' as const } : {}),
     signal,
     method,
     headers,
@@ -1945,7 +1988,9 @@ async function forwardRequest(
 
   const responseHeaders: Record<string, string> = {};
   resp.headers.forEach((value, key) => {
-    if (key.toLowerCase() !== PROXY_ERROR_HEADER) responseHeaders[key] = value;
+    if (shared ? key.toLowerCase() === 'content-type' : key.toLowerCase() !== PROXY_ERROR_HEADER) {
+      responseHeaders[key] = value;
+    }
   });
 
   if (isStream && resp.body) {
@@ -2034,7 +2079,7 @@ function pipeResponse(
   if (result.isStream) {
     pipeStreamingResponseWithQuotaScan(result.body, res, inspectionContext, requestTrace);
   } else if (Buffer.isBuffer(result.body)) {
-    scanProxyBodyForQuotaError(result.body, Date.now(), inspectionContext);
+    if (!requestTrace?.sharedDeepseek) scanProxyBodyForQuotaError(result.body, Date.now(), inspectionContext);
     recordPromptUsageFromPayload(requestTrace, result.body.toString('utf8'));
     res.end(result.body);
     finishProxyRequest(
@@ -2312,6 +2357,12 @@ function pipeWebReadableResponseWithQuotaScan(
 
   const pump = (): void => {
     reader.read().then(({ done, value }) => {
+      const trace = scanState?.requestTrace;
+      if (trace?.sharedDeepseek && !isProxySessionKeyCurrent(trace.owner ?? null, sessionKeyGetter)) {
+        finishProxyRequest(trace, ProxyRequestOutcome.AuthSessionChanged);
+        abortProxyResponse(res);
+        return;
+      }
       if (done) {
         upstreamSettled = true;
         const tail = decoder.decode();

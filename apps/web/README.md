@@ -80,9 +80,39 @@ npm.cmd run admin -- publish 1.0.0 win "C:\builds\WorkBot.exe" "首次发布" "F
 
 公网部署前需要配置域名、HTTPS、访问控制、邮件验证和找回密码、反向代理限流、密钥管理、数据备份及隐私告知。接入计费模型前应限制注册滥用并设置服务商预算，正式收费还需支付回调验签、订单幂等和对账。当前模型计费适合单进程本地测试，进程在请求中断电可能留下未自动冲正的积分。
 
+## 桌面端共享 DeepSeek
+
+普通桌面版可以向所有已登录的个人账号提供 `deepseek-v4.1-flash`。用户无需填写 Key，已有的个人模型选择会保留。退出后共享模型不可用。测试环境和企业托管配置继续使用各自的模型策略。静态 GitHub Pages 无法承载此服务。
+
+### 服务端读取已有配置
+
+在已经配置好 DeepSeek 的 Windows 电脑上，以配置该模型的 Windows 用户运行服务。从仓库根目录执行以下命令，将示例域名换成你管理的 WorkBot 服务域名。
+
+```powershell
+cd apps/web
+npm ci
+npm run build
+$env:WORKBOT_ORIGIN = "https://workbot.example.com"
+$env:WORKBOT_SHARED_DEEPSEEK_SOURCE = "desktop"
+npm start
+```
+
+服务启动时以只读方式打开 `%APPDATA%\LobsterAI\lobsterai.sqlite`，只取已启用的 DeepSeek 配置中的 `baseUrl` 和 `apiKey`。服务不会上传数据库。若更换密钥，重启服务即可，新旧客户端都无需重新安装。清除 `WORKBOT_SHARED_DEEPSEEK_SOURCE` 后重启可关闭接口。
+
+如单独部署到服务器，将来源设为 `environment`，并通过服务端密钥管理配置 `WORKBOT_SHARED_DEEPSEEK_BASE_URL` 和 `WORKBOT_SHARED_DEEPSEEK_KEY`。不要把密钥放进 Git、前端变量或安装包。桌面共享配置与网页任务的 `WORKBOT_MODEL_*` 配置互相独立。
+
+默认要求上游使用 HTTPS。旧网关只提供 HTTP 时，优先通过可信加密隧道接入。仅在确认上游网络可信后，管理员可以在服务进程中设置 `WORKBOT_SHARED_ALLOW_HTTP_UPSTREAM=1`。HTTP 会明文传输模型密钥和请求内容。此开关不影响桌面端到服务端的 HTTPS 要求。
+
+### 发布普通桌面版
+
+1. 在同一管理方控制的 HTTPS 域名上，将 `POST /api/workbot/v1/chat/completions` 反向代理至本机 Node 服务，默认端口为 4310。保留 Host 和 Authorization，关闭重定向、缓存、响应缓冲及请求头和正文日志。允许 4 MiB 请求，读取超时至少 190 秒。仓库的预览站配置会剥离 Authorization，不适用于此接口。
+2. 在桌面版构建机的仓库根目录设置 `$env:WORKBOT_SHARED_API_ORIGIN = "https://workbot.example.com"`，按普通版流程打包，如 `npm run dist:win`。这个地址在构建时固定，必须使用不带路径或末尾斜杠的 HTTPS 源。未设置时桌面端不会启用共享功能。不要填模型供应商地址。
+3. 发布前向使用者说明数据流。客户端将当前访问令牌和模型请求交给受信任的 WorkBot 后端。后端逐次访问正式登录服务的 `/api/user/profile` 核验身份，再使用运营方的模型密钥向上游请求回答。登录令牌不会发给模型供应商。网页 Cookie 不能代替桌面登录。请使用独立、可撤销且有预算上限的模型密钥。
+4. 在新账号和已有账号上分别检查模型列表、流式回复、工具调用和退出登录。未登录请求应被拒绝，关闭服务后不应转用其他付费通道。每个服务进程最多同时处理 32 个请求，每分钟最多 300 次。每个账号最多同时 2 个请求、每分钟 30 次，每次最多输出 8192 个 token。多实例部署需在网关另设总额度。
+
 ## 接口与验证
 
-公开读取接口有 `GET /api/state`、`GET /api/releases` 和 `GET /api/download/{id}`。账户数据按 HttpOnly 会话 Cookie 识别。管理接口 `GET /api/admin` 必须拥有管理权限。写请求只接受同源 POST、JSON 和 `X-WorkBot: 1`。完整路径见 contract.ts。
+公开读取接口有 `GET /api/state`、`GET /api/releases` 和 `GET /api/download/{id}`。账户数据按 HttpOnly 会话 Cookie 识别。管理接口 `GET /api/admin` 必须拥有管理权限。网页写请求只接受同源 POST、JSON 和 `X-WorkBot: 1`。网页接口路径见 contract.ts。桌面共享接口单独验证登录令牌。
 
 ```powershell
 npm.cmd test

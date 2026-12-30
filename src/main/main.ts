@@ -737,6 +737,8 @@ import { isAnalyticsEndpointUrl, sanitizeUrlForLog, serializeForLog } from './li
 import { ServerRouteContextTracker } from './libs/serverRouteContext';
 import { recordSessionModelChange } from './libs/sessionModelChange';
 import { SessionTitleGenerator } from './libs/sessionTitleGenerator';
+import { getSharedDeepseekEndpoint } from './libs/sharedDeepseek';
+import { withSharedDeepseek } from './libs/sharedDeepseekCatalog';
 import { packageNodeServiceDeployment } from './libs/shareDeployment/nodeServiceDeploymentPackager';
 import {
   analyzeNodeServiceProjectDirectory,
@@ -6012,6 +6014,15 @@ if (!gotTheLock) {
     }
   };
 
+  const sharedDeepseekForAccount = (): string | null => {
+    const endpoint = getSharedDeepseekEndpoint();
+    if (!endpoint || !remoteCredentialsAllowed || !getAuthTokens()?.accessToken
+      || getAuthUser()?.accountMode === EnterpriseAccountMode.Enterprise
+      || cachedSubscriptionStatus === AuthSubscriptionStatus.Enterprise
+      || getPersistedEnterpriseAccountContext(getStore()) || resolveEnterpriseConfigPath()) return null;
+    return endpoint;
+  };
+
   const saveAuthUser = (user: Record<string, unknown>) => {
     try {
       getStore().set(LogReporterStoreKey.AuthUser, user);
@@ -7132,11 +7143,12 @@ if (!gotTheLock) {
       throw new Error(data.message || 'Server model response is invalid.');
     }
 
-    const serverModelsChanged = updateServerModelMetadataFromResponse(data.data);
+    const models: AvailableServerModel[] = withSharedDeepseek(data.data, !!sharedDeepseekForAccount());
+    const serverModelsChanged = updateServerModelMetadataFromResponse(models);
     saveStartupAuthCachePatch(getStore(), extractAuthCacheUserId(getAuthUser()), {
       serverModels: data.data,
     });
-    const serverModelIds = data.data.map(model => model.modelId);
+    const serverModelIds = models.map(model => model.modelId);
     const serverModelsMissingFromConfig = !openClawConfigHasServerModels(serverModelIds);
     const configSyncOptions = {
       metadataChanged: serverModelsChanged,
@@ -7168,7 +7180,7 @@ if (!gotTheLock) {
       console.debug('[Auth:getModels] server model metadata unchanged, skipping config sync');
     }
 
-    return data.data.map((model) => {
+    return models.map((model) => {
       const metadata = getServerModelMetadata(model.modelId);
       return {
         ...model,
@@ -9477,7 +9489,9 @@ if (!gotTheLock) {
         hasCredentials: true,
         cachedUser,
         cachedQuota: persisted?.quota ?? null,
-        cachedModels: persisted?.serverModels ?? null,
+        cachedModels: cachedUser
+          ? withSharedDeepseek(persisted?.serverModels ?? [], !!sharedDeepseekForAccount())
+          : null,
         cachedEnterpriseContext,
       };
     } catch (error) {
@@ -17479,12 +17493,13 @@ if (!gotTheLock) {
         if (typeof persistedStartupAuth.mediaGenerationEntitled === 'boolean') {
           cachedMediaGenerationEntitled = persistedStartupAuth.mediaGenerationEntitled;
         }
-        if (Array.isArray(persistedStartupAuth.serverModels) && persistedStartupAuth.serverModels.length > 0) {
-          updateServerModelMetadataFromResponse(persistedStartupAuth.serverModels);
-          console.log(
-            `[Main] startup cache hydrated ${persistedStartupAuth.serverModels.length} server model(s) from SQLite`,
-          );
-        }
+      }
+      const startupModels = withSharedDeepseek(
+        persistedStartupAuth?.serverModels ?? [], !!cachedAuthUser && !!sharedDeepseekForAccount(),
+      );
+      if (startupModels.length > 0) {
+        updateServerModelMetadataFromResponse(startupModels);
+        console.log(`[Main] startup cache hydrated ${startupModels.length} server model(s)`);
       }
     }
 
@@ -17520,6 +17535,7 @@ if (!gotTheLock) {
       configureModelAuthGateway({
         networkRecovery: modelNetworkRecovery,
         getAuthTokens: () => remoteCredentialsAllowed ? getAuthTokens() : null,
+        getSharedDeepseekEndpoint: sharedDeepseekForAccount,
         refreshToken: reason => authSessionManager.refresh(reason),
         getServerBaseUrl: getServerApiBaseUrl,
         getAccountContextHeaders: getEnterpriseAccountHeaders,
@@ -17881,6 +17897,8 @@ if (!gotTheLock) {
       const warmupGeneration = authAccountGeneration;
       void runStartupCacheWarmup({
         serverBaseUrl: getServerApiBaseUrl(),
+        isCurrentSession: () => authAccountGeneration === warmupGeneration && !!getAuthTokens(),
+        sharedDeepseekEnabled: () => !!sharedDeepseekForAccount(),
         fetchWithAuth,
         appendKeyfromQuery,
         cachedSubscriptionStatus,

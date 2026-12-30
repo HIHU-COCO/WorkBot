@@ -305,9 +305,9 @@ const modelSlice = createSlice({
       state.availableModels = state.availableModels.filter(m => !m.isServerModel);
       availableModels = state.availableModels;
       // 如果 defaultSelectedModel 是服务端模型，切换到第一个可用模型
-      if (state.defaultSelectedModel.isServerModel && state.availableModels.length > 0) {
+      if (state.defaultSelectedModel.isServerModel) {
         state.defaultSelectedModel = state.availableModels.find(isModelAccessible)
-          ?? state.defaultSelectedModel;
+          ?? { ...initialState.defaultSelectedModel, accessible: false };
       }
       // 同步 per-agent 选中模型
       syncSelectedModelByAgent(state.selectedModelByAgent, state.availableModels);
