@@ -155,6 +155,14 @@ describe('rewriteUserDataPathString', () => {
     ).toBe('D:\\LobsterData\\Profile\\generated-images\\s1\\pic.png');
   });
 
+  test('fallback matches the persisted data directory independently of the display name', () => {
+    const options = { targetUserDataPath: '/new/profile', targetPathStyle: 'posix' as const };
+    expect(rewriteUserDataPathString('/old/LobsterAI/workspaces/main/MEMORY.md', options))
+      .toBe('/new/profile/workspaces/main/MEMORY.md');
+    const projectFile = '/projects/WorkBot/workspaces/main/MEMORY.md';
+    expect(rewriteUserDataPathString(projectFile, options)).toBe(projectFile);
+  });
+
   test('fallback v1 detection without sourceUserDataPath only rewrites proven userData files', () => {
     const existing = new Set([
       'cowork-image-originals/s1/pic.png',

@@ -12,7 +12,7 @@ import {
   DSH_PROFILE_NAME,
   WORKSPACES_DIR_NAME,
 } from '../../../shared/dshEngine/hostConstants';
-import { APP_NAME, DB_FILENAME } from '../../appConstants';
+import { APP_DATA_DIR_NAME, APP_NAME, DB_FILENAME } from '../../appConstants';
 import { readInstalledProfilePlugins } from '../../ipcHandlers/dshHost/pluginOperations';
 import {
   type CollectedMigrationFile,
@@ -27,7 +27,10 @@ import {
   type SqliteMigrationSummary,
 } from './sqliteMigrationSnapshot';
 
-export const CURRENT_ARCHIVE_ROOT = APP_NAME;
+// The archive format follows the persisted profile, independent of the display name.
+export const CURRENT_ARCHIVE_ROOT = APP_DATA_DIR_NAME;
+// The first renamed builds also exported archives with the display name as the root.
+const SUPPORTED_ARCHIVE_ROOTS: readonly string[] = [CURRENT_ARCHIVE_ROOT, 'WorkBot'];
 export const MANIFEST_FILE_NAME = '.lobsterai-migration.json';
 export const ARCHIVE_FORMAT = 'lobsterai-data-migration';
 export const ARCHIVE_ENGINE = 'dsh';
@@ -536,7 +539,10 @@ export const buildManifestAsync = async (options: {
   };
 };
 
-export const validateMigrationManifestObject = (manifest: MigrationManifest): MigrationManifest => {
+export const validateMigrationManifestObject = (
+  manifest: MigrationManifest,
+  expectedRoot: string,
+): MigrationManifest => {
   if (manifest.format !== ARCHIVE_FORMAT) {
     throw new DataMigrationError(
       DataMigrationErrorCode.UnsupportedFormat,
@@ -555,7 +561,7 @@ export const validateMigrationManifestObject = (manifest: MigrationManifest): Mi
       `Backup archive manifest version is unsupported: ${String(manifest.version ?? 'missing')}.`,
     );
   }
-  if (manifest.archiveRoot !== CURRENT_ARCHIVE_ROOT) {
+  if (!SUPPORTED_ARCHIVE_ROOTS.includes(expectedRoot) || manifest.archiveRoot !== expectedRoot) {
     throw new DataMigrationError(
       DataMigrationErrorCode.UnsupportedFormat,
       `Backup archive manifest root is unsupported: ${manifest.archiveRoot || 'missing'}.`,
@@ -588,7 +594,7 @@ export const readMigrationManifestSync = (sourceRoot: string): MigrationManifest
       `Backup archive contains an unreadable ${MANIFEST_FILE_NAME}: ${message}`,
     );
   }
-  return validateMigrationManifestObject(manifest);
+  return validateMigrationManifestObject(manifest, path.basename(sourceRoot));
 };
 
 export const validateExtractedArchiveContentSync = (sourceRoot: string): MigrationManifest => {
@@ -644,15 +650,11 @@ export const assertSafeArchiveEntryPath = (entryPath: string): string => {
   return normalized;
 };
 
-export const resolveArchiveRoot = (entryPath: string): string | null => {
-  if (entryPath === CURRENT_ARCHIVE_ROOT || entryPath.startsWith(`${CURRENT_ARCHIVE_ROOT}/`)) {
-    return CURRENT_ARCHIVE_ROOT;
-  }
-  return null;
-};
+export const resolveArchiveRoot = (entryPath: string): string | null =>
+  SUPPORTED_ARCHIVE_ROOTS.find(root => entryPath === root || entryPath.startsWith(`${root}/`)) ?? null;
 
 export const isArchiveRootParentDirectory = (entryPath: string): boolean =>
-  `${CURRENT_ARCHIVE_ROOT}/`.startsWith(`${entryPath}/`);
+  SUPPORTED_ARCHIVE_ROOTS.some(root => `${root}/`.startsWith(`${entryPath}/`));
 
 export interface StreamedTarInspectResult {
   root: string;
@@ -686,9 +688,6 @@ export const inspectTarGzStreamAsync = async (
   const manifestChunks: Buffer[] = [];
   let streamValidationError: Error | null = null;
 
-  const manifestEntryPath = `${CURRENT_ARCHIVE_ROOT}/${MANIFEST_FILE_NAME}`;
-  const sqliteEntryPath = `${CURRENT_ARCHIVE_ROOT}/${DB_FILENAME}`;
-
   await tar.list({
     file: tarGzPath,
     strict: true,
@@ -714,14 +713,20 @@ export const inspectTarGzStreamAsync = async (
           }
           throw new DataMigrationError(
             DataMigrationErrorCode.UnsupportedFormat,
-            `Backup archive does not contain ${APP_NAME} user data: ${entry.path}`,
+            `Backup archive does not contain ${CURRENT_ARCHIVE_ROOT} user data: ${entry.path}`,
           );
         }
 
+        if (root && root !== resolvedRoot) {
+          throw new DataMigrationError(
+            DataMigrationErrorCode.UnsupportedFormat,
+            `Backup archive contains multiple root directories: ${tarGzPath}`,
+          );
+        }
         root = resolvedRoot;
         entryCount += 1;
 
-        if (normalizedPath === sqliteEntryPath) {
+        if (normalizedPath === `${resolvedRoot}/${DB_FILENAME}`) {
           if (entryType && entryType !== 'File' && entryType !== 'OldFile') {
             throw new DataMigrationError(
               DataMigrationErrorCode.CorruptedArchive,
@@ -731,7 +736,7 @@ export const inspectTarGzStreamAsync = async (
           hasSqliteDatabase = true;
         }
 
-        if (normalizedPath === manifestEntryPath) {
+        if (normalizedPath === `${resolvedRoot}/${MANIFEST_FILE_NAME}`) {
           if (entryType && entryType !== 'File' && entryType !== 'OldFile') {
             throw new DataMigrationError(
               DataMigrationErrorCode.CorruptedArchive,
@@ -784,7 +789,7 @@ export const inspectTarGzStreamAsync = async (
       );
     }
     if (validateManifest) {
-      validateMigrationManifestObject(manifest);
+      validateMigrationManifestObject(manifest, root);
     }
   } else if (requireManifest && validateManifest) {
     throw new DataMigrationError(

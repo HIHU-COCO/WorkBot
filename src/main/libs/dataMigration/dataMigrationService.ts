@@ -14,7 +14,7 @@ import {
   DataMigrationProgressPhase,
   DataMigrationRestoreStatus,
 } from '../../../shared/dataMigration/constants';
-import { APP_NAME, DB_FILENAME } from '../../appConstants';
+import { DB_FILENAME } from '../../appConstants';
 import {
   ALLOWED_ARCHIVE_ENTRY_TYPES,
   assertDshStateSummaryMatches,
@@ -584,7 +584,7 @@ const inspectArchiveEntrySync = (
     }
     throw new DataMigrationError(
       DataMigrationErrorCode.UnsupportedFormat,
-      `Backup archive does not contain ${APP_NAME} user data: ${entry.path}`,
+      `Backup archive does not contain ${CURRENT_ARCHIVE_ROOT} user data: ${entry.path}`,
     );
   }
   if (state.root && state.root !== root) {

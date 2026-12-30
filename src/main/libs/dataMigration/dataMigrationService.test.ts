@@ -439,6 +439,52 @@ test('createMigrationArchive rejects a source without a sqlite database', () => 
   expect(fs.existsSync(archivePath)).toBe(false);
 });
 
+test('preview and restore accept backups exported under the temporary WorkBot root', async () => {
+  const root = makeTempDir();
+  const source = path.join(root, 'source', 'LobsterAI');
+  const target = path.join(root, 'target', 'LobsterAI');
+  const original = path.join(root, 'original.tar.gz');
+  const archivePath = path.join(root, 'workbot.tar.gz');
+  writeSqliteFixture(path.join(source, DB_FILENAME), 'source');
+  createMigrationArchiveSync({ userDataPath: source, outputPath: original });
+
+  const cwd = extractArchive(original);
+  fs.renameSync(path.join(cwd, 'LobsterAI'), path.join(cwd, 'WorkBot'));
+  const manifestPath = path.join(cwd, 'WorkBot', '.lobsterai-migration.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  writeFile(manifestPath, JSON.stringify({ ...manifest, archiveRoot: 'WorkBot' }));
+  tar.create({ sync: true, gzip: true, file: archivePath, cwd }, ['WorkBot']);
+
+  expect(inspectMigrationArchiveSync(archivePath).root).toBe('WorkBot');
+  expect((await previewMigrationArchive(archivePath)).success).toBe(true);
+  const result = performDataMigrationRestoreSync({
+    userDataPath: target,
+    rollbackRootPath: path.join(root, 'rollbacks'),
+    archivePath,
+  });
+  expect(result?.status).toBe(DataMigrationRestoreStatus.Success);
+  expect(readSqliteString(path.join(target, DB_FILENAME), 'SELECT value FROM kv WHERE key = ?', ['app_config']))
+    .toContain('source-model');
+});
+
+test('preview and inspection reject mixed archive roots and mismatched manifests', async () => {
+  const cwd = makeTempDir();
+  const source = path.join(cwd, 'WorkBot');
+  const file = path.join(cwd, 'invalid.tar.gz');
+  writeSqliteFixture(path.join(source, DB_FILENAME), 'source');
+  writeManifestFixture(source); // Declares LobsterAI, not the enclosing WorkBot directory.
+  tar.create({ sync: true, gzip: true, file, cwd }, ['WorkBot']);
+  expect(() => inspectMigrationArchiveSync(file)).toThrow(/manifest root/);
+  expect(await previewMigrationArchive(file)).toMatchObject({
+    success: false, errorCode: DataMigrationErrorCode.UnsupportedFormat,
+  });
+
+  writeFile(path.join(cwd, 'LobsterAI', 'extra.txt'), 'extra');
+  tar.create({ sync: true, gzip: true, file, cwd }, ['WorkBot', 'LobsterAI']);
+  expect(() => inspectMigrationArchiveSync(file)).toThrow(/multiple root directories/);
+  expect((await previewMigrationArchive(file)).error).toMatch(/multiple root directories/);
+});
+
 test('inspectMigrationArchive rejects legacy Windows PowerShell archive root', () => {
   const root = makeTempDir();
   const legacyRoot = path.join(root, 'AppData', 'Roaming', 'LobsterAI');
@@ -1153,10 +1199,10 @@ test('v2 backup excludes dsh-profile/cache and memory-fts.sqlite*, validates dsh
   sourceMemory.addMemory('main', 'Remember lobster backup code: CORAL-2026', 'Backup');
   sourceMemory.appendDailyNote('main', 'Daily backup note', new Date('2026-11-20T00:00:00Z'));
   expect(sourceMemory.search('main', 'CORAL-2026')).toHaveLength(1);
-  // Simulate WAL sidecars existing beside memory-fts.sqlite
+  sourceMemory.close();
+  // Windows locks the live SQLite sidecars. Create the fixtures after closing the index.
   writeFile(path.join(sourceUserData, 'workspaces', `${MEMORY_FTS_DB_NAME}-wal`), 'wal-stub');
   writeFile(path.join(sourceUserData, 'workspaces', `${MEMORY_FTS_DB_NAME}-shm`), 'shm-stub');
-  sourceMemory.close();
 
   // Pre-seed targetUserData with stale memory + open-and-closed FTS index to ensure stale FTS is cleared on restore
   const targetOldMemory = new LobsterMemoryService(path.join(targetUserData, 'workspaces'));
