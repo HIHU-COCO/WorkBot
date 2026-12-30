@@ -21,7 +21,7 @@ import {
   trialDays,
   welcomeCredits,
 } from '../contract.ts';
-import bot from './bot.svg';
+import { Auth } from './auth';
 import {
   api,
   Copy,
@@ -86,75 +86,6 @@ function Password({ fresh = false, name = 'password', label = password }) {
         placeholder={t('至少 10 个字符', 'At least 10 characters')}
       />
     </label>
-  );
-}
-function Auth({ reload }: PageProps) {
-  const [register, toggle] = useState(false);
-  const { busy, run, feedback, reset } = useAction();
-  return (
-    <div className="auth wrap">
-      <img src={bot} width="680" height="520" alt="" />
-      <div className="card auth-card">
-        <h1>
-          {register
-            ? t('创建 WorkBot 账户', 'Create your account')
-            : t('登录 WorkBot', 'Sign in to WorkBot')}
-        </h1>
-        <p>
-          {sessionStorage.getItem(pendingKey)
-            ? t('任务已暂存，登录后即可保存。', 'Your task is ready to save after sign-in.')
-            : t('管理网站任务、套餐和积分。', 'Manage your web tasks, plan and credits.')}
-        </p>
-        <form
-          key={String(register)}
-          onSubmit={e => {
-            const body = fields(e);
-            run(async () => {
-              await api(register ? Api.register : Api.login, body);
-              await reload();
-            });
-          }}
-        >
-          {register && <NameInput />}
-          <label>
-            {t('邮箱', 'Email')}
-            <input
-              name="email"
-              type="email"
-              spellCheck={false}
-              maxLength={254}
-              autoComplete="username"
-              placeholder="you@example.com"
-              required
-            />
-          </label>
-          <Password fresh={register} />
-          {feedback}
-          <button className="button primary" disabled={busy}>
-            {busy ? working : register ? labels.register : labels.login}
-          </button>
-        </form>
-        <div className="center switch">
-          {register ? t('已有账号？', 'Already registered? ') : t('还没有账号？', 'New here? ')}
-          <button
-            disabled={busy}
-            className="link"
-            onClick={() => {
-              reset();
-              toggle(!register);
-            }}
-          >
-            {register ? labels.login : t('免费注册', 'Create an account')}
-          </button>
-        </div>
-        <small>
-          {t(
-            '本网站账号独立于桌面端。请使用单独的密码。',
-            'This web account is separate from the desktop app. Use a unique password.',
-          )}
-        </small>
-      </div>
-    </div>
   );
 }
 function Overview({ user }: Props) {
@@ -659,9 +590,10 @@ function Center(props: Props) {
   );
 }
 export default function Portal(props: { state: State } & PageProps) {
+  if (!props.state.user) return <Auth reload={props.reload} />;
   return (
     <div className="subpage">
-      {props.state.user ? <Center {...props} user={props.state.user} /> : <Auth {...props} />}
+      <Center {...props} user={props.state.user} />
     </div>
   );
 }
