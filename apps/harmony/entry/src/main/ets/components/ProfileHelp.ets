@@ -68,7 +68,7 @@ export struct ProfileHelp {
       }
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       await ctx.startAbility({action:'ohos.want.action.viewData',entities:['entity.system.browsable'],
-        uri:'https://lobsterai.youdao.com/#/' + path});
+        uri: path === 'about' ? 'https://github.com/HIHU-COCO/WorkBot/issues' : 'https://hihu-coco.github.io/WorkBot/docs/'});
       operation?.finish('accepted');
     } catch (_) {
       operation?.finish('failed');
@@ -105,13 +105,13 @@ export struct ProfileHelp {
       Column() {
         this.section('获取帮助')
         Column() {
-          this.item('用户手册','了解 LobsterAI 的功能与使用方法',$r('app.media.profile_book'),'docs/lobsterai_user_manual')
+          this.item('用户手册','了解 WorkBot 的功能与使用方法',$r('app.media.profile_book'),'manual')
           Divider().strokeWidth(0.5).color($r('app.color.border')).margin({left:52,right:18})
-          this.item('官方社群','加入官方社群，与其他用户交流使用经验',$r('app.media.profile_community'),'about')
+          this.item('项目交流','查看公开问题和改进建议',$r('app.media.profile_community'),'about')
         }.backgroundColor($r('app.color.surface')).borderRadius(18).clip(true).border({width:0.5,color:$r('app.color.border'),radius:18}).margin({bottom:20})
         this.section('联系我们')
         Column() {
-          this.item('意见反馈','告诉我们遇到的问题，帮助 LobsterAI 做得更好',$r('app.media.profile_conversation'),'')
+          this.item('意见反馈','告诉我们遇到的问题，帮助 WorkBot 做得更好',$r('app.media.profile_conversation'),'')
           Divider().strokeWidth(0.5).color($r('app.color.border')).margin({left:52,right:18})
           Column({space:10}) {
             Row({space:14}) { this.labels('联系邮箱','其他问题或合作咨询，欢迎来信',$r('app.media.profile_mail')) }

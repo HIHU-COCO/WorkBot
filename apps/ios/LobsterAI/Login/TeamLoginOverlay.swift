@@ -67,7 +67,7 @@ struct TeamLoginOverlay: View {
         #else
         VStack(spacing: 14) {
             Image("LaunchLogo").resizable().scaledToFit().frame(width: 68, height: 68)
-            Text("LobsterAI").lobsterFont(size: 23, weight: .bold)
+            Text(L10n.text("app.displayName")).lobsterFont(size: 23, weight: .bold)
             Text(L10n.text("login.method.subtitle")).lobsterFont(size: 13, weight: .medium)
         }
         .foregroundColor(LobsterTheme.Colors.titleText)

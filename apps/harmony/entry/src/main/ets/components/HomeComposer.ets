@@ -38,7 +38,7 @@ import { common } from '@kit.AbilityKit';
 import { AttachmentImport, fitSelection, readSelection } from '../model/HomeAttachmentPolicy';
 import { HomeAttachment, readHomeAttachment, attachmentIcon } from '../model/HomeAttachment';
 
-const microphoneDenied = '未获得麦克风权限，请在系统设置中允许 LobsterAI 使用麦克风。';
+const microphoneDenied = '未获得麦克风权限，请在系统设置中允许 WorkBot 使用麦克风。';
 const skipSwitchKey = 'lobsterai.skip-model-switch-confirm';
 
 interface EditorTouchLayout { epoch:number; height:number; showResize:boolean }
@@ -203,7 +203,7 @@ export struct HomeComposer {
     this.parametersOpen = false;
     const generation = this.generation;
     const dialogBars = new SystemBarLayer();
-    const message = this.tr('此会话已为 %1$s 缓存。切换到 %2$s 后，LobsterAI 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。')
+    const message = this.tr('此会话已为 %1$s 缓存。切换到 %2$s 后，WorkBot 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。')
       .replace(/%[12]\$s/g,(key:string) => key === '%1$s' ? cached : model.displayName || this.tr('未命名模型'));
     this.switchDialog = new CustomDialogController({
       onWillDisappear:() => dialogBars.hide(),

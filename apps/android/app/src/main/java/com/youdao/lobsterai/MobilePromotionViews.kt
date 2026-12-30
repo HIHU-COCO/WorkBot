@@ -261,7 +261,7 @@ internal fun TrialOfferCard() {
             Row(Modifier.padding(top = if (compact) 16.dp else 24.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 LobsterIcon(LobsterIconName.Computer, 16.dp, tint = drawerPalette().secondary)
-                Text(promotionText("使用 LobsterAI 电脑版，处理文件更方便", "Work with files more easily on LobsterAI desktop"),
+                Text(promotionText("使用 WorkBot 电脑版，处理文件更方便", "Work with files more easily on WorkBot desktop"),
                     color = drawerPalette().secondary, fontSize = 11.5.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
             }
         }

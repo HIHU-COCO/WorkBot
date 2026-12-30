@@ -5389,7 +5389,7 @@ if (process.platform === 'win32') console.log('[Main] single-instance lock', { p
 
 if (!gotTheLock) {
   if (isDev) {
-    console.warn('[Main] Development startup skipped: another LobsterAI instance is already running. Quit that instance and restart electron:dev to load the current source.');
+    console.warn('[Main] Development startup skipped: another WorkBot instance is already running. Quit that instance and restart electron:dev to load the current source.');
   }
   app.quit();
 } else {
@@ -11103,7 +11103,7 @@ if (!gotTheLock) {
       return { success: true, state };
     } catch (error) {
       console.error('[AgentBrowserHost] In-app browser action failed:', error);
-      const message = !current() ? t('authAccountChanged') : error instanceof Error ? error.message : 'LobsterAI in-app browser action failed.';
+      const message = !current() ? t('authAccountChanged') : error instanceof Error ? error.message : 'WorkBot in-app browser action failed.';
       return {
         success: false,
         state: {
@@ -11204,7 +11204,7 @@ if (!gotTheLock) {
           const host = getAgentBrowserHost();
           const currentState = host.getState();
           const currentTab = currentState.tabs.find(tab => tab.pageId === currentState.selectedPageId);
-          if (!currentTab) throw new Error('No LobsterAI browser page is open.');
+          if (!currentTab) throw new Error('No WorkBot browser page is open.');
           const nextFactor = action === AgentBrowserHostMenuAction.ZoomOut
             ? currentTab.zoomFactor - AgentBrowserZoom.Step
             : action === AgentBrowserHostMenuAction.ZoomIn

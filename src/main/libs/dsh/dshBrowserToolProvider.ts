@@ -83,7 +83,7 @@ export function createDshBrowserToolProvider(deps: DshBrowserToolProviderDeps): 
     routes.set(fullName, rawName);
     descriptors.push({
       name: fullName,
-      description: description || 'Operate the LobsterAI managed browser.',
+      description: description || 'Operate the WorkBot managed browser.',
       inputSchema: {
         type: 'object',
         properties,
@@ -100,7 +100,7 @@ export function createDshBrowserToolProvider(deps: DshBrowserToolProviderDeps): 
     async execute(toolName, args, context) {
       const rawName = routes.get(toolName);
       if (!rawName) {
-        throw new Error(`Unknown LobsterAI browser tool: ${toolName}`);
+        throw new Error(`Unknown WorkBot browser tool: ${toolName}`);
       }
       const result = await deps.execute({
         tool: rawName,
@@ -119,7 +119,7 @@ export function createDshBrowserToolProvider(deps: DshBrowserToolProviderDeps): 
       const filePath = typeof args?.filePath === 'string' ? args.filePath : '';
       if (!imageBase64) {
         return {
-          content: [{ type: 'text', text: 'LobsterAI browser screenshot data is missing.' }],
+          content: [{ type: 'text', text: 'WorkBot browser screenshot data is missing.' }],
           isError: true,
         };
       }

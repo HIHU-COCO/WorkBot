@@ -2,7 +2,7 @@ import type { AgentSource } from '@shared/agent';
 import React from 'react';
 
 import { i18nService } from '../../services/i18n';
-import { getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import AgentAvatarIcon from './AgentAvatarIcon';
 
 export interface CollaborationAgentCandidate {
@@ -57,7 +57,7 @@ const AgentCollaborationSettings: React.FC<AgentCollaborationSettingsProps> = ({
           >
             <div className="flex min-w-0 items-center gap-2.5">
               <AgentAvatarIcon
-                value={candidate.icon}
+                value={getAgentAvatarValue(candidate)}
                 expertFallback={usesManagedPresetAvatar(candidate)}
                 className="h-7 w-7 bg-surface-raised"
                 iconClassName="h-4 w-4"

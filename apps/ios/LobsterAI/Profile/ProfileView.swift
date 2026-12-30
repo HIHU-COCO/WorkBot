@@ -1876,7 +1876,7 @@ private final class TestModeLogoControl: UIButton {
         super.init(frame: .zero)
         clipsToBounds = true
         layer.cornerRadius = 18
-        accessibilityLabel = "LobsterAI"
+        accessibilityLabel = "WorkBot"
         accessibilityIdentifier = "profile.about.logo"
         addTarget(self, action: #selector(recordTap), for: .touchUpInside)
         inactiveObserver = NotificationCenter.default.addObserver(
@@ -1937,11 +1937,11 @@ private struct HelpFeedbackView: View {
             VStack(alignment: .leading, spacing: 20) {
                 section("help.resources") {
                     actionRow("help.manual", description: "help.manual.description", symbol: "book", external: true) {
-                        open("https://lobsterai.youdao.com/#/docs/lobsterai_user_manual", operation: "open_manual")
+                        open("https://hihu-coco.github.io/WorkBot/docs/", operation: "open_manual")
                     }
                     divider
                     actionRow("help.community", description: "help.community.description", symbol: "person.2", external: true) {
-                        open("https://lobsterai.youdao.com/#/about", operation: "open_community")
+                        open("https://github.com/HIHU-COCO/WorkBot/issues", operation: "open_community")
                     }
                 }
                 section("help.contact") {

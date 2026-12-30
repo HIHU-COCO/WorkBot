@@ -85,7 +85,7 @@ class ProfileAppearanceTest {
                         if (android.os.Build.VERSION.SDK_INT >= 33) automation.clearCache()
                         val root = automation.rootInActiveWindow
                         find(root, label, clickable)?.let { return it }
-                        if (label in listOf("隐私与权限", "关于LobsterAI", versionLabel, "退出登录", "账号注销")) scrollForward(root)
+                        if (label in listOf("隐私与权限", "关于 WorkBot", versionLabel, "退出登录", "账号注销")) scrollForward(root)
                         SystemClock.sleep(50)
                     }
                     throw AssertionError("Missing profile entry: $label")
@@ -129,7 +129,7 @@ class ProfileAppearanceTest {
                     matchesScrim(actual))
                 instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
                 instrumentation.waitForIdleSync()
-                listOf("可用积分", "语言", "隐私与权限", "关于LobsterAI", versionLabel, "退出登录", "账号注销").forEach { label ->
+                listOf("可用积分", "语言", "隐私与权限", "关于 WorkBot", versionLabel, "退出登录", "账号注销").forEach { label ->
                     val node = awaitNode(label)
                     if (label == versionLabel && android.os.Build.VERSION.SDK_INT >= 30) {
                         assertEquals(dark, node.stateDescription?.contains("1.10.0") == true)

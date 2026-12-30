@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
-import { usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import AgentAvatarIcon from './AgentAvatarIcon';
 
 const render = (id: string, source: AgentSource, icon: string, iconCustomized?: boolean) => renderToStaticMarkup(
@@ -15,6 +15,18 @@ test('preset experts use the bot for both empty and legacy normalized default av
   for (const icon of ['', DefaultAgentAvatarIcon]) {
     expect(render('office-expert', AgentSource.Preset, icon)).toContain('expert-default.webp');
   }
+});
+
+test('the legacy main avatar uses WorkBot unless the user explicitly chose it', () => {
+  const main = { id: AgentId.Main, icon: DefaultAgentAvatarIcon };
+  expect(getAgentAvatarValue(main)).toBe('');
+  expect(getAgentAvatarValue({ ...main, iconCustomized: true })).toBe(main.icon);
+  expect(getAgentAvatarValue({ ...main, id: 'custom' })).toBe(main.icon);
+});
+
+test('a blank avatar displays the WorkBot image without changing explicit icons', () => {
+  expect(render(AgentId.Main, AgentSource.Custom, '')).toContain('src="logo.png"');
+  expect(render(AgentId.Main, AgentSource.Custom, DefaultAgentAvatarIcon, true)).toContain('mask-image');
 });
 
 test('main and custom agents retain their existing default icons regardless of names or IDs', () => {

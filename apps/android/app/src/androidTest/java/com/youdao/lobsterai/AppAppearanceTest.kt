@@ -120,7 +120,7 @@ class AppAppearanceTest {
                     LobsterTheme(appearance = appearance) {
                         Surface {
                             ProfileOverview(modifier = Modifier.fillMaxSize().statusBarsPadding(),
-                                name = "LobsterAI", language = "简体中文", balanceLabel = "可用积分",
+                                name = "WorkBot", language = "简体中文", balanceLabel = "可用积分",
                                 planName = "标准", languageLabel = "语言",
                                 privacyLabel = "隐私与权限", logoutLabel = "退出登录",
                                 onLanguage = {}, onPrivacy = {}, onAbout = {}, onVersion = {}, onLogout = {},

@@ -36,8 +36,8 @@ export function avatarColors(light:string,dark:string,main:boolean,emoji:boolean
       colors('#FFFFFF','#EDEFF5','#00000000','#180F172A','#14000000','#000000','#000000');
   }
   if (main) {
-    return night ? colors('#3B211B','#241411','#38FF704D','#4DFF967D','#0FFFFFFF','#FF8E72','#F24C2B') :
-      colors('#FFF6F3','#FFE1D6','#26FF5A36','#21DF3417','#2EDF3417','#FF6442','#DF3417');
+    return night ? colors('#172F53','#0C1A32','#384795FF','#4D8EC4FF','#0FFFFFFF','#90C8FF','#5393F8') :
+      colors('#F3F8FF','#D9E9FF','#26478AFF','#211450C5','#2E1450C5','#2F76E8','#1450C5');
   }
   if (night) {
     return colors(mix('#1D202C',dark,.36),mix('#13151E',dark,.24),tint(light,.18),tint(light,.30),

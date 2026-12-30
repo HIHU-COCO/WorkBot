@@ -79,7 +79,7 @@ export function apply(ctx) {
     // DSH 0.3 sets host only for execution on another machine. A desktop
     // workspace, command approval or file identity cannot authorize that host.
     if (exec.host !== undefined) {
-      return { kind: 'deny', reason: 'LobsterAI desktop approvals only cover tools running on this machine.' };
+      return { kind: 'deny', reason: 'WorkBot desktop approvals only cover tools running on this machine.' };
     }
     const planDenial = planToolDenial(ctx, exec);
     if (planDenial) return { kind: 'deny', reason: planDenial };
@@ -227,7 +227,7 @@ export function apply(ctx) {
           kind: 'deny',
           reason: typeof decision.reason === 'string' && decision.reason.length > 0
             ? decision.reason
-            : `Tool "${exec.name}" was blocked by LobsterAI safety policy.`,
+            : `Tool "${exec.name}" was blocked by WorkBot safety policy.`,
         };
       case 'ask':
         if (proof) pluginProofs.set(exec, proof);
@@ -235,7 +235,7 @@ export function apply(ctx) {
           kind: 'ask',
           reason: typeof decision.reason === 'string' && decision.reason.length > 0
             ? decision.reason
-            : `LobsterAI approval required for tool "${exec.name}".`,
+            : `WorkBot approval required for tool "${exec.name}".`,
         };
       case 'cancel':
         return { kind: 'cancel' };

@@ -71,7 +71,7 @@ internal object AgentAvatarResources {
 
 internal data class AgentAvatarPalette(val light: Long, val dark: Long)
 internal object AgentAvatarPalettes {
-    val main = AgentAvatarPalette(0xFFFF785A, 0xFFDF3F20)
+    val main = AgentAvatarPalette(0xFF7FBCFF, 0xFF205CCA)
     val fallback = AgentAvatarPalette(0xFFE9E7F0, 0xFF393644)
     val colors = mapOf(
         "artboard" to AgentAvatarPalette(0xFFF79CF7, 0xFF8C1D8C),
@@ -125,10 +125,10 @@ private fun avatarColors(icon: String?, mainAgent: Boolean, emoji: Boolean, dark
         Color.White.copy(alpha = .16f), Color.White.copy(alpha = .04f), Color.White, Color.White)
     else AvatarColors(Color.White, Color(0xFFEDEFF5), Color.Transparent, Color.White.copy(alpha = .9f),
         Color.Black.copy(alpha = .08f), Color.Black, Color.Black)
-    if (mainAgent) return if (dark) AvatarColors(Color(0xFF3B211B), Color(0xFF241411), Color(0xFFFF704D).copy(alpha = .22f),
-        Color(0xFFFF967D).copy(alpha = .3f), Color.White.copy(alpha = .06f), Color(0xFFFF8E72), Color(0xFFF24C2B))
-    else AvatarColors(Color(0xFFFFF6F3), Color(0xFFFFE1D6), Color(0xFFFF5A36).copy(alpha = .15f),
-        Color.White.copy(alpha = .82f), Color(0xFFDF3417).copy(alpha = .18f), Color(0xFFFF6442), Color(0xFFDF3417))
+    if (mainAgent) return if (dark) AvatarColors(Color(0xFF172F53), Color(0xFF0C1A32), Color(0xFF4795FF).copy(alpha = .22f),
+        Color(0xFF8EC4FF).copy(alpha = .3f), Color.White.copy(alpha = .06f), Color(0xFF90C8FF), Color(0xFF5393F8))
+    else AvatarColors(Color(0xFFF3F8FF), Color(0xFFD9E9FF), Color(0xFF478AFF).copy(alpha = .15f),
+        Color.White.copy(alpha = .82f), Color(0xFF1450C5).copy(alpha = .18f), Color(0xFF2F76E8), Color(0xFF1450C5))
 
     val palette = AgentAvatarPalettes.resolve(icon)
     val lightColor = Color(palette.light)

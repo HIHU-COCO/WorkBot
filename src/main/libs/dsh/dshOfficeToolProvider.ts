@@ -50,7 +50,7 @@ export function createDshOfficeToolProvider(office: OfficeToolExecutionPort): Ho
     async execute(toolName, args) {
       const target = routes.get(toolName);
       if (!target) {
-        throw new Error(`Unknown LobsterAI Office tool: ${toolName}`);
+        throw new Error(`Unknown WorkBot Office tool: ${toolName}`);
       }
       return office.callTool(target.editorId, target.toolName, args);
     },

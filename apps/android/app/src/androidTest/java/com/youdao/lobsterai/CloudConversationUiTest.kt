@@ -446,7 +446,7 @@ class CloudConversationUiTest {
             inst.runOnMainSync { refresh() }
             item(L10n.source("正在同步任务…"))
             responseGate.release()
-            val labels = listOf("LobsterAI", L10n.source("暂无云端任务"))
+            val labels = listOf("WorkBot", L10n.source("暂无云端任务"))
             val bounds = labels.associateWith { label -> Rect().also { item(label).getBoundsInScreen(it) } }
             inst.waitForIdleSync()
             val screenshot = checkNotNull(inst.uiAutomation.takeScreenshot())

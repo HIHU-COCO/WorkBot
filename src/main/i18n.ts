@@ -8,7 +8,7 @@
  * Usage:
  *   import { t, setLanguage } from './i18n';
  *   setLanguage('en');
- *   const label = t('trayShowWindow'); // "Open LobsterAI"
+ *   const label = t('trayShowWindow'); // "Open WorkBot"
  *   const msg = t('imMissingCredentials', { fields: 'appId, appSecret' });
  */
 
@@ -112,12 +112,12 @@ const translations: Record<LanguageType, Record<string, string>> = {
     remoteInitializationUnavailable: '本机远程模块未能初始化，请重新检查或联系技术支持。',
     ...messageEditTranslations.zh,
     ...modelGatewayTranslations.zh,
-    mcpOAuthPageBrand: 'LobsterAI',
+    mcpOAuthPageBrand: 'WorkBot',
     mcpOAuthPageContext: '连接器授权',
     mcpQichachaTitle: '连接企查查',
     mcpQichachaDenied: '企查查未授予访问权限，请重新连接。',
     mcpQichachaSuccess: '企查查授权成功',
-    mcpQichachaSuccessHint: '现在可以回到 LobsterAI 查询企业数据。',
+    mcpQichachaSuccessHint: '现在可以回到 WorkBot 查询企业数据。',
     mcpQichachaCloseNow: '立即关闭',
     mcpQichachaAutoClose: '{seconds} 秒后自动关闭',
     mcpQichachaClosed: '企查查连接尚未完成。请重新连接，并等待授权窗口自动关闭。',
@@ -129,7 +129,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     wecomScanIncomplete: '扫码授权未完成，请重试。',
     mcpNotionOAuthPageTitle: '已收到 Notion 授权',
     mcpNotionOAuthPageClose: '你可以关闭此页，',
-    mcpNotionOAuthPageReturn: '返回 LobsterAI 查看连接状态。',
+    mcpNotionOAuthPageReturn: '返回 WorkBot 查看连接状态。',
     modelPresetBalanced: '快速',
     modelPresetUltimate: '旗舰',
     modelPresetPricingHint: '按候选模型权重选择，当前会话保持固定。实际积分按底层模型扣费。',
@@ -768,12 +768,12 @@ const translations: Record<LanguageType, Record<string, string>> = {
     remoteInitializationUnavailable: 'The local remote module could not initialize. Check again or contact support.',
     ...messageEditTranslations.en,
     ...modelGatewayTranslations.en,
-    mcpOAuthPageBrand: 'LobsterAI',
+    mcpOAuthPageBrand: 'WorkBot',
     mcpOAuthPageContext: 'Connector authorization',
     mcpQichachaTitle: 'Connect Qichacha',
     mcpQichachaDenied: 'Qichacha did not grant access. Please connect again.',
     mcpQichachaSuccess: 'Qichacha authorized',
-    mcpQichachaSuccessHint: 'Return to LobsterAI to look up company information.',
+    mcpQichachaSuccessHint: 'Return to WorkBot to look up company information.',
     mcpQichachaCloseNow: 'Close now',
     mcpQichachaAutoClose: 'Closing in {seconds} s',
     mcpQichachaClosed: 'The Qichacha connection is incomplete. Connect again and wait for the authorization window to close automatically.',
@@ -785,7 +785,7 @@ const translations: Record<LanguageType, Record<string, string>> = {
     wecomScanIncomplete: 'QR authorization did not complete. Please try again.',
     mcpNotionOAuthPageTitle: 'Notion authorization received',
     mcpNotionOAuthPageClose: 'You can close this tab',
-    mcpNotionOAuthPageReturn: 'and return to LobsterAI to check the connection status.',
+    mcpNotionOAuthPageReturn: 'and return to WorkBot to check the connection status.',
     modelPresetBalanced: 'Fast',
     modelPresetUltimate: 'Flagship',
     modelPresetPricingHint: 'Weighted model selection stays fixed for this conversation. Credits are charged at the underlying model rate.',

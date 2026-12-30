@@ -198,7 +198,7 @@ export function registerDataMigrationHandlers(deps: DataMigrationIpcDeps): void 
         return {
           success: false,
           errorCode: isDataMigrationError(error) ? error.code : undefined,
-          error: error instanceof Error ? error.message : 'Failed to back up LobsterAI data',
+          error: error instanceof Error ? error.message : 'Failed to back up WorkBot data',
         };
       }
     },

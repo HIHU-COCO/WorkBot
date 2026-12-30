@@ -47,7 +47,7 @@ const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
         aria-hidden="true"
         style={{
           background:
-            'radial-gradient(640px 420px at 12% -6%, rgba(255, 77, 46, 0.07), transparent 70%), '
+            'radial-gradient(640px 420px at 12% -6%, rgba(37, 99, 235, 0.07), transparent 70%), '
             + 'radial-gradient(720px 480px at 88% 106%, rgba(59, 130, 246, 0.06), transparent 70%)',
         }}
       />
@@ -76,7 +76,7 @@ const WelcomeDialog: React.FC<WelcomeDialogProps> = ({
           </div>
           <img
             src="logo.png"
-            alt="LobsterAI"
+            alt=""
             width={72}
             height={72}
             className="relative rounded-2xl select-none"

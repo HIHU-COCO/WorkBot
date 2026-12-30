@@ -74,7 +74,7 @@ internal fun desktopReadNotice(device: RemoteDesktop?, errorCode: Int?): Pair<St
     device?.remoteEnabled == false || device?.blockReason == "REMOTE_DISABLED" ->
         "电脑已关闭远程控制" to "该任务记录暂未同步。请在电脑端开启远程控制后重新查看。"
     device?.connectionStatus == "offline" || errorCode == 47001 ->
-        "电脑已离线" to "该任务记录暂未同步。在电脑上打开 LobsterAI 并保持联网，上线后将自动加载。"
+        "电脑已离线" to "该任务记录暂未同步。在电脑上打开 WorkBot 并保持联网，上线后将自动加载。"
     else -> null
 }
 
