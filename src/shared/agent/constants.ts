@@ -107,10 +107,11 @@ export type AgentLegacyIdentityCleanupResult =
 
 export const LegacyAgentName = {
   Main: 'main',
+  PreviousDefault: 'LobsterAI',
 } as const;
 
 export const DefaultAgentProfile = {
-  Name: 'LobsterAI',
+  Name: 'WorkBot',
 } as const;
 
 export const isDefaultAgentProfileName = (agent: { id: string; name?: string }): boolean => {
@@ -118,6 +119,7 @@ export const isDefaultAgentProfileName = (agent: { id: string; name?: string }):
   const normalizedName = agent.name?.trim() ?? '';
   return !normalizedName
     || normalizedName.toLowerCase() === LegacyAgentName.Main
+    || normalizedName === LegacyAgentName.PreviousDefault
     || normalizedName === DefaultAgentProfile.Name;
 };
 

@@ -47,7 +47,7 @@ export function resolveSelectedAvatarSvg(
   value: string | null | undefined,
   expertFallback = false,
 ): AgentAvatarSvg | null {
-  if (expertFallback || parseAgentAvatarImageUrl(value)) {
+  if (!value?.trim() || expertFallback || parseAgentAvatarImageUrl(value)) {
     return null;
   }
   return (parseAgentAvatarIcon(value) ?? DefaultAgentAvatar).svg;

@@ -10,7 +10,7 @@ enum L10n {
     static let locale = Locale(identifier: "zh_CN")
     static func source(_ value: String) -> String { value }
     static func text(_ value: String, _ args: CVarArg...) -> String {
-        let strings = ["usage.share_brand":"LobsterAI 有道龙虾", "conversation.share.disclaimer":"内容由 AI 生成，仅供参考", "conversation.share.export_date":"%@ · 对话分享"]
+        let strings = ["usage.share_brand":"WorkBot", "conversation.share.disclaimer":"内容由 AI 生成，仅供参考", "conversation.share.export_date":"%@ · 对话分享"]
         let format = strings[value] ?? value
         return args.isEmpty ? format : String(format:format,arguments:args)
     }
@@ -185,7 +185,7 @@ enum LobsterTheme {
                 exported.draw(in:CGRect(x:0,y:0,width:width,height:exported.size.height*width/exported.size.width))
             }
             let codes = detector.features(in:CIImage(cgImage:try XCTUnwrap(image.cgImage))).compactMap { ($0 as? CIQRCodeFeature)?.messageString }
-            XCTAssertEqual(codes,["https://lobsterai.youdao.com/"], "QR must survive exported image at \(width)px width")
+            XCTAssertTrue(codes.isEmpty, "Do not include a website QR code at \(width)px width")
         }
     }
     func testQuestionBubblesFitContentAndWrapWithoutClipping() async throws {

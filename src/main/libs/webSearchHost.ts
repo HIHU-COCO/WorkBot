@@ -593,7 +593,7 @@ export class WebSearchHost {
     throwIfAborted(signal);
     if (this.deps.isSkillEnabled && !this.deps.isSkillEnabled()) {
       this.dispose();
-      throw new Error('The LobsterAI web-search skill is disabled.');
+      throw new Error('The WorkBot web-search skill is disabled.');
     }
     const query = typeof request.query === 'string' ? request.query.trim() : '';
     if (!query) {
@@ -640,7 +640,7 @@ export class WebSearchHost {
     throwIfAborted(signal);
     if (this.deps.isSkillEnabled && !this.deps.isSkillEnabled()) {
       this.dispose();
-      throw new Error('The LobsterAI web-search skill is disabled.');
+      throw new Error('The WorkBot web-search skill is disabled.');
     }
 
     const engines: WebSearchEngine[] = explicitEngine

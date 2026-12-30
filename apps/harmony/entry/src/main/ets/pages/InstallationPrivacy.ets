@@ -53,15 +53,15 @@ struct InstallationPrivacy {
   build() {
     Stack() {
       Column() {
-        Text('LobsterAI').fontSize(34).fontWeight(700).fontColor($r('app.color.ink')).margin({top:64})
+        Text('WorkBot').fontSize(34).fontWeight(700).fontColor($r('app.color.ink')).margin({top:64})
       }.width('100%').height('100%').backgroundColor($r('app.color.device_auxiliary')).accessibilityLevel('no-hide-descendants')
       Rect().width('100%').height('100%').foregroundColor($r('app.color.modal_scrim')).accessibilityLevel('no')
       Column({space:24}) {
         Scroll() {
           Column({space:16}) {
-            Text(this.tr('欢迎使用 LobsterAI')).id('installation-title').fontSize(22).fontWeight(600)
+            Text(this.tr('欢迎使用 WorkBot')).id('installation-title').fontSize(22).fontWeight(600)
               .fontColor($r('app.color.ink')).textAlign(TextAlign.Center).width('100%').padding({bottom:8})
-            this.paragraph('感谢您选择 LobsterAI。我们重视您的隐私与个人信息安全。')
+            this.paragraph('感谢您选择 WorkBot。我们重视您的隐私与个人信息安全。')
             Text() {
               Span(this.tr('开始使用前，请阅读并了解'))
               Span(this.tr('《LobsterAI服务协议》')).fontWeight(600).decoration({type:TextDecorationType.Underline})

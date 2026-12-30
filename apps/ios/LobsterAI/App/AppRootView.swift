@@ -2390,7 +2390,7 @@ struct InstallationConsentRootView: View {
             ZStack {
                 LobsterTheme.Colors.homeAuxiliarySurface.ignoresSafeArea()
                 VStack {
-                    Text("LobsterAI")
+                    Text(L10n.text("app.displayName"))
                         .lobsterFont(.displayTitle)
                         .foregroundColor(LobsterTheme.Colors.titleText)
                     Spacer()
@@ -2559,7 +2559,7 @@ private struct MandatoryLoginFallbackView: View {
                 .frame(width: 72, height: 72)
                 .accessibilityHidden(true)
             VStack(spacing: 8) {
-                Text("LobsterAI")
+                Text(L10n.text("app.displayName"))
                     .lobsterFont(.displayTitle)
                     .foregroundColor(LobsterTheme.Colors.titleText)
                 Text(L10n.text("drawer.logged_out.subtitle"))

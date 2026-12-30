@@ -27,7 +27,7 @@ class ConversationShareSaveActivity : AdaptiveOrientationActivity() {
             }
             if (savedInstanceState == null) {
                 try {
-                    document.launch(documentName ?: "LobsterAI-${System.currentTimeMillis()}.png")
+                    document.launch(documentName ?: "WorkBot-${System.currentTimeMillis()}.png")
                 } catch (_: ActivityNotFoundException) {
                     Toast.makeText(this, shareText("无法打开文件选择器", "No file picker available"), Toast.LENGTH_SHORT).show()
                     finish()
@@ -41,7 +41,7 @@ class ConversationShareSaveActivity : AdaptiveOrientationActivity() {
         }
         save { source ->
             val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, "LobsterAI-${System.currentTimeMillis()}.png")
+                put(MediaStore.Images.Media.DISPLAY_NAME, "WorkBot-${System.currentTimeMillis()}.png")
                 put(MediaStore.Images.Media.MIME_TYPE,"image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/LobsterAI")
                 put(MediaStore.Images.Media.IS_PENDING,1)

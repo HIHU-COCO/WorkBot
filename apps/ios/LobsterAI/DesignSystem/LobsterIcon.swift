@@ -197,9 +197,9 @@ struct AgentAvatarIcon: View {
         var background: Color { Color(dynamicLight: light, dark: dark) }
     }
 
-    // Brand lobster coral identity for the main agent, aligned with LaunchLogo and lobsterWarm.
+    // WorkBot blue for the main agent and its selection ring.
     // `dark` carries the deeper shade for light-surface rings; `light` carries the luminous shade for dark surfaces.
-    static let mainAgentPalette = Palette(light: 0xFF785A, dark: 0xDF3F20)
+    static let mainAgentPalette = Palette(light: 0x7FBCFF, dark: 0x205CCA)
     static let defaultPalette = Palette(light: 0xE9E7F0, dark: 0x393644)
     static let palettes: [String: Palette] = [
         "artboard": .init(light: 0xF79CF7, dark: 0x8C1D8C),
@@ -311,8 +311,7 @@ private struct AgentAvatarLocalBadge: View {
 
     private var glyphAssetName: String {
         let resolved = AgentAvatarIcon.assetName(for: icon)
-        // Use the filled brand lobster silhouette for the main agent's default icon
-        // so its visual mass aligns with illustrated expert avatars while keeping the exact silhouette.
+        // The legacy key selects the WorkBot mask for the main agent.
         if isMainAgent && resolved == "agent-avatar-lobster" {
             return "agent-main-lobster"
         }
@@ -385,24 +384,24 @@ private struct AgentAvatarVisualStyle {
     static func mainAgent(isDark: Bool) -> Self {
         if isDark {
             return Self(
-                surfaceTop: Color(hexRGB: 0x3B211B),
-                surfaceBottom: Color(hexRGB: 0x241411),
-                centerGlow: Color(hexRGB: 0xFF704D).opacity(0.22),
-                borderTop: Color(hexRGB: 0xFF967D).opacity(0.30),
+                surfaceTop: Color(hexRGB: 0x172F53),
+                surfaceBottom: Color(hexRGB: 0x0C1A32),
+                centerGlow: Color(hexRGB: 0x4795FF).opacity(0.22),
+                borderTop: Color(hexRGB: 0x8EC4FF).opacity(0.30),
                 borderBottom: .white.opacity(0.06),
-                glyphColors: [Color(hexRGB: 0xFF8E72), Color(hexRGB: 0xF24C2B)],
+                glyphColors: [Color(hexRGB: 0x90C8FF), Color(hexRGB: 0x5393F8)],
                 glyphShadow: .black.opacity(0.30),
                 glyphPaddingRatio: 0.165
             )
         }
         return Self(
-            surfaceTop: Color(hexRGB: 0xFFF6F3),
-            surfaceBottom: Color(hexRGB: 0xFFE1D6),
-            centerGlow: Color(hexRGB: 0xFF5A36).opacity(0.15),
+            surfaceTop: Color(hexRGB: 0xF3F8FF),
+            surfaceBottom: Color(hexRGB: 0xD9E9FF),
+            centerGlow: Color(hexRGB: 0x478AFF).opacity(0.15),
             borderTop: .white.opacity(0.82),
-            borderBottom: Color(hexRGB: 0xDF3417).opacity(0.18),
-            glyphColors: [Color(hexRGB: 0xFF6442), Color(hexRGB: 0xDF3417)],
-            glyphShadow: Color(hexRGB: 0xD42E14).opacity(0.24),
+            borderBottom: Color(hexRGB: 0x1450C5).opacity(0.18),
+            glyphColors: [Color(hexRGB: 0x2F76E8), Color(hexRGB: 0x1450C5)],
+            glyphShadow: Color(hexRGB: 0x1E4CBA).opacity(0.24),
             glyphPaddingRatio: 0.165
         )
     }

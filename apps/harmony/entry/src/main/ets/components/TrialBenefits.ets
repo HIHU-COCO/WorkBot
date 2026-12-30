@@ -123,7 +123,7 @@ export struct TrialBenefits {
         .margin({top:this.compact ? 20 : 32})
       Row({space:5}) {
         Image($r('app.media.drawer_computer')).width(16).height(16).colorFilter(iconTint($r('app.color.secondary')))
-        Text(this.english ? 'Work with files more easily on LobsterAI desktop' : '使用 LobsterAI 电脑版，处理文件更方便')
+        Text(this.english ? 'Work with files more easily on WorkBot desktop' : '使用 WorkBot 电脑版，处理文件更方便')
           .fontSize(11.5).lineHeight('17fp').fontColor($r('app.color.secondary')).flexShrink(1)
       }.margin({top:this.compact ? 16 : 24})
     }.width('100%').onAreaChange((_old:Area,next:Area) => {

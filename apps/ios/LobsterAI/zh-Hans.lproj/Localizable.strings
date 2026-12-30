@@ -27,7 +27,7 @@
 "team.console" = "团队管理后台";
 "team.usage" = "用量概览";
 "login.title" = "手机号登录";
-"login.headline" = "欢迎登录 LobsterAI";
+"login.headline" = "欢迎登录 WorkBot";
 "login.phone.placeholder" = "请输入手机号";
 "login.region.choose" = "选择国家或地区";
 "login.region.mainland" = "中国大陆";
@@ -53,7 +53,7 @@
 "login.method.other" = "其他登录方式";
 "login.method.employee" = "网易员工登录";
 "login.employee.cancel" = "取消等待登录";
-"login.employee.confirmAccount" = "使用员工账号 %@ 登录 LobsterAI？";
+"login.employee.confirmAccount" = "使用员工账号 %@ 登录 WorkBot？";
 "login.employee.failed" = "未能完成员工认证，请重试。";
 "login.method.phone" = "手机号登录";
 "login.capability.app.title" = "应用开发";
@@ -85,10 +85,10 @@
 "app.protocol_block.title" = "远控环境版本未就绪";
 "app.protocol_block.later" = "稍后";
 "app.update.title" = "发现新版本";
-"app.update.message" = "LobsterAI %@ 已发布，可前往更新。";
+"app.update.message" = "WorkBot %@ 已发布，可前往更新。";
 "app.update.later" = "暂不更新";
 "app.update.now" = "立即更新";
-"app.launch.headline" = "我是 LobsterAI";
+"app.launch.headline" = "我是 WorkBot";
 "app.launch.subtitle" = "全场景办公助手 Agent";
 "app.launch_ad.badge" = "广告";
 "app.launch_ad.skip" = "跳过";
@@ -100,14 +100,14 @@
 "profile.load_failed" = "无法获取个人信息，请重新加载。";
 "profile.language.title" = "语言";
 "profile.privacy.title" = "隐私与权限";
-"profile.privacy.usage_analytics.title" = "帮助改进 LobsterAI";
+"profile.privacy.usage_analytics.title" = "帮助改进 WorkBot";
 "profile.privacy.usage_analytics.description" = "允许发送基础使用统计，帮助我们改进功能体验。不会上传对话内容、文件内容或 API Key。";
 "profile.about.test_mode" = "测试模式";
-"profile.about.title" = "关于LobsterAI";
+"profile.about.title" = "关于 WorkBot";
 "profile.about.source_code" = "开源地址";
 "profile.about.license" = "开源协议";
 "profile.about.license_mit" = "MIT 协议";
-"profile.about.open_source.title" = "LobsterAI 已基于 MIT 协议开源";
+"profile.about.open_source.title" = "查看 WorkBot 项目源码";
 "profile.about.open_source.prompt" = "如果它帮到了你，欢迎到 GitHub 点个 Star，也欢迎 Fork 一起共建。";
 "profile.about.open_source.star" = "Star";
 "profile.about.open_source.fork" = "Fork";
@@ -240,7 +240,7 @@
 "%lld分%lld秒" = "%lld分%lld秒";
 "%lld时%lld分%lld秒" = "%lld时%lld分%lld秒";
 "Agent 列表 · %lld" = "Agent 列表 · %lld";
-"LobsterAI" = "LobsterAI";
+"app.displayName" = "WorkBot";
 "·" = "·";
 "浙ICP备2023037206号-67A" = "浙ICP备2023037206号-67A";
 "仅显示当前账号可同步的会话；旧版未关联账号的历史仍保留在电脑端。" = "仅显示当前账号可同步的会话；旧版未关联账号的历史仍保留在电脑端。";
@@ -385,7 +385,7 @@
 "登录未完成，请重试" = "登录未完成，请重试";
 "登录后同步任务" = "登录后同步任务";
 "已登录" = "已登录";
-"未获得麦克风权限，请在系统设置中允许 LobsterAI 使用麦克风。" = "未获得麦克风权限，请在系统设置中允许 LobsterAI 使用麦克风。";
+"未获得麦克风权限，请在系统设置中允许 WorkBot 使用麦克风。" = "未获得麦克风权限，请在系统设置中允许 WorkBot 使用麦克风。";
 "语音识别服务暂不可用，请检查网络后重试。" = "语音识别服务暂不可用，请检查网络后重试。";
 "当前无法获取麦克风输入，请检查音频设备后重试。" = "当前无法获取麦克风输入，请检查音频设备后重试。";
 "录音启动失败，请稍后重试。" = "录音启动失败，请稍后重试。";
@@ -641,7 +641,7 @@
 "无法使用照片" = "无法使用照片";
 "无法保存命令恢复状态，请稍后重试。" = "无法保存命令恢复状态，请稍后重试。";
 "无法打开相机" = "无法打开相机";
-"未获得相机权限，请在系统设置中允许 LobsterAI 使用相机。" = "未获得相机权限，请在系统设置中允许 LobsterAI 使用相机。";
+"未获得相机权限，请在系统设置中允许 WorkBot 使用相机。" = "未获得相机权限，请在系统设置中允许 WorkBot 使用相机。";
 "无法打开选择器" = "无法打开选择器";
 "无法读取照片" = "无法读取照片";
 "暂不支持的内容类型" = "暂不支持的内容类型";
@@ -680,7 +680,7 @@
 "自定义" = "自定义";
 "设备已移除" = "设备已移除";
 "请先选择一台可远程控制的电脑。" = "请先选择一台可远程控制的电脑。";
-"请在电脑版 LobsterAI 登录同一账号，并打开“手机控制电脑”。" = "请在电脑版 LobsterAI 登录同一账号，并打开“手机控制电脑”。";
+"请在电脑版 WorkBot 登录同一账号，并打开“手机控制电脑”。" = "请在电脑版 WorkBot 登录同一账号，并打开“手机控制电脑”。";
 "读取了 %lld 个文件" = "读取了 %lld 个文件";
 "调用了 %lld 次工具" = "调用了 %lld 次工具";
 "跟随 Agent 默认配置" = "跟随 Agent 默认配置";
@@ -1102,12 +1102,12 @@
 "devices.connection.removed" = "连接已断开，需在电脑端恢复";
 "devices.connection.recovery.title" = "如何恢复";
 "devices.connection.recovery.action" = "恢复帮助";
-"devices.connection.recovery.message" = "请在这台电脑上打开 LobsterAI，进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。App 暂不支持直接重新连接电脑。";
-"devices.connection.recovery.upgradeMessage" = "请先将这台电脑上的 LobsterAI 更新至支持恢复连接的版本，再进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。";
+"devices.connection.recovery.message" = "请在这台电脑上打开 WorkBot，进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。App 暂不支持直接重新连接电脑。";
+"devices.connection.recovery.upgradeMessage" = "请先将这台电脑上的 WorkBot 更新至支持恢复连接的版本，再进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。";
 "devices.connection.recovery.dismiss" = "知道了";
 "devices.connection.recovery.summary" = "远程同步与控制已暂停。请在电脑端恢复后刷新此列表。";
 "devices.connection.recovery.checkSummary" = "请检查电脑网络与远程连接";
-"devices.connection.recovery.checkMessage" = "请确认电脑已联网，并在 LobsterAI 中检查“手机控制电脑”相关设置。如果此前断开过电脑连接，请先在电脑端恢复；若提示需要更新，请先更新电脑版。完成后回到 App，点击右上角刷新。";
+"devices.connection.recovery.checkMessage" = "请确认电脑已联网，并在 WorkBot 中检查“手机控制电脑”相关设置。如果此前断开过电脑连接，请先在电脑端恢复；若提示需要更新，请先更新电脑版。完成后回到 App，点击右上角刷新。";
 "devices.management.title" = "设备管理";
 "devices.management.expanded" = "已展开";
 "devices.management.collapsed" = "已收起";
@@ -1207,10 +1207,10 @@
 "closure.lobster_both_reason" = "账户积分未清零且订阅尚未到期，无法注销";
 
 /* Device download introduction */
-"devices.download.message" = "电脑端安装 LobsterAI，手机随时派任务，结果随手可查看。";
-"devices.download.copy" = "复制官网下载地址";
+"devices.download.message" = "电脑端安装 WorkBot，手机随时派任务，结果随手可查看。";
+"devices.download.copy" = "复制 WorkBot 主页链接";
 "devices.download.copied" = "官网地址已复制";
-"devices.download.share" = "分享官网下载地址";
+"devices.download.share" = "分享 WorkBot 主页链接";
 "devices.mobileCode.copy" = "复制设备识别码";
 "devices.mobileCode.copied" = "设备识别码已复制";
 "devices.badge.current" = "当前使用";
@@ -1224,13 +1224,13 @@
 "devices.hero.feature2.subtitle" = "在你的电脑上执行命令、脚本与本地工作流";
 "devices.hero.feature3.title" = "后台长时执行，手机随时审批";
 "devices.hero.feature3.subtitle" = "离开工位也能实时查看进度并远程确认操作";
-"devices.download.sendToComputer" = "发送下载链接到电脑";
-"devices.download.shareMessage" = "在电脑浏览器打开下载 LobsterAI，即可用手机远程控制电脑执行任务：";
+"devices.download.sendToComputer" = "发送主页链接到电脑";
+"devices.download.shareMessage" = "在电脑上打开 WorkBot 主页，查看安装和使用说明：";
 "devices.download.copyShort" = "复制链接";
 "devices.download.copiedShort" = "已复制";
 "devices.steps.title" = "3 步连接你的电脑";
-"devices.steps.1.title" = "电脑安装 LobsterAI 桌面版";
-"devices.steps.1.detail" = "在电脑浏览器打开 lobsterai.youdao.com 下载安装";
+"devices.steps.1.title" = "电脑安装 WorkBot 桌面版";
+"devices.steps.1.detail" = "在电脑上打开 WorkBot 主页，查看入门指南";
 "devices.steps.2.title" = "登录同一账号并开启远控";
 "devices.steps.2.detail" = "在电脑端设置中开启“手机控制电脑”";
 "devices.steps.3.title" = "回到 App 立即开始遥控";
@@ -1267,8 +1267,8 @@
 "devices.sync.error.syncOnlySummary" = "电脑端最近记录暂未更新";
 "devices.sync.error.action" = "查看原因";
 "devices.sync.error.helpTitle" = "记录同步异常";
-"devices.sync.error.helpMessage" = "电脑当前在线，仍可正常发送新任务，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 LobsterAI 正在运行，然后回到 App 点击刷新重试。";
-"devices.sync.error.syncOnlyHelpMessage" = "电脑当前在线，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 LobsterAI 正在运行，然后回到 App 点击刷新重试。";
+"devices.sync.error.helpMessage" = "电脑当前在线，仍可正常发送新任务，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 WorkBot 正在运行，然后回到 App 点击刷新重试。";
+"devices.sync.error.syncOnlyHelpMessage" = "电脑当前在线，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 WorkBot 正在运行，然后回到 App 点击刷新重试。";
 "devices.action.useComputer" = "切换到此电脑";
 "devices.action.startTask" = "向此电脑发任务";
 "devices.action.connect" = "连接此电脑";
@@ -1282,7 +1282,7 @@
 "devices.menu.retire" = "从账号移除此电脑";
 "devices.addAnother.title" = "连接另一台电脑";
 "devices.addAnother.subtitle" = "在公司或家里电脑安装，多机统一管理";
-"devices.addAnother.hint" = "在电脑端安装 LobsterAI、登录同一账号并开启“手机控制电脑”，回到此页刷新即可自动关联。";
+"devices.addAnother.hint" = "在电脑端安装 WorkBot、登录同一账号并开启“手机控制电脑”，回到此页刷新即可自动关联。";
 "devices.mobileFooter.label" = "此手机：%@ · 识别码 %@";
 "deviceSwitcher.connect.title" = "连接你的电脑";
 "deviceSwitcher.connect.subtitle" = "用手机远程指挥电脑操作本地文件与工具";
@@ -1293,8 +1293,8 @@
 "remote.credits.purchase" = "去购买";
 
 // First-launch consent
-"consent.welcome" = "欢迎使用 LobsterAI";
-"consent.introduction" = "感谢您选择 LobsterAI。我们重视您的隐私与个人信息安全。";
+"consent.welcome" = "欢迎使用 WorkBot";
+"consent.introduction" = "感谢您选择 WorkBot。我们重视您的隐私与个人信息安全。";
 "consent.read" = "开始使用前，请阅读并了解";
 "consent.agreement" = "《LobsterAI服务协议》";
 "consent.privacy" = "《LobsterAI个人信息处理规则》";
@@ -1333,7 +1333,7 @@
 "usage.activity" = "Token 活动";
 "usage.year" = "近一年";
 "usage.share" = "分享";
-"usage.share_brand" = "LobsterAI 有道龙虾";
+"usage.share_brand" = "WorkBot";
 "usage.share_total" = "累计 Token";
 "usage.share_peak" = "峰值 Token";
 "usage.activity_mode" = "活动展示方式";
@@ -1608,7 +1608,7 @@
 
 "remote.model.change.pending" = "模型已从 %@ 更改为 %@";
 "remote.model.switch.title" = "切换模型？";
-"remote.model.switch.message" = "此会话已为 %@ 缓存。切换到 %@ 后，LobsterAI 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。";
+"remote.model.switch.message" = "此会话已为 %@ 缓存。切换到 %@ 后，WorkBot 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。";
 "remote.model.switch.skip" = "不再询问";
 "remote.model.switch.confirm" = "切换模型";
 
@@ -1757,11 +1757,11 @@
 "help.title" = "帮助与反馈";
 "help.resources" = "获取帮助";
 "help.manual" = "用户手册";
-"help.manual.description" = "了解 LobsterAI 的功能与使用方法";
-"help.community" = "官方社群";
-"help.community.description" = "加入官方社群，与其他用户交流使用经验";
+"help.manual.description" = "了解 WorkBot 的功能与使用方法";
+"help.community" = "项目交流";
+"help.community.description" = "查看公开问题和改进建议";
 "help.contact" = "联系我们";
-"help.feedback.description" = "告诉我们遇到的问题，帮助 LobsterAI 做得更好";
+"help.feedback.description" = "告诉我们遇到的问题，帮助 WorkBot 做得更好";
 "help.email" = "联系邮箱";
 "help.email.description" = "其他问题或合作咨询，欢迎来信";
 "help.copy" = "复制";
@@ -1961,7 +1961,7 @@
 "conversation.share.me" = "我";
 "conversation.share.back" = "返回";
 
-"conversation.share.assistant" = "有道龙虾";
+"conversation.share.assistant" = "WorkBot";
 "conversation.share.detail_title" = "查看长图";
 "conversation.share.selection_hint" = "仅分享勾选内容，可单独选择问题或回答";
 "conversation.share.scroll_hint" = "上下滑动查看完整长图";
@@ -2589,7 +2589,7 @@
 "电脑已离线" = "电脑已离线";
 "电脑已关闭远程控制" = "电脑已关闭远程控制";
 "电脑已移除" = "电脑已移除";
-"该任务记录暂未同步。在电脑上打开 LobsterAI 并保持联网，上线后将自动加载。" = "该任务记录暂未同步。在电脑上打开 LobsterAI 并保持联网，上线后将自动加载。";
+"该任务记录暂未同步。在电脑上打开 WorkBot 并保持联网，上线后将自动加载。" = "该任务记录暂未同步。在电脑上打开 WorkBot 并保持联网，上线后将自动加载。";
 "该任务记录暂未同步。请在电脑端开启远程控制后重新查看。" = "该任务记录暂未同步。请在电脑端开启远程控制后重新查看。";
 "该电脑已从账号中移除，无法继续加载未同步的消息。" = "该电脑已从账号中移除，无法继续加载未同步的消息。";
 "最近在线 %@" = "最近在线 %@";
@@ -2597,16 +2597,16 @@
 "电脑仍未上线" = "电脑仍未上线";
 "电脑端仍未开启远程控制" = "电脑端仍未开启远程控制";
 "remote.syncOnly.controlNotice.title" = "电脑未开启手机远程控制";
-"remote.syncOnly.controlNotice.detail" = "当前仅开启云端同步，草稿已保留。请在电脑端 LobsterAI 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启。";
+"remote.syncOnly.controlNotice.detail" = "当前仅开启云端同步，草稿已保留。请在电脑端 WorkBot 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启。";
 "remote.syncOnly.controlNotice.refresh" = "刷新状态";
 "remote.syncOnly.controlNotice.refreshing" = "刷新中…";
 "remote.syncOnly.compactStatus" = "电脑未开启手机远程控制（仅云端同步）· 点击刷新";
-"remote.syncOnly.inputGuide" = "电脑尚未开启手机远程控制。请在电脑端 LobsterAI 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启后重试。";
-"remote.syncOnly.createGuide" = "当前电脑仅开启了云端同步，尚未开启手机远程控制。请在电脑端 LobsterAI 点击左下角“连接手机”并开启“允许手机连接此电脑”（或在“设置 → 设备管理”中开启）后再发送任务。";
+"remote.syncOnly.inputGuide" = "电脑尚未开启手机远程控制。请在电脑端 WorkBot 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启后重试。";
+"remote.syncOnly.createGuide" = "当前电脑仅开启了云端同步，尚未开启手机远程控制。请在电脑端 WorkBot 点击左下角“连接手机”并开启“允许手机连接此电脑”（或在“设置 → 设备管理”中开启）后再发送任务。";
 "remote.syncOnly.stillDisabledToast" = "电脑端仍未开启手机远程控制";
 "devices.status.syncOnly" = "在线 · 仅云端同步（未开远控）";
 "devices.action.viewTasks" = "查看同步任务";
-"devices.syncOnly.guide" = "当前仅同步任务记录。如需用手机发任务或继续对话，请在电脑端 LobsterAI 点击左下角“连接手机”开启“允许手机连接此电脑”（或在“设置 → 设备管理”中开启）。";
+"devices.syncOnly.guide" = "当前仅同步任务记录。如需用手机发任务或继续对话，请在电脑端 WorkBot 点击左下角“连接手机”开启“允许手机连接此电脑”（或在“设置 → 设备管理”中开启）。";
 "cloud.error.copyDiagnostics" = "复制诊断信息";
 "cloud.error.runID" = "运行 ID：%@";
 "cloud.error.copyRunID" = "复制运行 ID";
@@ -2937,7 +2937,7 @@
 "cloud.schedule.chat.updated" = "定时任务已更新。";
 
 "cloud.sharing.title" = "允许云端 AI 处理任务内容吗？";
-"cloud.sharing.message" = "为完成你的任务，LobsterAI 会把消息、相关对话记录和你添加的图片或文件内容发送给对应的 AI 服务商。\n\n你可以指定模型，也可以选择「快速」或「旗舰」，由系统自动选择模型。\n\n本次及今后的云端任务可由以下服务商处理：%@。";
+"cloud.sharing.message" = "为完成你的任务，WorkBot 会把消息、相关对话记录和你添加的图片或文件内容发送给对应的 AI 服务商。\n\n你可以指定模型，也可以选择「快速」或「旗舰」，由系统自动选择模型。\n\n本次及今后的云端任务可由以下服务商处理：%@。";
 "cloud.sharing.allow" = "允许使用";
 "cloud.sharing.send" = "允许并发送";
 "cloud.sharing.decline" = "暂不允许";
@@ -3024,7 +3024,7 @@
 "trial.benefits.voice" = "每日语音输入";
 "trial.benefits.share" = "文件分享";
 "trial.benefits.deploy" = "网站部署";
-"trial.benefits.desktop" = "使用 LobsterAI 电脑版，处理文件更方便";
+"trial.benefits.desktop" = "使用 WorkBot 电脑版，处理文件更方便";
 "trial.footer.renewal" = "7 天后按 %@/月 自动续订标准版，可随时取消";
 "trial.footer.staff" = "7 天后按员工7折价 %@/月 自动续订标准版，可随时取消";
 "trial.campaign.title" = "活动说明";

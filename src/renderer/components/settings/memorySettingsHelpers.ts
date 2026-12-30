@@ -1,6 +1,6 @@
 import { AgentId, type AgentSource } from '../../../shared/agent/constants';
 import type { CoworkUserMemoryEntry } from '../../types/cowork';
-import { getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 
 export const MemoryScopeFilter = {
   All: 'all',
@@ -45,7 +45,7 @@ export function buildMemoryAgentOptions(
     {
       id: AgentId.Main,
       name: mainName,
-      icon: mainAgent?.icon,
+      icon: mainAgent ? getAgentAvatarValue(mainAgent) : undefined,
       isMain: true,
       expertFallback: false,
     },

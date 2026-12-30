@@ -9,7 +9,7 @@ import React, { useMemo } from 'react';
 
 import { getAgentOnboardingMeta } from '../../services/agentOnboarding';
 import { i18nService } from '../../services/i18n';
-import { getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import AgentAvatarIcon from '../agent/AgentAvatarIcon';
 import AgentAvatarPicker, { AgentAvatarPickerVariant } from '../agent/AgentAvatarPicker';
 import {
@@ -91,7 +91,7 @@ const AgentHomeHero: React.FC<AgentHomeHeroProps> = ({
       {onChangeIcon ? (
         <AgentAvatarPicker
           key={agent.id}
-          value={agent.icon}
+          value={getAgentAvatarValue(agent)}
           onChange={(nextIcon) => {
             void onChangeIcon(nextIcon);
           }}
@@ -102,7 +102,7 @@ const AgentHomeHero: React.FC<AgentHomeHeroProps> = ({
         />
       ) : (
         <AgentAvatarIcon
-          value={agent.icon}
+          value={getAgentAvatarValue(agent)}
           expertFallback={isManagedPresetAvatar}
           className={hasImageAvatar
             ? 'h-14 w-14'

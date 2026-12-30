@@ -6,7 +6,7 @@ import { agentService } from '../../services/agent';
 import { i18nService } from '../../services/i18n';
 import type { RootState } from '../../store';
 import type { PresetAgent } from '../../types/agent';
-import { usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import ComposeIcon from '../icons/ComposeIcon';
 import SidebarToggleIcon from '../icons/SidebarToggleIcon';
 import { MAC_TRAFFIC_LIGHT_INSET_CLASS } from '../window/windowZoom';
@@ -112,7 +112,7 @@ const AgentsView: React.FC<AgentsViewProps> = ({
                   <AgentCard
                     key={agent.id}
                     expertFallback={usesManagedPresetAvatar(agent)}
-                    icon={agent.icon}
+                    icon={getAgentAvatarValue(agent)}
                     name={agent.name}
                     description={agent.description}
                     isActive={agent.id === currentAgentId}
@@ -146,7 +146,7 @@ const AgentsView: React.FC<AgentsViewProps> = ({
               {customAgents.map((agent) => (
                 <AgentCard
                   key={agent.id}
-                  icon={agent.icon}
+                  icon={getAgentAvatarValue(agent)}
                   name={agent.name}
                   description={agent.description}
                   isActive={agent.id === currentAgentId}

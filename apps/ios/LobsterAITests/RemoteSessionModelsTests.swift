@@ -3551,8 +3551,8 @@ final class RemoteSessionModelsTests: XCTestCase {
         let customEmpty = RemoteAgentPresentation.displayName(agentId: "writer", name: "  ", kind: "owned")
         XCTAssertEqual(customEmpty, "writer")
 
-        XCTAssertEqual(AgentAvatarIcon.mainAgentPalette.light, 0xFF785A)
-        XCTAssertEqual(AgentAvatarIcon.mainAgentPalette.dark, 0xDF3F20)
+        XCTAssertEqual(AgentAvatarIcon.mainAgentPalette.light, 0x7FBCFF)
+        XCTAssertEqual(AgentAvatarIcon.mainAgentPalette.dark, 0x205CCA)
     }
 
     func testSessionAgentSummaryDecodesAndOlderUpdateDoesNotEraseIt() throws {

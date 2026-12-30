@@ -34,7 +34,7 @@ import type { Model } from '../../store/slices/modelSlice';
 import type { Agent } from '../../types/agent';
 import type { IMGatewayConfig } from '../../types/im';
 import type { Skill } from '../../types/skill';
-import { getAgentDisplayName, isDefaultAgentId, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, isDefaultAgentId, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import { resolveOpenClawModelRef, toOpenClawModelRef } from '../../utils/openclawModelRef';
 import Modal from '../common/Modal';
 import TrashIcon from '../icons/TrashIcon';
@@ -1008,7 +1008,7 @@ const AgentSettingsPanel: React.FC<AgentSettingsPanelProps> = ({ agentId, onClos
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 pt-5 pb-4">
           <div className={AGENT_HEADER_IDENTITY_CLASS}>
             <AgentAvatarPicker
-              value={icon}
+              value={agent && icon === agent.icon ? getAgentAvatarValue(agent) : icon}
               onChange={setIcon}
               expertFallback={usesManagedPresetAvatar(agent) && icon === agent?.icon}
             />

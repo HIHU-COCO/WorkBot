@@ -183,7 +183,7 @@ test('collapsed agent row shows a right-aligned running spinner that hides for t
   }
 });
 
-test('AgentAvatar preserves each agent icon type at filtered task-row size with unique gradient IDs', () => {
+test('AgentAvatar preserves each agent icon type at filtered task-row size including the default WorkBot image', () => {
   const customDataHtml = renderToStaticMarkup(
     React.createElement(AgentAvatar, {
       agent: makeAgent({ id: 'data-query', icon: 'agent-avatar-svg:data' }),
@@ -241,10 +241,16 @@ test('AgentAvatar preserves each agent icon type at filtered task-row size with 
       }),
     ),
   );
-  const gradientIds = Array.from(
-    multipleDefaultHtml.matchAll(/<linearGradient id="([^"]+)"/g),
-    (match) => match[1],
+  expect(multipleDefaultHtml.match(/src="workbot-32.png"/g)).toHaveLength(2);
+});
+
+test('the legacy default follows WorkBot while a deliberately selected avatar is retained', () => {
+  const render = (iconCustomized: boolean) => renderToStaticMarkup(
+    React.createElement(AgentAvatar, {
+      agent: makeAgent({ id: AgentId.Main, icon: 'agent-avatar-svg:lobster', iconCustomized }),
+    }),
   );
-  expect(gradientIds).toHaveLength(2);
-  expect(gradientIds[0]).not.toBe(gradientIds[1]);
+  expect(render(false)).toContain('src="workbot-32.png"');
+  expect(render(true)).not.toContain('src="workbot-32.png"');
+  expect(render(true)).toContain('mask-image');
 });

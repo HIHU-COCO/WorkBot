@@ -566,7 +566,7 @@ export async function evaluateDecision(
 const CONNECTION_TEST_QUESTION_ID = 'connection_check';
 
 const CONNECTION_TEST_INPUT: DecisionEvaluateInput = {
-  state: 'LobsterAI is checking that the decision model is reachable.',
+  state: 'WorkBot is checking that the decision model is reachable.',
   questions: [{
     id: CONNECTION_TEST_QUESTION_ID,
     type: DecisionQuestionType.Boolean,

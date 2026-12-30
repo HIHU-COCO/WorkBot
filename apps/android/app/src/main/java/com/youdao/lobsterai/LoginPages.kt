@@ -693,7 +693,7 @@ internal fun LoginWelcome(language: AppLanguage, pageHeight: Dp, compact: Boolea
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         LoginBrandLogo(Modifier.size(68.dp).loginEntrance(playEntrance, 10, 0), running = !motionPaused, halo = true)
         Spacer(Modifier.height(14.dp))
-        Text("LobsterAI", color = LoginInk, fontSize = 23.sp, letterSpacing = (-.6).sp, fontWeight = FontWeight.Bold,
+        Text("WorkBot", color = LoginInk, fontSize = 23.sp, letterSpacing = (-.6).sp, fontWeight = FontWeight.Bold,
             maxLines = 1, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(12.dp))
         LoginEyebrow(t("百万用户都喜欢的办公 Agent"), !motionPaused, Modifier.loginEntrance(playEntrance, 8, 50))

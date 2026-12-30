@@ -157,7 +157,7 @@ import { setActiveSkillIds, setSkills, toggleActiveSkill } from '../../store/sli
 import { CoworkCollaborationMode, CoworkImageAttachment, CoworkSessionStatusValue } from '../../types/cowork';
 import type { MediaAttachmentRef } from '../../types/mediaGeneration';
 import { Skill } from '../../types/skill';
-import { getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
+import { getAgentAvatarValue, getAgentDisplayName, usesManagedPresetAvatar } from '../../utils/agentDisplay';
 import { applyOptimisticGoalCommand } from '../../utils/goalCommand';
 import { getGoalSummary } from '../../utils/goalSummary';
 import { getModelRefBillingSide, ModelBillingSide, toOpenClawModelRef } from '../../utils/openclawModelRef';
@@ -453,7 +453,7 @@ const isGoalRoundLimitReached = (goal: CoworkGoal): boolean =>
 const AgentContextAvatar: React.FC<{ agent: AgentPickerOption; className?: string }> = ({ agent, className = 'h-4 w-4' }) => {
   return (
     <AgentAvatarIcon
-      value={agent.icon}
+      value={getAgentAvatarValue(agent)}
       expertFallback={usesManagedPresetAvatar(agent)}
       className={className}
       iconClassName={className}

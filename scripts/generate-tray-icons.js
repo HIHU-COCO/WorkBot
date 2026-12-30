@@ -134,9 +134,13 @@ function main() {
   console.log(`Generated tray icons from ${inputPath} -> ${outputDir}`);
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
+async function generate() {
+  // Keep custom-source support, but use the same optical sizes as the app by default.
+  if (process.argv[2]) return main();
+  return require('./generate-workbot-icons.cjs').tray();
 }
+
+generate().catch(error => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

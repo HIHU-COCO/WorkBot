@@ -1,7 +1,6 @@
 import { AgentSource } from '@shared/agent';
 import {
   AgentAvatarSvg,
-  DefaultAgentAvatar,
   DefaultAgentAvatarIcon,
   encodeAgentAvatarIcon,
 } from '@shared/agent/avatar';
@@ -20,10 +19,10 @@ import {
 } from './agentAvatarPickerHelpers';
 
 describe('resolveSelectedAvatarSvg', () => {
-  test('resolves encoded SVG avatars and falls back to default for empty values', () => {
+  test('only highlights a selected SVG and leaves the WorkBot image unselected', () => {
     expect(resolveSelectedAvatarSvg(encodeAgentAvatarIcon({ svg: AgentAvatarSvg.Folder }))).toBe(AgentAvatarSvg.Folder);
-    expect(resolveSelectedAvatarSvg('')).toBe(DefaultAgentAvatar.svg);
-    expect(resolveSelectedAvatarSvg(null)).toBe(DefaultAgentAvatar.svg);
+    expect(resolveSelectedAvatarSvg('')).toBeNull();
+    expect(resolveSelectedAvatarSvg(null)).toBeNull();
   });
 
   test('returns null for preset image URLs and managed preset fallback avatars', () => {
