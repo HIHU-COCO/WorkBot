@@ -1,6 +1,6 @@
 import { ArrowRightIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { AgentSource } from '@shared/agent/constants';
-import { type ExpertCatalog, hasExpertUpdate, type PresetAgent } from '@shared/agent/presets';
+import { hasExpertUpdate, type PresetAgent } from '@shared/agent/presets';
 import { UsageEntry, usageFailureCode, UsageOutcome, UsageStage } from '@shared/analytics/usage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -26,6 +26,7 @@ import { MAC_TRAFFIC_LIGHT_INSET_CLASS } from '../window/windowZoom';
 import { expertText, filterExperts } from './catalog';
 import ExpertFeaturedScenarios from './ExpertFeaturedScenarios';
 import ExpertUpdateAction from './ExpertUpdateAction';
+import { buildPlazaCatalog, type PlazaCatalog } from './scenarioPresentation';
 import { useExpertImpressions } from './useExpertImpressions';
 import { useExpertLoginGate } from './useExpertLoginGate';
 
@@ -43,7 +44,7 @@ const ExpertPlazaView: React.FC<ExpertPlazaViewProps> = ({ onSummon, initialRequ
   const { requestLogin, loginPrompt } = useExpertLoginGate();
   const [imageExample, setImageExample] = useState<ImageCreationExample | null>(null);
   const openedInitialPreset = useRef<ExpertPlazaViewProps['initialRequest']>();
-  const [catalog, setCatalog] = useState<ExpertCatalog | null>(null);
+  const [catalog, setCatalog] = useState<PlazaCatalog | null>(null);
   const presets = useMemo(() => catalog?.experts ?? [], [catalog]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -82,7 +83,7 @@ const ExpertPlazaView: React.FC<ExpertPlazaViewProps> = ({ onSummon, initialRequ
   const language = i18nService.getLanguage();
   const categoryName = (id: string) => {
     const definition = catalog?.categories.find(category => category.id === id);
-    return definition ? expertText(definition.label, language) : '';
+    return definition ? t(definition.titleKey) : '';
   };
   const name = (preset: PresetAgent) => language === 'en' ? preset.nameEn : preset.name;
   const description = (preset: PresetAgent) => language === 'en' ? preset.descriptionEn : preset.description;
@@ -95,12 +96,14 @@ const ExpertPlazaView: React.FC<ExpertPlazaViewProps> = ({ onSummon, initialRequ
     setLoadFailed(false);
     const startedAt = Date.now();
     try {
-      const result = await agentService.loadExpertCatalog();
+      const result = buildPlazaCatalog(await agentService.loadExpertCatalog());
       if (!isLatestAsyncRequest(loadRequestIdRef, requestId)) return;
       await agentService.loadAgents();
       if (!isLatestAsyncRequest(loadRequestIdRef, requestId)) return;
       if (mountedRef.current) {
         setCatalog(result);
+        setCategory(current => result.categories.some(item => item.id === current) ? current : null);
+        setTag(current => current && result.experts.some(expert => expert.tags.some(item => item.zh === current)) ? current : null);
         setDetail(current => current ? result.experts.find(expert => expert.id === current.id) ?? null : null);
       }
       reportExpertJourney(UsageStage.Load, { journeyId, outcome: UsageOutcome.Succeeded,
@@ -233,17 +236,15 @@ const ExpertPlazaView: React.FC<ExpertPlazaViewProps> = ({ onSummon, initialRequ
           {loading ? <p role="status" className="py-20 text-center text-sm text-secondary">{t('loading')}</p> : loadFailed ? (
             <div role="alert" className="space-y-4 py-16 text-center"><p className="text-sm text-secondary">{t('expertLoadFailed')}</p><button type="button" onClick={() => void load()} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-raised">{t('retry')}</button></div>
           ) : <>
-            {presets.length > 0 && (
-              <ExpertFeaturedScenarios presets={presets} scenarios={catalog?.scenarios ?? []} onSelect={showDetail} />
-            )}
+            {catalog && <ExpertFeaturedScenarios categories={catalog.categories} onSelect={showDetail} />}
             <section aria-label={t('expertAll')} className="space-y-4">
               <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">
                   <div ref={categoryRailRef} role="group" aria-label={t('expertCategories')}
-                    className="scrollbar-hidden flex scroll-px-12 items-center gap-2 overflow-x-auto overscroll-x-contain py-1 pr-12">
+                    className="scrollbar-hidden flex scroll-px-12 motion-safe:scroll-smooth items-center gap-2 overflow-x-auto overscroll-x-contain py-1 pr-12">
                     {[null, ...(catalog?.categories.map(category => category.id) ?? [])].map(item => (
                       <button key={item ?? 'all'} type="button" aria-pressed={category === item} onClick={() => { setCategory(item); setTag(null); }}
-                        onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })}
+                        onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
                         className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 ${category === item ? 'bg-surface-raised font-semibold text-foreground' : 'text-secondary hover:bg-surface-raised hover:text-foreground'}`}>
                         {item ? categoryName(item) : t('expertCategoryAll')}
                       </button>
@@ -251,14 +252,14 @@ const ExpertPlazaView: React.FC<ExpertPlazaViewProps> = ({ onSummon, initialRequ
                   </div>
                   {canScrollCategoriesBack && <div className="absolute inset-y-0 left-0 flex w-12 items-center bg-gradient-to-r from-background via-background to-transparent">
                     <button type="button" aria-label={t('expertPreviousCategories')}
-                      onClick={() => categoryRailRef.current?.scrollBy({ left: -categoryRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
+                      onClick={() => categoryRailRef.current?.scrollBy({ left: -categoryRailRef.current.clientWidth * 0.8 })}
                       className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-secondary shadow-sm transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
                       <ChevronLeftIcon className="h-4 w-4" />
                     </button>
                   </div>}
                   {canScrollCategoriesNext && <div className="absolute inset-y-0 right-0 flex w-12 items-center justify-end bg-gradient-to-l from-background via-background to-transparent">
                     <button type="button" aria-label={t('expertNextCategories')}
-                      onClick={() => categoryRailRef.current?.scrollBy({ left: categoryRailRef.current.clientWidth * 0.8, behavior: 'smooth' })}
+                      onClick={() => categoryRailRef.current?.scrollBy({ left: categoryRailRef.current.clientWidth * 0.8 })}
                       className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-secondary shadow-sm transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
                       <ChevronRightIcon className="h-4 w-4" />
                     </button>
