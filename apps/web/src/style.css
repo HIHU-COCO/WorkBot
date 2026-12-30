@@ -219,6 +219,18 @@ article p a:hover {
   align-items: center;
   gap: 22px;
 }
+@media (min-width: 961px) {
+  .public-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .public-bar .brand {
+    justify-self: start;
+  }
+  .public-bar .nav-right {
+    justify-self: end;
+  }
+}
 .brand {
   font-size: 26px;
   font-weight: 750;

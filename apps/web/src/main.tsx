@@ -4,7 +4,6 @@ import {
   ArrowDownTrayIcon,
   ArrowTopRightOnSquareIcon,
   Bars3Icon,
-  CodeBracketIcon,
   GlobeAltIcon,
   UserCircleIcon,
   XMarkIcon,
@@ -14,7 +13,7 @@ import { createRoot } from 'react-dom/client';
 
 import { type State } from '../contract.ts';
 import { Home } from './home';
-import { Brand, en, getState, isPages, labels, path, project,routes, t } from './shared';
+import { Brand, en, getState, isPages, labels, path, project, routes, t } from './shared';
 
 const Portal = isPages ? null : lazy(() => import('./portal'));
 const Resources = lazy(() => import('./resources'));
@@ -45,10 +44,9 @@ function App() {
     error(false);
   }
   useEffect(() => {
-    if (isPages) return;
-    reload().catch(() => error(true));
+    if (!isPages) reload().catch(() => error(true));
     const restore = (e: PageTransitionEvent) => {
-      if (e.persisted) location.reload();
+      if (!isPages && e.persisted) location.reload();
     };
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') toggle(false);
@@ -70,7 +68,7 @@ function App() {
         {t('跳至正文', 'Skip to content')}
       </a>
       <header className="top">
-        <div className="wrap bar">
+        <div className={isPages ? 'wrap bar public-bar' : 'wrap bar'}>
           <Brand />
           <nav aria-label={t('网站导航', 'Navigation')} className={open ? 'open' : ''} id="links">
             {nav.map(k => (
@@ -96,12 +94,7 @@ function App() {
               <GlobeAltIcon />
               {en ? '中文' : 'EN'}
             </button>
-            {isPages ? (
-              <a className="user" href={project}>
-                <CodeBracketIcon />
-                <span translate="no">GitHub</span>
-              </a>
-            ) : (
+            {!isPages && (
               <a className="user" href={routes.portal}>
                 <UserCircleIcon />
                 <span>{state?.user?.name || labels.portal}</span>
