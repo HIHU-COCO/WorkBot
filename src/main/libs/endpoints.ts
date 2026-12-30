@@ -52,6 +52,12 @@ export const getHtmlSharePublicBaseUrl = (): string => {
   return `${getServerApiBaseUrl()}${HtmlSharePublicRoute.Root}`;
 };
 
+/** Public WorkBot site for the desktop launcher. Never fall back to a service or login URL. */
+export const getWorkBotWebsiteUrl = (): string | null => {
+  const url = URL.parse(process.env.WORKBOT_WEBSITE_URL?.trim() ?? '');
+  return url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
+};
+
 export const getUpdateCheckUrl = (): string => (
   isTestModeEnabled()
     ? 'https://api-overmind.youdao.com/openapi/get/luna/hardware/lobsterai/test/update'

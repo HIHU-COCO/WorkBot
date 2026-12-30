@@ -4,8 +4,8 @@ import { type CSSProperties } from 'react';
 import { computePetAtlasLayout, type PetAction } from '../../../../shared/desktopCompanion/petAtlas';
 import { CompanionSkinKind, getCompanionSkin } from '../../../../shared/desktopCompanion/skins';
 import { CompanionMood } from './companionMood';
-import LobsterMark from './LobsterMark';
 import PetAtlasPlayer, { type LoadedPetAtlas } from './PetAtlasPlayer';
+import WorkBotMark from './WorkBotMark';
 
 interface CompanionCharacterProps {
   skin: string;
@@ -62,7 +62,7 @@ export default function CompanionCharacter({
         '--drag-tilt': `${dragTiltDeg}deg`,
       } as CSSProperties}
     >
-      {definition.kind === CompanionSkinKind.Brand && <LobsterMark size={size} />}
+      {definition.kind === CompanionSkinKind.Brand && <WorkBotMark size={size} />}
       {showingAtlas && atlas && action && atlasLayout && (
         <PetAtlasPlayer
           atlas={atlas}

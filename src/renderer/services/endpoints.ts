@@ -25,7 +25,7 @@ export const getFallbackDownloadUrl = () => isTestModeEnabled()
   : 'https://lobsterai.youdao.com/#/download-list';
 
 export const MobileAppEntryKind = {
-  OfficialSite: 'official_site',
+  Unconfigured: 'unconfigured',
   AppDownload: 'app_download',
 } as const;
 
@@ -34,31 +34,15 @@ export interface MobileAppEntry {
   url: string;
 }
 
-// Public mobile entry stays independent of the desktop API/test environment.
-const MOBILE_OFFICIAL_SITE_URL = 'https://lobsterai.youdao.com/';
-
-/**
- * H5 landing page encoded in the "Connect your phone" QR code. The page opens
- * the mobile app when it is installed and otherwise routes to the matching app
- * store.
- */
-const MOBILE_APP_LANDING_URL = 'https://c.youdao.com/dict/hardware/lobsterai/m-download.html';
-
 export const resolveMobileAppEntry = (landingUrl: string): Readonly<MobileAppEntry> => {
-  const candidate = landingUrl.trim();
-  if (candidate) {
-    try {
-      if (new URL(candidate).protocol === 'https:') {
-        return Object.freeze({ kind: MobileAppEntryKind.AppDownload, url: candidate });
-      }
-    } catch {
-      // Malformed URLs fall back to the official site below.
-    }
+  const url = URL.parse(landingUrl.trim());
+  if (url?.protocol === 'https:' && !url.username && !url.password) {
+    return Object.freeze({ kind: MobileAppEntryKind.AppDownload, url: url.href });
   }
-  return Object.freeze({ kind: MobileAppEntryKind.OfficialSite, url: MOBILE_OFFICIAL_SITE_URL });
+  return Object.freeze({ kind: MobileAppEntryKind.Unconfigured, url: '' });
 };
 
-const MOBILE_APP_ENTRY = resolveMobileAppEntry(MOBILE_APP_LANDING_URL);
+const MOBILE_APP_ENTRY = resolveMobileAppEntry(import.meta.env.VITE_WORKBOT_MOBILE_DOWNLOAD_URL ?? '');
 
 export const getMobileAppEntry = (): Readonly<MobileAppEntry> => MOBILE_APP_ENTRY;
 

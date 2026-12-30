@@ -344,19 +344,21 @@ export function RemoteDeviceSettings({ onLogin, loginAllowed }: RemoteDeviceSett
           {t('remoteDevicesBannerTitle')}
         </p>
         <p className={`mt-1.5 ${SETTINGS_DESCRIPTION_TEXT} text-secondary`}>
-          {t(isDownload ? 'remoteDevicesBannerDownloadDescription' : 'remoteDevicesBannerWebsiteDescription')}
+          {t(isDownload ? 'remoteDevicesBannerDownloadDescription' : 'remoteMobileDownloadPending')}
         </p>
       </div>
-      <div className="shrink-0 rounded-xl bg-white p-1.5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.09),0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.55),0_1px_2px_rgba(0,0,0,0.35)] dark:ring-white/10 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:scale-[1.03]">
-        <QRCodeSVG
-          value={entry.url}
-          size={72}
-          marginSize={1}
-          bgColor="#FFFFFF"
-          fgColor="#000000"
-          title={`${t(isDownload ? 'remoteQrAppDownload' : 'remoteQrOfficialSite')}: ${entry.url}`}
-        />
-      </div>
+      {isDownload && (
+        <div className="shrink-0 rounded-xl bg-white p-1.5 shadow-[0_2px_10px_-2px_rgba(15,23,42,0.09),0_1px_2px_rgba(15,23,42,0.05)] ring-1 ring-black/[0.06] dark:shadow-[0_4px_16px_-4px_rgba(0,0,0,0.55),0_1px_2px_rgba(0,0,0,0.35)] dark:ring-white/10 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:scale-[1.03]">
+          <QRCodeSVG
+            value={entry.url}
+            size={72}
+            marginSize={1}
+            bgColor="#FFFFFF"
+            fgColor="#000000"
+            title={`${t('remoteQrAppDownload')}: ${entry.url}`}
+          />
+        </div>
+      )}
     </div>
     <section aria-labelledby={`${id}-computer`}>
       <div className="mb-2.5 flex min-h-6 items-center justify-between gap-3">

@@ -252,7 +252,7 @@ export default function CompanionComposer() {
       if (apiConfig && !apiConfig.hasConfig) {
         finish(false, { failureCode: CompanionTaskFailureCode.NoModel, failureStage, blockedReason: CompanionTaskBlockedReason.NoModel });
         // Signing in or adding a model happens in the main window.
-        showToast({ message: t('desktopCompanionNeedsModel'), actionLabel: t('desktopCompanionOpenApp'), onAction: () => { void api.openMain(null); } });
+        showToast({ message: t('desktopCompanionNeedsModel'), actionLabel: t('desktopCompanionResultOpenMain'), onAction: () => { void api.openMain(null); } });
         return false;
       }
       const kitIds = [...activeKitIds];

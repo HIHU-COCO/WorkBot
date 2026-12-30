@@ -62,6 +62,12 @@ const normalizeBanner = (value: unknown): ClientBanner | null => {
     return null;
   }
   const normalizedLinkUrl = typeof value.linkUrl === 'string' ? value.linkUrl.trim() : '';
+  // Both the launch modal and the sidebar read fresh and cached campaigns here.
+  const target = URL.parse(normalizedLinkUrl);
+  if (target && (target.hostname === 'lobsterai.youdao.com' || target.hostname === 'lobsterai.inner.youdao.com')
+      && /^\/portal(?:\/|$)/i.test(target.pathname)) {
+    return null;
+  }
   const normalizedBanner: ClientBanner = {
     ...(value as unknown as ClientBanner),
     linkUrl: normalizedLinkUrl,

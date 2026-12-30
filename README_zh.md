@@ -23,6 +23,14 @@ Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) �
 
 上游安装、架构与构建说明完整保留在下方，供开发参考。其中下载与发布链接指向上游发行版。
 
+### 悬浮球网站入口
+
+启动桌面端前，设置环境变量 `WORKBOT_WEBSITE_URL` 为网站团队提供的完整 HTTPS 地址，修改后重启客户端。悬浮球的“打开 WorkBot”会用系统浏览器打开该地址，不附加会话或登录凭据。留空或地址无效时显示“网站尚未接入”。
+
+### 手机端下载入口
+
+在项目根目录的 `.env.local` 或构建环境中设置 `VITE_WORKBOT_MOBILE_DOWNLOAD_URL`，填入手机端公开的 HTTPS 下载地址，重新启动开发服务或重新构建。设备设置和手机连接弹窗共用这个地址，留空时不显示二维码，也不会跳到官网或上游下载页。
+
 ## 许可说明
 
 继承的上游代码维持原许可。完整版权声明与 MIT 条款集中保存在 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)，[LICENSE](LICENSE) 指向该声明。此导入不将未来 WorkBot 原创新增部分统一设为 MIT；其他依赖的许可声明继续保留。

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { type RemoteConnectionsSnapshot, RemoteDeviceAdmissionState, RemoteDeviceConnectionState } from '../../../shared/remote/connections';
 import { REMOTE_DEVICE_RETIRED_CODE, RemoteAdmissionStatus, RemoteConnectionReason, RemoteConnectionStatus, RemoteInitializationFailure, type RemoteSettingsState, RemoteSyncHealthReason, RemoteSyncHealthStatus, RemoteSyncLaneStatus, RemoteSyncStatus, RemoteSyncTaskIssueStatus } from '../../../shared/remote/constants';
+import * as endpoints from '../../services/endpoints';
 import { i18nService } from '../../services/i18n';
 import ComposeIcon from '../icons/ComposeIcon';
 import RemoteDeviceSettings from './RemoteDeviceSettings';
@@ -171,7 +172,17 @@ describe('current remote device settings', () => {
     expect(html).not.toContain(i18nService.t('dataPrivacyTab'));
   });
 
+  test('shows a pending download in place of the QR code and keeps connection settings', () => {
+    vi.spyOn(endpoints, 'getMobileAppEntry').mockReturnValue(endpoints.resolveMobileAppEntry(''));
+    const { html } = render();
+    expect(html).toContain(i18nService.t('remoteMobileDownloadPending'));
+    expect(html).not.toContain(i18nService.t('remoteDevicesBannerDownloadDescription'));
+    expect(html).not.toContain('youdao.com');
+    expect(html).toContain(i18nService.t('remoteAllowConnection'));
+  });
+
   test('shows the current device, public QR banner, identity and its phone-access switches', () => {
+    vi.spyOn(endpoints, 'getMobileAppEntry').mockReturnValue(endpoints.resolveMobileAppEntry('https://mobile.example/download'));
     const { html, button } = render();
     expect(html).toContain('Private alias');
     expect(html).toContain(i18nService.t('remoteCurrentDevice'));
@@ -179,7 +190,9 @@ describe('current remote device settings', () => {
     expect(html).toContain(i18nService.t('remoteDevicesBannerTitle'));
     expect(html).toContain(i18nService.t('remoteDevicesBannerDownloadDescription'));
     expect(html).toContain(i18nService.t('remoteQrAppDownload'));
-    expect(html).toContain('https://c.youdao.com/dict/hardware/lobsterai/m-download.html');
+    expect(i18nService.t('remoteDevicesBannerDownloadDescription')).toContain('WorkBot');
+    expect(i18nService.t('remoteQrAppDownload')).toContain('WorkBot');
+    expect(html).toContain('https://mobile.example/download');
     expect(html).not.toContain(i18nService.t('remoteDevicesBannerBenefits'));
     expect(html).not.toContain(i18nService.t('remoteQrAppDownloadHint'));
     expect(html).toContain(i18nService.t('remoteAllowConnection'));

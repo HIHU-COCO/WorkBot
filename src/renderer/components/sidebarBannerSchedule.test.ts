@@ -50,6 +50,22 @@ describe('sidebar banner schedule', () => {
     storeMock.setItem.mockResolvedValue(undefined);
   });
 
+  test.each(['desktop_launch_modal', 'desktop_sidebar'])('drops portal promotions from fresh and cached %s banners', async placement => {
+    const promotion: ClientBanner = {
+      ...banner(), placement, contentType: 'html', htmlContent: '<button>收下福利</button>',
+      linkUrl: 'https://lobsterai.youdao.com/portal#/pricing',
+    };
+    const notice = { ...banner(), id: 43, placement, linkUrl: 'https://workbot.example/portal' };
+    const snapshot = {
+      serverTime: SERVER_TIME, nextRefreshAt: null, clientVersion: CLIENT_VERSION,
+      banners: [promotion, notice],
+    };
+    expect(createCachedBannerSchedule(snapshot, SERVER_TIME_MS)?.banners).toEqual([notice]);
+    storeMock.getItem.mockResolvedValue({ ...snapshot, savedAtClientMs: SERVER_TIME_MS });
+    const cached = await readCachedBannerSchedule(placement, SERVER_TIME_MS, CLIENT_VERSION);
+    expect(cached?.banners).toEqual([notice]);
+  });
+
   test('keeps HTML banners without a fallback image and drops banners with no renderable content', () => {
     const htmlOnly: ClientBanner = {
       ...banner(),

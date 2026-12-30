@@ -6,6 +6,7 @@ import {
   ipcMain,
   type Rectangle,
   screen,
+  shell,
   type WebContents,
 } from 'electron';
 import fs from 'fs';
@@ -85,9 +86,10 @@ import { canOpenCompanionLauncher, CompanionLauncherAction } from '../../shared/
 import type { CompanionTaskInfo } from '../../shared/desktopCompanion/results';
 import { normalizeSelectionTaskContext } from '../../shared/desktopCompanion/selectionTaskContext';
 import { normalizeCompanionToolbarOrder } from '../../shared/desktopCompanion/selectionToolbar';
-import { COMPANION_SKINS, companionOrbSize, normalizeCompanionSkin } from '../../shared/desktopCompanion/skins';
+import { companionOrbSize, normalizeCompanionSkin } from '../../shared/desktopCompanion/skins';
 import { OpenClawEnginePhase } from '../../shared/openclawEngine/constants';
 import { t } from '../i18n';
+import { getWorkBotWebsiteUrl } from '../libs/endpoints';
 import { CompanionAnalytics, type CompanionAnalyticsReporter } from './companionAnalytics';
 import { copyCompanionText } from './companionClipboard';
 import { CompanionContextInspector } from './companionContextInspector';
@@ -1183,11 +1185,18 @@ export class DesktopCompanionManager {
       case CompanionLauncherAction.Files:
         void this.chooseFiles(AnalyticsSource.Launcher);
         return;
-      case CompanionLauncherAction.OpenApp:
-        this.analytics.report({ action: AnalyticsAction.Action, source: AnalyticsSource.Launcher, interactionType: Interaction.OpenMain, hasSession: !!this.sessionId });
+      case CompanionLauncherAction.OpenApp: {
         this.hidePanel();
-        this.options.openMain(this.sessionId);
+        const url = getWorkBotWebsiteUrl();
+        const title = t('desktopCompanionBrand');
+        if (!url) {
+          void dialog.showMessageBox({ type: 'info', title, message: t('desktopCompanionWebsitePending') });
+          return;
+        }
+        void shell.openExternal(url).catch(() =>
+          dialog.showMessageBox({ type: 'error', title, message: t('desktopCompanionWebsiteFailed') }));
         return;
+      }
       default:
     }
   }
@@ -1436,13 +1445,6 @@ export class DesktopCompanionManager {
       ...(isSpeechActive(this.languageTools.speechStatus)
         ? [{ label: t('desktopToolsPlayback'), click: () => this.languageTools.open({ tool: LanguageTool.Tts }) }, { type: 'separator' as const }]
         : []),
-      {
-        label: t('desktopCompanionChangeSkin'),
-        submenu: COMPANION_SKINS.map(skin => ({
-          label: t(skin.nameKey), checked: this.preferences.skin === skin.id,
-          click: () => this.setPreferences({ skin: skin.id }, AnalyticsSource.ContextMenu),
-        })),
-      },
       this.snooze
         ? { label: t('desktopCompanionWake'), click: () => this.wake() }
         : { label: t('desktopCompanionSnoozeToday'), click: () => this.snoozeFor(DesktopCompanionSnoozeMode.Quiet) },

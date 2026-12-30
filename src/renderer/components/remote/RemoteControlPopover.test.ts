@@ -86,7 +86,8 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('mobile connection popover', () => {
   test('encodes exactly the public entry with a four-module QR quiet zone', () => {
-    const entry = endpoints.getMobileAppEntry();
+    const entry = endpoints.resolveMobileAppEntry('https://mobile.example/download');
+    vi.spyOn(endpoints, 'getMobileAppEntry').mockReturnValue(entry);
     const { html } = render();
     const qr = renderToStaticMarkup(React.createElement(QRCodeSVG, {
       value: entry.url, size: 160, marginSize: 4, bgColor: '#FFFFFF', fgColor: '#000000',
@@ -100,6 +101,16 @@ describe('mobile connection popover', () => {
     expect(html).not.toContain(i18nService.t('remoteAllowDescription'));
     expect(html).not.toContain(i18nService.t('remoteKeepAwakeDescription'));
     expect(html).toContain(i18nService.t('remoteQrAppDownloadHint'));
+  });
+
+  test('an unconfigured download shows no QR code or upstream link', () => {
+    vi.spyOn(endpoints, 'getMobileAppEntry').mockReturnValue(endpoints.resolveMobileAppEntry(''));
+    const { html } = render();
+    expect(html).toContain(i18nService.t('remoteMobileDownloadPending'));
+    expect(html).not.toContain(i18nService.t('remoteQrAppDownload'));
+    expect(html).not.toContain('youdao.com');
+    expect(html).not.toContain('<a ');
+    expect(harness.switches).toHaveLength(2);
   });
 
   test('one entry configuration switches both formal download copy and QR target', () => {
