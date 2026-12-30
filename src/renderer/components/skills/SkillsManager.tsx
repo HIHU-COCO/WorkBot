@@ -14,6 +14,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { SkillSecurityReport as SkillSecurityReportData } from '../../../main/libs/skillSecurity/skillSecurityTypes';
 import { ENABLE_OPENCLAW_SKILL_SYNC } from '../../../shared/featureFlags';
 import { isHostnameOnDomain } from '../../../shared/url/hostname';
+import { isCatalogIdVisible, isInstalledSkillVisible } from '../../data/catalogVisibility';
 import {
   DSH_PLUGINS_CHANGED_EVENT,
   dshHostService,
@@ -103,7 +104,8 @@ interface SkillsManagerProps {
 
 const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat, onUseSkill }) => {
   const dispatch = useDispatch();
-  const skills = useSelector((state: RootState) => state.skill.skills);
+  const installedSkills = useSelector((state: RootState) => state.skill.skills);
+  const skills = useMemo(() => installedSkills.filter(isInstalledSkillVisible), [installedSkills]);
 
   const [skillSearchQuery, setSkillSearchQuery] = useState('');
   const [dshPluginSkills, setDshPluginSkills] = useState<DshPluginSkillEntry[]>([]);
@@ -206,7 +208,7 @@ const SkillsManager: React.FC<SkillsManagerProps> = ({ readOnly, onCreateByChat,
     setIsLoadingMarketplace(true);
     skillService.fetchMarketplaceSkills().then((data) => {
       if (!isActive) return;
-      setMarketplaceSkills(data.skills);
+      setMarketplaceSkills(data.skills.filter(skill => isCatalogIdVisible(skill.id)));
       setMarketTags(data.tags);
       setIsLoadingMarketplace(false);
     });

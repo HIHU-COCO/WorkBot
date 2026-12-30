@@ -1,3 +1,4 @@
+import { isCatalogIdVisible } from '../data/catalogVisibility';
 import type { McpRegistryEntry, McpServerConfig } from '../types/mcp';
 import { McpRegistryEntryKind } from '../types/mcp';
 
@@ -98,10 +99,11 @@ export function buildInstalledMcpItems(
   servers: McpServerConfig[],
   registry: McpRegistryEntry[],
 ): McpInstalledItem[] {
+  const visibleServers = servers.filter(server => isCatalogIdVisible(server.registryId));
   const registryById = new Map(registry.map(entry => [entry.id, entry]));
   const serversByRegistryId = new Map<string, McpServerConfig[]>();
 
-  for (const server of servers) {
+  for (const server of visibleServers) {
     if (!server.registryId) continue;
     const registryServers = serversByRegistryId.get(server.registryId) ?? [];
     registryServers.push(server);
@@ -118,7 +120,7 @@ export function buildInstalledMcpItems(
 
   const insertedGroups = new Set<string>();
   const items: McpInstalledItem[] = [];
-  for (const server of servers) {
+  for (const server of visibleServers) {
     const registryId = server.registryId;
     if (registryId && groupedRegistryIds.has(registryId)) {
       if (!insertedGroups.has(registryId)) {

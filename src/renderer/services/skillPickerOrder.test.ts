@@ -1,4 +1,5 @@
 import { AgentId } from '@shared/agent/constants';
+import { McpManagedProvider } from '@shared/mcp/constants';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Skill } from '../types/skill';
@@ -60,6 +61,17 @@ describe('groupSkillsForPicker', () => {
     ];
 
     expect(group(skills)).toEqual({ recent: [], mine: ['mine'], builtIn: ['xlsx', 'docx'] });
+  });
+
+  test('excludes the built-in PKULaw skill from search and recents, keeping user skills', () => {
+    const id = McpManagedProvider.Pkulaw;
+    const hidden = makeSkill(id, { isBuiltIn: true });
+    const custom = makeSkill('custom', { name: hidden.name });
+    expect(group([hidden, custom], { recentSkillIds: [id] })).toEqual({
+      recent: [], mine: ['custom'], builtIn: [],
+    });
+    expect(group([hidden], { query: id }).builtIn).toEqual([]);
+    expect(group([makeSkill(id)]).mine).toEqual([id]);
   });
 
   test('lifts recently picked skills from both groups without duplicating them', () => {

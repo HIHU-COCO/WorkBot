@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import type { SkillSecurityReport as SkillSecurityReportData } from '../../../main/libs/skillSecurity/skillSecurityTypes';
 import { AgentUiEvent } from '../../../shared/agent/constants';
+import { isInstalledSkillVisible } from '../../data/catalogVisibility';
 import {
   installMissingSkillsFromMarketplace,
   resolveMissingAgentSkillIds,
@@ -47,7 +48,7 @@ const AgentSkillSelector: React.FC<AgentSkillSelectorProps> = ({ selectedSkillId
   }, []);
 
   const enabledSkills = useMemo(
-    () => skills.filter((s) => s.enabled),
+    () => skills.filter((s) => s.enabled && isInstalledSkillVisible(s)),
     [skills],
   );
 

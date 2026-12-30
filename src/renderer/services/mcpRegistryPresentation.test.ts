@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
-import { TDX_MCP_PROD_URL, TDX_MCP_TEST_URL } from '../../shared/mcp/constants';
+import { McpManagedProvider, TDX_MCP_PROD_URL, TDX_MCP_TEST_URL } from '../../shared/mcp/constants';
 import { NeteaseMail } from '../../shared/neteaseMail/constants';
 import { neteaseMailEntry, qichachaEntry, selectMarketplaceRegistry } from '../data/mcpRegistry';
+import catalog from '../data/mcpRegistry.json';
 import type { McpRegistryEntry, McpServerConfig } from '../types/mcp';
 import { McpRegistryEntryKind } from '../types/mcp';
 import {
@@ -41,12 +42,22 @@ function server(id: string, registryId?: string): McpServerConfig {
 }
 
 describe('curated connector marketplace', () => {
-  test('puts NetEase Mail before the eight bundled providers for a legacy catalog', () => {
+  test('puts NetEase Mail before visible bundled providers for a legacy catalog', () => {
     expect(selectMarketplaceRegistry().map(entry => entry.id)).toEqual([
-      NeteaseMail.RegistryId, 'tdx', 'connector-wecom', 'connector-feishu', 'connector-dingtalk', 'connector-github', 'notion-oauth', 'pkulaw', 'baidu-drive',
+      NeteaseMail.RegistryId, 'tdx', 'connector-wecom', 'connector-feishu', 'connector-dingtalk', 'connector-github', 'notion-oauth', 'baidu-drive',
     ]);
     expect(selectMarketplaceRegistry(undefined, true)[3]).toBe(qichachaEntry);
     expect(selectMarketplaceRegistry([])).toEqual([]);
+  });
+
+  test('does not relist PKULaw through a cached or refreshed catalog', () => {
+    const pkulaw = catalog.servers.find(entry => entry.id === McpManagedProvider.Pkulaw)!;
+    for (const testMode of [true, false]) {
+      const featured = [{ ...pkulaw, enabled: true, sortOrder: 1 }, { id: NeteaseMail.RegistryId }];
+      expect(selectMarketplaceRegistry(featured, testMode)).toEqual([neteaseMailEntry]);
+      expect(selectMarketplaceRegistry([pkulaw], testMode).map(entry => entry.id))
+        .not.toContain(McpManagedProvider.Pkulaw);
+    }
   });
 
   test('applies listing switches and stable numeric order to all providers in either environment', () => {
@@ -99,6 +110,15 @@ describe('curated connector marketplace', () => {
 });
 
 describe('buildInstalledMcpItems', () => {
+  test('hides managed PKULaw cards without affecting an identically named custom server', () => {
+    const managed = server('managed', McpManagedProvider.Pkulaw);
+    const custom = server(McpManagedProvider.Pkulaw);
+    expect(buildInstalledMcpItems([managed, custom], [])).toEqual([
+      { kind: 'server', id: custom.id, server: custom },
+    ]);
+    expect(managed.enabled).toBe(true);
+  });
+
   test('groups servers for registry entries declared as bundles', () => {
     const bundle = registryEntry('bundle', { kind: McpRegistryEntryKind.Bundle });
     const items = buildInstalledMcpItems([server('one', 'bundle')], [bundle]);
