@@ -14,7 +14,7 @@ import {
   DataMigrationProgressPhase,
   DataMigrationRestoreStatus,
 } from '../../../shared/dataMigration/constants';
-import { DB_FILENAME } from '../../appConstants';
+import { APP_NAME, DB_FILENAME } from '../../appConstants';
 import {
   ALLOWED_ARCHIVE_ENTRY_TYPES,
   assertDshStateSummaryMatches,
@@ -153,10 +153,10 @@ export const formatDataMigrationTimestamp = (date = new Date()): string => (
 );
 
 export const buildDataMigrationBackupFileName = (date = new Date()): string =>
-  `lobsterai-backup-${formatDataMigrationTimestamp(date)}.tar.gz`;
+  `${APP_NAME}-backup-${formatDataMigrationTimestamp(date)}.tar.gz`;
 
 export const buildDataMigrationRollbackFileName = (date = new Date()): string =>
-  `lobsterai-rollback-${formatDataMigrationTimestamp(date)}.tar.gz`;
+  `${APP_NAME}-rollback-${formatDataMigrationTimestamp(date)}.tar.gz`;
 
 export const ensureTarGzFileName = (filePath: string): string => {
   const trimmed = filePath.trim();

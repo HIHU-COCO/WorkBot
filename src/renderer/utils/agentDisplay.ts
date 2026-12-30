@@ -1,4 +1,4 @@
-import { AgentId, DefaultAgentAvatarIcon, isDefaultAgentProfileName } from '@shared/agent';
+import { AgentId, DefaultAgentAvatarIcon, isDefaultAgentProfileName, normalizeAgentAvatarIcon } from '@shared/agent';
 
 export { usesManagedPresetAvatar } from '@shared/agent/presetAvatar';
 
@@ -44,9 +44,8 @@ export const getAgentDisplayNameById = (
 };
 
 export const shouldUseDefaultAgentIcon = (agent: Pick<AgentDisplaySource, 'id' | 'icon' | 'iconCustomized'>): boolean => {
-  const icon = agent.icon?.trim();
-  // Older clients also persisted the default as an explicit avatar key.
-  return isDefaultAgentId(agent.id) && (!icon || (!agent.iconCustomized && icon === DefaultAgentAvatarIcon));
+  // The built-in avatar may have been explicitly selected before the rebrand.
+  return isDefaultAgentId(agent.id) && normalizeAgentAvatarIcon(agent.icon) === DefaultAgentAvatarIcon;
 };
 
 export const getAgentAvatarValue = (agent: Pick<AgentDisplaySource, 'id' | 'icon' | 'iconCustomized'>): string => {

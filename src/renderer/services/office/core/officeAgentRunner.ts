@@ -1,5 +1,6 @@
 import { OfficeEditorId, type OfficeEditorSpec } from '../../../../shared/office/core/officeEditor';
 import type { OfficeAgentRequest, OfficeAgentToolResult, OfficePackageInfo, OfficeResult } from '../../../../shared/office/core/officeFile';
+import { APP_NAME } from '../../../constants/app';
 import { store } from '../../../store';
 import { openArtifactPreviewTab, selectSessionArtifacts } from '../../../store/slices/artifactSlice';
 import { normalizeShellFilePath } from '../../shellAppsCache';
@@ -24,7 +25,7 @@ export function agentSaveOutcome<TInfo extends OfficePackageInfo>(document: Offi
   if (saved || !state.inUse) return { saved, originalBackedUp: Boolean(document.originalCopyPath) };
   return {
     saved, originalBackedUp: Boolean(document.originalCopyPath),
-    saveProblem: `The edits are in the WorkBot editor but not in the file yet: another program locks it, usually ${lockingApps} with the file open. Ask the user to close it there; WorkBot then saves the edits automatically. Do not write this file with other tools meanwhile.`,
+    saveProblem: `The edits are in the ${APP_NAME} editor but not in the file yet: another program locks it, usually ${lockingApps} with the file open. Ask the user to close it there; ${APP_NAME} then saves the edits automatically. Do not write this file with other tools meanwhile.`,
   };
 }
 
@@ -92,7 +93,7 @@ export function createOfficeAgentHandler<TSession extends OfficeEditorSession<Of
       const result = await adapter.read(session, args);
       const payload = session.document.getSnapshot().inUse ? {
         ...result,
-        fileInUse: `Another program locks this ${noun}, usually ${adapter.lockingApps} with the file open. Edits made here stay in the WorkBot editor and are saved automatically once the file is free; tell the user to close it there.`,
+        fileInUse: `Another program locks this ${noun}, usually ${adapter.lockingApps} with the file open. Edits made here stay in the ${APP_NAME} editor and are saved automatically once the file is free; tell the user to close it there.`,
       } : result;
       return agentReply(editor.id === OfficeEditorId.Slides ? JSON.stringify(payload) : payload);
     }
@@ -101,7 +102,7 @@ export function createOfficeAgentHandler<TSession extends OfficeEditorSession<Of
     if (state.readOnlyReasons.length) {
       return agentFailure(`This ${noun} opened read-only because it contains ${state.readOnlyReasons.join(', ')}. Edit a copy with other tools or ask the user to use ${adapter.desktopApps}.`);
     }
-    if (state.needsResolution) return agentFailure(`WorkBot is waiting for the user to choose between two versions of this ${noun}. Ask them to resolve it first.`);
+    if (state.needsResolution) return agentFailure(`${APP_NAME} is waiting for the user to choose between two versions of this ${noun}. Ask them to resolve it first.`);
     const revision = adapter.revision(session);
     const expected = numberArg(args.expectedRevision);
     if (expected !== undefined && expected !== revision) {

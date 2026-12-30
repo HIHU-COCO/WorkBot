@@ -34,10 +34,18 @@ export interface MobileAppEntry {
   url: string;
 }
 
+const resolveWorkBotHttpsUrl = (value: string): string => {
+  const url = URL.parse(value.trim());
+  return url?.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+};
+
+export const getWorkBotServiceTermsUrl = () =>
+  resolveWorkBotHttpsUrl(import.meta.env.VITE_WORKBOT_SERVICE_TERMS_URL ?? '');
+
 export const resolveMobileAppEntry = (landingUrl: string): Readonly<MobileAppEntry> => {
-  const url = URL.parse(landingUrl.trim());
-  if (url?.protocol === 'https:' && !url.username && !url.password) {
-    return Object.freeze({ kind: MobileAppEntryKind.AppDownload, url: url.href });
+  const url = resolveWorkBotHttpsUrl(landingUrl);
+  if (url) {
+    return Object.freeze({ kind: MobileAppEntryKind.AppDownload, url });
   }
   return Object.freeze({ kind: MobileAppEntryKind.Unconfigured, url: '' });
 };

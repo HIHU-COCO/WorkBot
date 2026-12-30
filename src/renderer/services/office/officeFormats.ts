@@ -3,6 +3,7 @@ import { type OfficeAgentRequest, OfficeAgentSignal, type OfficeAgentToolResult 
 import { type OfficeBridges, officeEditorForPath, SHEET_EDITOR, SLIDES_EDITOR, WORD_EDITOR } from '../../../shared/office/editors';
 import { SLIDES_AGENT_TIMEOUT_MS, SlidesAgentTool } from '../../../shared/office/slides/slidesAgent';
 import { WordPanelSessionAction } from '../../../shared/office/word/constants';
+import { APP_NAME } from '../../constants/app';
 import { normalizeShellFilePath } from '../shellAppsCache';
 
 const receivedSlideReads = new Set<string>();
@@ -88,7 +89,7 @@ export function installOfficeAgentBridges(): () => void {
         .catch((error: unknown): OfficeAgentToolResult => {
           console.error(`${format.agentLogTag} Tool call failed:`, error);
           const message = error instanceof Error ? error.message : String(error);
-          return { content: [{ type: 'text', text: `The WorkBot ${format.spec.editorName} editor failed: ${message}` }], isError: true };
+          return { content: [{ type: 'text', text: `The ${APP_NAME} ${format.spec.editorName} editor failed: ${message}` }], isError: true };
         })
         .then(result => bridge.respondAgent({ requestId: request.requestId, result }));
     });

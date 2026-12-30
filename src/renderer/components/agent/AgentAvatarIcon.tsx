@@ -156,7 +156,7 @@ const AgentAvatarIcon: React.FC<AgentAvatarIconProps> = ({
       className={`inline-block shrink-0 rounded-full object-cover ${className}`} />;
   }
 
-  if (!value?.trim()) {
+  if (avatar.svg === DefaultAgentAvatar.svg) {
     return <DefaultAgentIcon size={40} className={`inline-block shrink-0 object-contain ${className}`} />;
   }
 

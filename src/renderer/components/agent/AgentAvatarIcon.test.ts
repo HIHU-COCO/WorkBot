@@ -17,16 +17,18 @@ test('preset experts use the bot for both empty and legacy normalized default av
   }
 });
 
-test('the legacy main avatar uses WorkBot unless the user explicitly chose it', () => {
+test('the legacy main avatar uses WorkBot even when it was explicitly selected', () => {
   const main = { id: AgentId.Main, icon: DefaultAgentAvatarIcon };
   expect(getAgentAvatarValue(main)).toBe('');
-  expect(getAgentAvatarValue({ ...main, iconCustomized: true })).toBe(main.icon);
+  expect(getAgentAvatarValue({ ...main, iconCustomized: true })).toBe('');
   expect(getAgentAvatarValue({ ...main, id: 'custom' })).toBe(main.icon);
 });
 
-test('a blank avatar displays the WorkBot image without changing explicit icons', () => {
-  expect(render(AgentId.Main, AgentSource.Custom, '')).toContain('src="logo.png"');
-  expect(render(AgentId.Main, AgentSource.Custom, DefaultAgentAvatarIcon, true)).toContain('mask-image');
+test('the avatar picker renders the built-in companion in full color and preserves other SVGs', () => {
+  for (const icon of ['', DefaultAgentAvatarIcon, '🦞']) {
+    expect(render(AgentId.Main, AgentSource.Custom, icon, true)).toContain('src="logo.png"');
+  }
+  expect(render(AgentId.Main, AgentSource.Custom, 'agent-avatar-svg:code', true)).toContain('mask-image');
 });
 
 test('main and custom agents retain their existing default icons regardless of names or IDs', () => {
