@@ -1,0 +1,373 @@
+.subpage {
+  padding: 64px 0 90px;
+  background: #f5f8fe;
+  min-height: calc(100svh - 185px);
+}
+.subpage h1 {
+  font-size: 34px;
+  margin-bottom: 28px;
+  overflow-wrap: anywhere;
+}
+.subpage h2,
+dialog h2 {
+  font-size: 21px;
+}
+.subpage p,
+dialog p {
+  margin: 14px 0 21px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.card,
+dialog {
+  background: white;
+  padding: 30px 34px;
+  border-radius: 19px;
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card + .card,
+.card + .link {
+  margin-top: 20px;
+}
+.auth {
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 6%;
+  align-items: center;
+  max-width: 1030px;
+}
+.auth > img {
+  width: 100%;
+  height: auto;
+}
+.auth-card {
+  padding: 38px;
+}
+.auth-card h1 {
+  font-size: 29px;
+  margin-bottom: 0;
+}
+.auth-card .switch {
+  margin-top: 21px;
+}
+.auth-card .primary {
+  width: 100%;
+}
+.card small {
+  display: block;
+  margin-top: 12px;
+}
+form,
+form label {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+form label {
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 550;
+}
+form input,
+form textarea {
+  border: 1px solid #cdd8ea;
+  border-radius: 10px;
+  padding: 12px;
+  width: 100%;
+  background: #fff;
+  font-size: 16px;
+  font-weight: 400;
+}
+form input:focus,
+form textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+form textarea {
+  min-height: 135px;
+  resize: vertical;
+}
+form .button {
+  align-self: flex-start;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 54px;
+  max-width: 1060px;
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-self: start;
+  position: sticky;
+  top: 100px;
+}
+.sidebar a,
+.sidebar button {
+  width: 100%;
+}
+.content {
+  min-width: 0;
+}
+.content .summary {
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: 1fr 1fr auto;
+  background: #143582;
+  color: #fff;
+}
+.summary small {
+  margin: 0 0 6px;
+  color: #d4e3ff;
+}
+.summary h2 {
+  font-size: 26px;
+}
+.summary h2 + small {
+  margin: 4px 0 0;
+}
+.line {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.line:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.line small,
+.row small {
+  margin-top: 0;
+}
+.line > div {
+  min-width: 0;
+}
+.task,
+.content .card > .line {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 65px;
+}
+.release-note {
+  margin-top: 20px;
+  font-size: 14px;
+  border-left: 3px solid var(--blue);
+  padding-left: 14px;
+}
+button[disabled] {
+  cursor: wait;
+}
+.line strong {
+  font-variant-numeric: tabular-nums;
+}
+hr {
+  border: 0;
+  height: 1px;
+  background: var(--edge);
+  margin: 26px 0;
+}
+.wait {
+  padding: 120px 0;
+  min-height: 80vh;
+}
+.task p,
+blockquote,
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.task .button,
+.line .button {
+  font-size: 14px;
+  padding: 8px 14px;
+  min-height: 44px;
+}
+.danger {
+  color: #bc2544;
+  background: #fff1f4;
+}
+.danger:hover {
+  background: #ffdae2;
+}
+.error,
+.notice {
+  font-size: 15px;
+  margin: 10px 0;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+p.error,
+.error {
+  color: #a11330;
+  background: #fff1f4;
+}
+p.notice {
+  color: #006346;
+  background: #e2f9ef;
+}
+dialog {
+  overscroll-behavior: contain;
+  width: min(92vw, 530px);
+  color: var(--ink);
+  margin: auto;
+  padding: 24px 28px 30px;
+  max-height: 90dvh;
+}
+dialog::backdrop {
+  background: #0d1e3d65;
+  backdrop-filter: blur(5px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+blockquote,
+pre {
+  padding: 18px;
+  margin: 14px 0 22px;
+  background: #f4f7fc;
+  border-radius: 12px;
+  max-height: 40vh;
+  overflow: auto;
+}
+.docs h2 {
+  margin: 30px 0 12px;
+}
+.docs article {
+  padding: 32px 40px;
+  background: white;
+  border-radius: 18px;
+  border: 1px solid var(--edge);
+}
+.docs ol {
+  padding-left: 25px;
+  color: var(--muted);
+}
+.docs li {
+  padding: 6px 0;
+}
+.docs article p a {
+  text-decoration: underline;
+}
+.download {
+  max-width: 1040px;
+}
+.download h2 {
+  margin: 20px 0;
+}
+.download article {
+  margin-bottom: 22px;
+}
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 44px;
+}
+.platforms .card {
+  padding: 28px;
+}
+.platforms .card + .card {
+  margin: 0;
+}
+.platforms .card > svg {
+  color: var(--blue);
+  width: 35px;
+  height: 35px;
+}
+.platforms h2 {
+  margin: 12px 0;
+  font-size: 20px;
+}
+.download .button {
+  font-size: 14px;
+}
+details {
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+code {
+  word-break: break-all;
+}
+@media (max-width: 960px) {
+  .workspace {
+    gap: 25px;
+    grid-template-columns: 175px minmax(0, 1fr);
+  }
+  .auth {
+    gap: 2%;
+    grid-template-columns: 1fr 1.15fr;
+  }
+  .platforms .card {
+    padding: 20px;
+  }
+  .card {
+    padding: 25px;
+  }
+}
+@media (max-width: 740px) {
+  .subpage {
+    padding: 28px 0 55px;
+  }
+  .subpage h1 {
+    font-size: 27px;
+    margin-bottom: 18px;
+  }
+  .workspace {
+    display: block;
+  }
+  .sidebar {
+    position: static;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 28px;
+  }
+  .workspace .sidebar :is(button, a) {
+    padding: 8px;
+    font-size: 14px;
+    gap: 7px;
+  }
+  .content .summary {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 12px;
+  }
+  .summary h2 {
+    font-size: 21px;
+  }
+  .card,
+  .docs article,
+  dialog {
+    padding: 22px 18px;
+  }
+  .auth {
+    display: block;
+    max-width: 470px;
+  }
+  .auth > img {
+    display: none;
+  }
+  .auth-card h1 {
+    margin-bottom: 0;
+  }
+  .platforms {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .line {
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .line small {
+    font-size: 13px;
+  }
+}
