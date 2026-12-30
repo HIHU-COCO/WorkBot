@@ -41,6 +41,17 @@ function makeAgent(overrides: Partial<Agent> & { id: string; name: string }): Ag
 }
 
 describe('buildDshHostAgentSpecs', () => {
+  test.each([
+    ['main', 'LobsterAI', 'WorkBot'],
+    ['main', 'main', 'WorkBot'],
+    ['main', 'Ada', 'Ada'],
+    ['specialist', 'LobsterAI', 'LobsterAI'],
+  ])('publishes the current default in the collaborator roster while preserving custom names (%s, %s)', (id, name, expected) => {
+    const agent = makeAgent({ id, name });
+    expect(buildDshHostAgentSpecs({ agents: [agent] })[0].name).toBe(expected);
+    expect(agent.name).toBe(name);
+  });
+
   test('translates collaboration modes, deduplicates allowAgentIds, and scopes skills', () => {
     const agents: Agent[] = [
       makeAgent({

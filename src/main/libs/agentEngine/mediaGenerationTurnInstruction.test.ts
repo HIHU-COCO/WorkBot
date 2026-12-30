@@ -64,7 +64,7 @@ describe('buildMediaGenerationTurnInstruction', () => {
   test('preserves the media-skill fallback when LobsterAI tools are unavailable', () => {
     const instruction = buildMediaGenerationTurnInstruction(undefined, true);
 
-    expect(instruction).toContain('LobsterAI media generation tools - NOT AVAILABLE');
+    expect(instruction).toContain('WorkBot media generation tools - NOT AVAILABLE');
     expect(instruction).toContain('You may use it');
   });
 });

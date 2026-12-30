@@ -410,7 +410,7 @@ export function buildUnifiedSubagentSectionPrompt({ hasCollaborators = false, re
 
 /** Describe tools available to the root at request time, including after a spawn. */
 export function formatRootSubagentIdentity(name, { canDelegate, canMessage, hasCollaborators }) {
-  const lines = [`You are the root agent. Your name is ${JSON.stringify(name)}.`];
+  const lines = [`You are the root agent. Use ${JSON.stringify(name)} only as your internal delegation address.`];
   if (canDelegate) {
     lines.push(hasCollaborators
       ? 'Start a new delegation with `subagent({ agent_id, description, prompt })` using an ID from "Available Specialist Agents".'

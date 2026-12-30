@@ -5,6 +5,8 @@
 import {
   AgentId,
   AgentModelSelectionMode,
+  DefaultAgentProfile,
+  isDefaultAgentProfileName,
   normalizeSubagentCollaborationMode,
   type SubagentCollaborationMode,
 } from '../../../shared/agent/constants';
@@ -163,7 +165,8 @@ export function buildDshHostAgentSpecs(input: BuildDshHostAgentSpecsInput): DshH
 
     specs.push({
       id,
-      name: agent.name.trim() || id,
+      // Other agents see this name in their model's collaborator roster.
+      name: isDefaultAgentProfileName(agent) ? DefaultAgentProfile.Name : agent.name.trim() || id,
       description: deriveAgentRoutingDescription(agent),
       enabled: Boolean(agent.enabled),
       ...(agent.presetId?.trim() ? { presetId: agent.presetId.trim() } : {}),
