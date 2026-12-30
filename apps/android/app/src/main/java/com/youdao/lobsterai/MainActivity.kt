@@ -263,8 +263,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         override fun component2(): (LoginUser?) -> Unit = { value = it }
     }
     private var profileLoginReturn: Pair<String, Screen>? = null
-    private var checkInLoginEnvironment: EnvironmentScope? = null
-    private var checkInLoginReturnRevision by mutableStateOf(0)
     private val feedbackState: FeedbackState by viewModels()
     private fun createProfileHttp() = HttpProfileService(tokenProvider = { owner, credentials, force, rejected ->
         val accountSession = com.youdao.lobsterai.auth.AuthSession(
@@ -1364,9 +1362,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                 else -> Unit
             }
         }
-        LaunchedEffect(checkInLoginReturnRevision) {
-            if (checkInLoginReturnRevision > 0 && screen == Screen.HOME && user != null) drawerState.open()
-        }
         var drawerNavigationPending by remember { mutableStateOf(false) }
         val readClient = remoteClient
         LaunchedEffect(Unit) {
@@ -1478,18 +1473,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                 }
             }
         }
-        val checkInState = remember(account?.ownerId, environment, sessionGeneration) {
-            account?.takeIf { it.enterpriseId == null }?.let { owner ->
-                val current = { LoginGateway.sessionGeneration() == sessionGeneration &&
-                    user?.ownerId == owner.ownerId && AppConfiguration.capture() === environment }
-                DailyCheckInState(DailyCheckInService(token = { force, rejected ->
-                    LoginGateway.businessAccessToken(applicationContext, owner,
-                        LoginGateway.currentSession(applicationContext), force, rejected)
-                }, environment = environment, isCurrent = current), isCurrent = current)
-            }
-        }
-        DisposableEffect(checkInState) { onDispose { checkInState?.invalidate() } }
-        HomeDailyCheckInFeedback(checkInState, true, languageStore.language)
         val scope = rememberCoroutineScope()
         val focusManager = LocalFocusManager.current
         val keyboardController = LocalSoftwareKeyboardController.current
@@ -1643,7 +1626,7 @@ class MainActivity : AdaptiveOrientationActivity() {
             onDragStarted = { focusManager.clearFocus(); keyboardController?.hide(); cancelVoiceInput() },
             drawerContent = {
                 androidx.compose.runtime.key(user?.ownerId) {
-                    DrawerContent(isActive = drawerState.isOpenAndSettled, checkInState = checkInState, claimScope = scope) { captureSearch, destination ->
+                    DrawerContent { captureSearch, destination ->
                         if (drawerState.isOpenAndSettled && !drawerNavigationPending) {
                             drawerNavigationPending = true
                             focusManager.clearFocus()
@@ -1717,7 +1700,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                                         }
                                     } else LaunchedEffect(Unit) { agentSettingsRequest = null; screen = Screen.HOME }
                                 }
-                                Screen.HOME -> HomeScreen(openDrawer, !drawerState.isOpen, checkInState, scope, promotions,
+                                Screen.HOME -> HomeScreen(openDrawer, !drawerState.isOpen, promotions,
                                     availableVersion?.takeIf { !updateDismissed && drawerState.isClosedAndSettled &&
                                         !openHistoryDrawer && !drawerNavigationPending }) { updateDismissed = true }
                                 Screen.SCHEDULES -> if (cloudWorkspace != null) {
@@ -1956,8 +1939,7 @@ class MainActivity : AdaptiveOrientationActivity() {
     }
 
     @Composable
-    private fun DrawerContent(isActive: Boolean, checkInState: DailyCheckInState?,
-        claimScope: kotlinx.coroutines.CoroutineScope, navigate: (Boolean, () -> Unit) -> Unit) {
+    private fun DrawerContent(navigate: (Boolean, () -> Unit) -> Unit) {
         fun navigateFromDrawer(captureSearch: Boolean = false, action: () -> Unit) = navigate(captureSearch) {
             val previousEntry = analyticsNavigationEntry
             analyticsNavigationEntry = "drawer"
@@ -2070,20 +2052,13 @@ class MainActivity : AdaptiveOrientationActivity() {
                 )
             },
             account = {
-                DailyCheckInAccountRow(
+                DrawerAccountRow(
                     name = profileContent?.takeIf { user != null && profileOwnerId == user?.userId }?.displayName
                         ?: user?.maskedDisplayName ?: t("登录"),
                     subtitle = if (user == null) t("登录后同步任务") else drawerPlanName(),
                     avatarUrl = profileContent?.takeIf { profileOwnerId == account?.userId }?.avatarUrl ?: account?.avatarUrl,
-                    state = checkInState, signedIn = account != null, isActive = isActive, language = languageStore.language,
-                    ownsState = false, claimScope = claimScope,
-                    onLogin = { navigateFromDrawer {
-                        checkInLoginEnvironment = AppConfiguration.capture()
-                        profileLoginReturn = null
-                        screen = Screen.LOGIN_METHOD
-                    } },
-                    onBalanceChanged = { if (user?.ownerId == account?.ownerId) account?.let(::reloadProfile) },
-                    onAccount = { navigateFromDrawer {
+                    signedIn = account != null, settingsLabel = storageText("设置", "Settings", languageStore.language),
+                    onClick = { navigateFromDrawer {
                         profileReturnScreen = screen
                         usageReturnScreen = screen
                         val team = user?.enterpriseId != null
@@ -2305,8 +2280,7 @@ class MainActivity : AdaptiveOrientationActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, checkInState: DailyCheckInState?,
-        claimScope: kotlinx.coroutines.CoroutineScope, promotions: MobilePromotions, pendingUpdate: String?, dismissUpdate: () -> Unit) {
+    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, promotions: MobilePromotions, pendingUpdate: String?, dismissUpdate: () -> Unit) {
         var editing by remember { mutableStateOf(false) }
         val homeDensity = LocalDensity.current
         val homeImeInsets = WindowInsets.ime
@@ -2386,14 +2360,6 @@ class MainActivity : AdaptiveOrientationActivity() {
                     AppAnalytics.record(RLogAction.RECOMMENDATION, "operation" to "open_category", "recommendation_id" to capability.id)
                     selectedRecommendation = capability
                 }
-                val owner = user
-                HomeDailyCheckInBanner(checkInState, isActive, languageStore.language, claimScope,
-                    modifier = Modifier.padding(top = 12.dp), ownerId = owner?.ownerId,
-                    onLogin = {
-                        profileLoginReturn = null
-                        screen = Screen.LOGIN_METHOD
-                    },
-                    onBalanceChanged = { if (owner != null && user?.ownerId == owner.ownerId) reloadProfile(owner) })
             }
         }
         if (pendingUpdate != null && readForeground && LocalPageTransitionReady.current &&
@@ -6085,11 +6051,7 @@ class MainActivity : AdaptiveOrientationActivity() {
     private fun ProfileHelpScreen() {
         PageScaffold(feedbackText("帮助与反馈", "Help & Feedback", languageStore.language), onBack = ::back,
             centered = true, compactProfileHeader = true) { modifier ->
-            HelpFeedbackScreen(languageStore.language, modifier, onFeedback = {
-                feedbackState.configure(user?.ownerId)
-                FeedbackDiagnostics.record(DiagnosticEvent.FEEDBACK_OPENED)
-                requireLogin(Screen.PROFILE_FEEDBACK)
-            })
+            HelpFeedbackScreen(languageStore.language, modifier)
         }
     }
 
@@ -6277,7 +6239,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                 descriptions = listOf(t("发送图片、视频与反馈截图"), t("拍摄并发送照片"), t("语音输入与转文字")),
                 onSettings = ::openAppSettings,
                 footer = {
-                    ProfileUsageAnalyticsOption(analyticsEnabled, t("帮助改进 LobsterAI"),
+                    ProfileUsageAnalyticsOption(analyticsEnabled, t("帮助改进 WorkBot"),
                         t("允许发送基础使用统计，帮助我们改进功能体验。不会上传对话内容、文件内容或 API Key。")) { enabled ->
                         AppAnalytics.setUsageAnalyticsEnabled(application, enabled)
                         analyticsEnabled = analyticsPreferences.enabled
@@ -6321,7 +6283,6 @@ class MainActivity : AdaptiveOrientationActivity() {
             screen = Screen.LOGIN_METHOD
         }
         AndroidAttribution.observe(this, user?.ownerId)
-        checkInLoginEnvironment = null
         resetTestModeUnlock()
         cancelVoiceInput()
         voiceInputInstance = null
@@ -6358,7 +6319,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(16.dp))
-                    Image(painterResource(R.drawable.launch_logo), contentDescription = "LobsterAI",
+                    Image(painterResource(R.drawable.launch_logo), contentDescription = "WorkBot",
                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).border(.5.dp, drawerPalette().separator, RoundedCornerShape(16.dp))
                             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = ::onAboutLogoTap))
                     Spacer(Modifier.height(8.dp))
@@ -6506,7 +6467,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         loginConsentPrompt.value = false
         profileLoginReturn = null
         scheduleAfterLogin = false
-        checkInLoginEnvironment = null
         screen = Screen.HOME
     }
 
@@ -6828,14 +6788,14 @@ class MainActivity : AdaptiveOrientationActivity() {
                                         }
                                         fun openSyncErrorHelp() {
                                             syncHelp = true
-                                            recoveryMessage = if (device.availableForHomeTask) "电脑当前在线，仍可正常发送新任务，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 LobsterAI 正在运行，然后回到 App 点击刷新重试。"
-                                                else "电脑当前在线，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 LobsterAI 正在运行，然后回到 App 点击刷新重试。"
+                                            recoveryMessage = if (device.availableForHomeTask) "电脑当前在线，仍可正常发送新任务，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 WorkBot 正在运行，然后回到 App 点击刷新重试。"
+                                                else "电脑当前在线，但历史记录同步暂时失败。请检查电脑网络是否稳定、确认桌面版 WorkBot 正在运行，然后回到 App 点击刷新重试。"
                                         }
                                         fun openRecoveryHelp() {
                                             recoveryMessage = when {
-                                                connection?.resumeRequiresUpgrade == true -> "请先将这台电脑上的 LobsterAI 更新至支持恢复连接的版本，再进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。"
-                                                removed -> "请在这台电脑上打开 LobsterAI，进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。App 暂不支持直接重新连接电脑。"
-                                                else -> "请确认电脑已联网，并在 LobsterAI 中检查“手机控制电脑”相关设置。如果此前断开过电脑连接，请先在电脑端恢复；若提示需要更新，请先更新电脑版。完成后回到 App，点击右上角刷新。"
+                                                connection?.resumeRequiresUpgrade == true -> "请先将这台电脑上的 WorkBot 更新至支持恢复连接的版本，再进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。"
+                                                removed -> "请在这台电脑上打开 WorkBot，进入“手机控制电脑”相关设置，恢复远程连接。完成后，回到 App，点击右上角刷新查看连接状态。App 暂不支持直接重新连接电脑。"
+                                                else -> "请确认电脑已联网，并在 WorkBot 中检查“手机控制电脑”相关设置。如果此前断开过电脑连接，请先在电脑端恢复；若提示需要更新，请先更新电脑版。完成后回到 App，点击右上角刷新。"
                                             }
                                         }
                                         val cardShape = RoundedCornerShape(18.dp)
@@ -7022,7 +6982,7 @@ class MainActivity : AdaptiveOrientationActivity() {
             else "此手机：$name · 识别码 $code"
         Row(Modifier.fillMaxWidth().clickable {
             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("LobsterAI", code))
+            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("WorkBot", code))
             LobsterHaptics.play(hapticView, LobsterHaptics.Event.Copied)
             copied = true
             copyCount++
@@ -8516,7 +8476,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                         showUnavailableControlNotice -> item(key = "task-control-notice") {
                             if (detailDevice?.isSyncOnly == true) {
                                 RemoteConversationStatusNotice(t("电脑未开启手机远程控制"),
-                                    t("当前仅开启云端同步，草稿已保留。请在电脑端 LobsterAI 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启。"),
+                                    t("当前仅开启云端同步，草稿已保留。请在电脑端 WorkBot 点击左下角“连接手机”并开启“允许手机连接此电脑”，或在“设置 → 设备管理”中开启。"),
                                     actionTitle = t(if (remoteLoading) "刷新中…" else "刷新状态"),
                                     action = if (remoteLoading) null else ({ refreshRemoteDevices() }),
                                     modifier = Modifier.padding(vertical = ConversationMessageSpacing.NoticeVertical))
@@ -10743,7 +10703,7 @@ class MainActivity : AdaptiveOrientationActivity() {
 
     private fun copyConversationMessage(messageId: String, value: String, userMessage: Boolean = false) {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("LobsterAI 回复", value))
+        clipboard.setPrimaryClip(ClipData.newPlainText("WorkBot 回复", value))
         AppAnalytics.record(RLogAction.CONVERSATION, "operation" to if (userMessage) "copy_user_message" else "copy_reply",
             "page" to if (screen == Screen.CLOUD_DETAIL) "cloud_conversation" else "conversation")
         LobsterHaptics.play(window.decorView, LobsterHaptics.Event.Copied)
@@ -13684,8 +13644,6 @@ class MainActivity : AdaptiveOrientationActivity() {
             else profileLoginReturn?.takeIf { target -> target.first == account.ownerId }?.second ?: Screen.HOME
         scheduleAfterLogin = false
         profileLoginReturn = null
-        if (checkInLoginEnvironment === AppConfiguration.capture()) checkInLoginReturnRevision++
-        checkInLoginEnvironment = null
     }
 
     private fun clearSignedInState(logoutProvider: Boolean = true, manualLogout: Boolean = false) {
@@ -13701,7 +13659,6 @@ class MainActivity : AdaptiveOrientationActivity() {
         searchReturnScreen = Screen.HOME
         taskSearchState = TaskSearchState()
         searchEntry++
-        checkInLoginEnvironment = null
         mediaPermissionNotice = null
         AppAnalytics.record(RLogAction.AUTH, "operation" to "clear_session")
         cancelVoiceInput()

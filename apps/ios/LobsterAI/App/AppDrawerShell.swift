@@ -473,9 +473,7 @@ struct AppDrawer: View {
     @ScaledMetric(relativeTo: .body) private var minimumAgentViewportHeight: CGFloat = 176
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var checkInFeedback: DailyCheckInFeedback?
     @State private var menuHeaderHeight: CGFloat = 0
-    @State private var profileBarHeight: CGFloat = 0
     @State private var isShowingAllAgents = false
     @State private var isFilterMenuPresented = false
     @State private var filterButtonFrame: CGRect = .zero
@@ -507,9 +505,6 @@ struct AppDrawer: View {
     var createAgentTask: (String) -> Void = { _ in }
     var loadMoreAgentTasks: (String) -> Void = { _ in }
     var isActive = true
-    var onCheckInLogin: () -> Void = {}
-    var onCheckInBalanceChanged: () -> Void = {}
-    var dailyCheckInStore: DailyCheckInStore? = nil
     var profileDisplayName: String? = nil
     var profileAvatarURL: URL? = nil
     var profileTeam: TeamIdentity? = nil
@@ -680,7 +675,7 @@ struct AppDrawer: View {
     private var drawerBrandBar: some View {
         let searchItem = content.menuItems.first { $0.id == "search-task" }
         return HStack(alignment: .center, spacing: 8) {
-            Text("LobsterAI")
+            Text("WorkBot")
                 .tracking(-0.4)
                 .lobsterFont(size: 21, weight: .bold)
                 .foregroundColor(LobsterTheme.Colors.titleText)
@@ -2018,19 +2013,8 @@ struct AppDrawer: View {
                 : (currentUser?.enterpriseID == nil && openCredits != nil ? L10n.text("drawer.account.credits_hint") : L10n.source("打开个人中心"))))
             .accessibilityIdentifier("drawer.account")
 
-            if let user = currentUser {
+            if currentUser != nil {
                 HStack(spacing: 0) {
-                    if user.supportsDailyCheckIn {
-                        DailyCheckInView(
-                            user: user,
-                            isActive: isActive,
-                            onLoginRequired: onCheckInLogin,
-                            onBalanceChanged: onCheckInBalanceChanged,
-                            sharedStore: dailyCheckInStore,
-                            hidesWhenClaimed: true
-                        )
-                        .id(RemoteAuthService.ownerKey(for: user))
-                    }
 
                     Button {
                         LobsterHaptics.play(.selectionChanged)
@@ -2053,11 +2037,6 @@ struct AppDrawer: View {
         .padding(.trailing, currentUser == nil ? 18 : 6)
         .padding(.top, 10)
         .padding(.bottom, 12)
-        .background {
-            GeometryReader { geometry in
-                Color.clear.preference(key: DrawerProfileBarHeightKey.self, value: geometry.size.height)
-            }
-        }
         .background(
             LobsterTheme.Colors.drawerCanvas
                 .ignoresSafeArea(edges: .bottom)
@@ -2078,27 +2057,6 @@ struct AppDrawer: View {
                 .offset(y: -20)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            }
-        }
-        .onPreferenceChange(DailyCheckInFeedbackPreferenceKey.self) { value in
-            withAnimation(.easeOut(duration: reduceMotion ? 0.12 : 0.2)) { checkInFeedback = value }
-        }
-        .onPreferenceChange(DrawerProfileBarHeightKey.self) { height in
-            if height > 0, abs(profileBarHeight - height) > 0.5 { profileBarHeight = height }
-        }
-        // Fallback presentation for standalone drawer hosts without AppRootView.
-        .overlay(alignment: .bottom) {
-            if let feedback = checkInFeedback {
-                DailyCheckInCelebrationOverlay(feedback: feedback)
-                    .id(feedback.id)
-                    .padding(.bottom, (profileBarHeight > 0 ? profileBarHeight : 66) + 12)
-                    .transition(reduceMotion
-                        ? .opacity
-                        : .asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.88, anchor: .bottom)),
-                            removal: .opacity.combined(with: .offset(y: -10))
-                        ))
-                    .allowsHitTesting(false)
             }
         }
     }
@@ -2398,13 +2356,6 @@ struct DrawerTaskRowLabel<Icon: View>: View {
 }
 
 private struct DrawerMenuHeaderHeightKey: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-        value = max(value, nextValue())
-    }
-}
-
-private struct DrawerProfileBarHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
         value = max(value, nextValue())

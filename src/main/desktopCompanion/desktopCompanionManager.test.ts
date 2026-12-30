@@ -3062,7 +3062,15 @@ describe('hover launcher', () => {
     expect(openMain).not.toHaveBeenCalled();
   });
 
-  test.each([undefined, ' ', 'not a URL', 'file:///tmp/file', 'javascript:alert(1)', 'https://user:pass@example.org'])('invalid or absent website %s never opens a fallback', value => {
+  test('opens the published WorkBot home when no override is provided', () => {
+    vi.stubEnv('WORKBOT_WEBSITE_URL', undefined);
+    create();
+    launch(CompanionLauncherAction.OpenApp);
+    expect(shell.openExternal).toHaveBeenCalledWith('https://hihu-coco.github.io/WorkBot/');
+    expect(openMain).not.toHaveBeenCalled();
+  });
+
+  test.each(['', ' ', 'not a URL', 'file:///tmp/file', 'javascript:alert(1)', 'https://user:pass@example.org'])('invalid or empty override %s never opens a fallback', value => {
     vi.stubEnv('WORKBOT_WEBSITE_URL', value);
     create();
     launch(CompanionLauncherAction.OpenApp);

@@ -157,7 +157,7 @@ export class CoworkTurnUsageService {
     const stats = this.getTurnTraceStats(trace);
     if ((!stats || stats.billableCandidates === 0) && !message.metadata?.turnMediaTaskIds?.length) {
       console.debug(
-        `[TurnUsage] skipped session ${sessionId}: trace ${trace.traceId} made no billable LobsterAI model requests.`,
+        `[TurnUsage] skipped session ${sessionId}: trace ${trace.traceId} made no billable WorkBot model requests.`,
       );
       return;
     }

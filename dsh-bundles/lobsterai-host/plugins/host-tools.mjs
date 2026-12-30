@@ -254,7 +254,7 @@ const BUILTIN_HOST_TOOL_SPECS = [
   },
   {
     name: 'lobster_schedule',
-    description: '管理 LobsterAI 定时任务（查看/创建/修改/启停/删除），仅在用户要求定时提醒或周期任务时调用。',
+    description: '管理 WorkBot 定时任务（查看/创建/修改/启停/删除），仅在用户要求定时提醒或周期任务时调用。',
     inputSchema: {
       type: 'object',
       properties: {
@@ -299,7 +299,7 @@ function createBridgeTool(ctx, state, spec) {
   const imageProjections = new WeakMap();
   return defineTool({
     name: toolName,
-    description: String(spec.description || `LobsterAI host tool: ${toolName}`),
+    description: String(spec.description || `WorkBot host tool: ${toolName}`),
     parameters: toDshParameterMap(spec.inputSchema),
     output: {
       schema: { type: 'json' },
@@ -367,7 +367,7 @@ function createBridgeTool(ctx, state, spec) {
       );
       if (!result.available) {
         throw new Error(
-          `Host tool "${toolName}" requires a live LobsterAI desktop bridge (${result.error})`,
+          `Host tool "${toolName}" requires a live WorkBot desktop bridge (${result.error})`,
         );
       }
       if (!result.ok) {

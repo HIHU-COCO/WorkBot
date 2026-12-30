@@ -1,18 +1,13 @@
-import { ArrowUpRightIcon, CheckIcon, ChevronRightIcon } from '@heroicons/react/20/solid';
+import { ArrowUpRightIcon } from '@heroicons/react/20/solid';
 import React from 'react';
 
+import { WORKBOT_DOCS_URL } from '../../../shared/workbot/links';
+import { WORKBOT_GUIDE_URL, WORKBOT_ISSUES_URL } from '../../constants/openSource';
 import { i18nService } from '../../services/i18n';
 import { SETTINGS_DESCRIPTION_TEXT, SETTINGS_ITEM_TITLE_TEXT } from './settingsTypography';
 
 interface HelpFeedbackSettingsProps {
-  contactEmail: string;
-  userManualUrl: string;
-  userCommunityUrl: string;
-  emailCopied: boolean;
-  onOpenFeedback: () => void;
-  onCopyContactEmail: () => void | Promise<void>;
   onOpenUserManual: () => void;
-  onOpenUserCommunity: () => void;
 }
 
 const rowClassName = 'flex w-full items-center gap-4 px-4 py-3.5 text-left';
@@ -36,40 +31,29 @@ const Group: React.FC<{ title: string; children: React.ReactNode }> = ({ title, 
 const ActionRow: React.FC<{
   title: string;
   description: string;
-  external?: string;
+  external: string;
   onClick: () => void;
 }> = ({ title, description, external, onClick }) => (
   <button type="button" title={external} onClick={onClick} className={actionRowClassName}>
     <RowText title={title} description={description} />
-    {external
-      ? <ArrowUpRightIcon className={trailingIconClassName} aria-hidden="true" />
-      : <ChevronRightIcon className={trailingIconClassName} aria-hidden="true" />}
+    <ArrowUpRightIcon className={trailingIconClassName} aria-hidden="true" />
   </button>
 );
 
-const HelpFeedbackSettings: React.FC<HelpFeedbackSettingsProps> = ({
-  contactEmail,
-  userManualUrl,
-  userCommunityUrl,
-  emailCopied,
-  onOpenFeedback,
-  onCopyContactEmail,
-  onOpenUserManual,
-  onOpenUserCommunity,
-}) => (
+const HelpFeedbackSettings: React.FC<HelpFeedbackSettingsProps> = ({ onOpenUserManual }) => (
   <div className="space-y-8">
     <Group title={i18nService.t('helpGroupResources')}>
       <ActionRow
-        title={i18nService.t('aboutUserManual')}
-        description={i18nService.t('helpUserManualDescription')}
-        external={userManualUrl}
-        onClick={onOpenUserManual}
+        title={i18nService.t('workbotDocs')}
+        description={i18nService.t('workbotDocsDescription')}
+        external={WORKBOT_DOCS_URL}
+        onClick={() => { void window.electron.shell.openExternal(WORKBOT_DOCS_URL); }}
       />
       <ActionRow
-        title={i18nService.t('aboutUserCommunity')}
-        description={i18nService.t('helpUserCommunityDescription')}
-        external={userCommunityUrl}
-        onClick={onOpenUserCommunity}
+        title={i18nService.t('aboutUserManual')}
+        description={i18nService.t('helpUserManualDescription')}
+        external={WORKBOT_GUIDE_URL}
+        onClick={onOpenUserManual}
       />
     </Group>
 
@@ -77,25 +61,9 @@ const HelpFeedbackSettings: React.FC<HelpFeedbackSettingsProps> = ({
       <ActionRow
         title={i18nService.t('feedbackTitle')}
         description={i18nService.t('feedbackSubtitle')}
-        onClick={onOpenFeedback}
+        external={WORKBOT_ISSUES_URL}
+        onClick={() => { void window.electron.shell.openExternal(WORKBOT_ISSUES_URL); }}
       />
-      <div className={rowClassName}>
-        <RowText title={i18nService.t('aboutContactEmail')} description={i18nService.t('helpContactEmailDescription')} />
-        <span className={`min-w-0 shrink truncate select-text ${SETTINGS_DESCRIPTION_TEXT} text-secondary`}>{contactEmail}</span>
-        <button
-          type="button"
-          onClick={() => void onCopyContactEmail()}
-          aria-live="polite"
-          className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-            emailCopied
-              ? 'border-transparent text-emerald-600 dark:text-emerald-400'
-              : 'border-border text-foreground hover:bg-surface-raised'
-          }`}
-        >
-          {emailCopied && <CheckIcon className="h-3.5 w-3.5" aria-hidden="true" />}
-          {i18nService.t(emailCopied ? 'copied' : 'copy')}
-        </button>
-      </div>
     </Group>
   </div>
 );

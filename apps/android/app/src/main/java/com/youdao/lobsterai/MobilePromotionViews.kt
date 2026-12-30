@@ -261,7 +261,7 @@ internal fun TrialOfferCard() {
             Row(Modifier.padding(top = if (compact) 16.dp else 24.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 LobsterIcon(LobsterIconName.Computer, 16.dp, tint = drawerPalette().secondary)
-                Text(promotionText("使用 LobsterAI 电脑版，处理文件更方便", "Work with files more easily on LobsterAI desktop"),
+                Text(promotionText("使用 WorkBot 电脑版，处理文件更方便", "Work with files more easily on WorkBot desktop"),
                     color = drawerPalette().secondary, fontSize = 11.5.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
             }
         }
@@ -284,7 +284,7 @@ private fun TrialBenefitsHeader(showCrown: Boolean, compact: Boolean) {
         }
     }.heightIn(min = 72.dp).padding(start = 22.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(promotionText("LobsterAI 标准版权益", "LobsterAI Standard"), Modifier.semantics { heading() },
+            Text(promotionText("WorkBot 标准版权益", "WorkBot Standard"), Modifier.semantics { heading() },
                 color = Color.White, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
             Text(promotionText("支持国内顶级模型，部分模型低至 7 折", "Save up to 30% with select Chinese AI models"),
                 color = Color.White, fontSize = 12.5.sp, lineHeight = 18.sp)

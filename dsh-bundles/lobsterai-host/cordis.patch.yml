@@ -136,7 +136,7 @@
       config:
         id: lobsterai
         name: LobsterAI
-        description: LobsterAI 默认智能体配置
+        description: WorkBot 默认智能体配置
         order: 0
         plugins:
           - id: agent-instructions

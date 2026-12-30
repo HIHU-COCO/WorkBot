@@ -1,6 +1,7 @@
 import { app } from 'electron';
 
 import { HtmlSharePublicRoute } from '../../shared/htmlShare/constants';
+import { WORKBOT_HOME_URL } from '../../shared/workbot/links';
 import type { SqliteStore } from '../sqliteStore';
 import { resolveDevelopmentServerBaseUrl } from './developmentServerBaseUrl';
 
@@ -54,7 +55,7 @@ export const getHtmlSharePublicBaseUrl = (): string => {
 
 /** Public WorkBot site for the desktop launcher. Never fall back to a service or login URL. */
 export const getWorkBotWebsiteUrl = (): string | null => {
-  const url = URL.parse(process.env.WORKBOT_WEBSITE_URL?.trim() ?? '');
+  const url = URL.parse(process.env.WORKBOT_WEBSITE_URL?.trim() ?? WORKBOT_HOME_URL);
   return url?.protocol === 'https:' && !url.username && !url.password ? url.href : null;
 };
 

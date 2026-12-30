@@ -47,10 +47,7 @@ import { notificationManager } from '@kit.NotificationKit';
 import { RemoteBackgroundSync } from '../model/RemoteBackgroundSync';
 import { businessFormsConnection } from '../model/BusinessFormsConnection';
 import { workspaceTeamId } from '../model/Workspace';
-import { readGift, claimGift, Gift, GiftError, showsHomeGift } from '../model/DailyCheckIn';
 import { HomePromotions } from '../components/HomePromotions';
-import { HomeGiftBanner } from '../components/HomeGiftBanner';
-import { currentGiftLogin, giftRequest } from '../model/DailyCheckInRequest';
 import { ConversationDecisions } from '../components/ConversationDecisions';
 import { artifactDetailPath, resolveRemoteArtifact, remoteArtifactFile } from '../model/Artifacts';
 import { uploadInputs } from '../model/RemoteInputUpload';
@@ -554,7 +551,6 @@ struct Index {
     this.host().getApplicationContext().eventHub.off('lobsterForeground',this.appForeground);
     this.host().getApplicationContext().eventHub.off('cloudTaskRetired',this.onCloudRetired);
     this.host().getApplicationContext().eventHub.off('lobsterBackground',this.appBackground);
-    clearTimeout(this.awardTimer); this.awardCredits = ''; this.awardFailed = false; clearInterval(this.giftTimer); this.giftEpoch++;
     this.leaveTextSend(); clearTimeout(this.stopPoll); this.stopRecords = new Map(); this.stopIds.clear();
     this.historyEpoch++; this.catalogEpoch++; this.agentEpoch++; this.desktopEpoch++;
     this.flushDraft();
@@ -1023,7 +1019,6 @@ struct Index {
     this.startRealtime(); this.syncPickerMonitor();
     this.refreshUnread();
     if (this.pageVisible) {
-      this.refreshVisibleGift();
       this.syncHistory(); this.scheduleLive();
       if (this.pendingText && !this.sendingText) this.queueTextCheck();
     }
@@ -2167,7 +2162,6 @@ struct Index {
     this.stopRealtime();
     this.deleteDialog?.close();
     this.stopPickerMonitor();
-    clearTimeout(this.awardTimer); this.awardCredits = ''; this.awardFailed = false; clearInterval(this.giftTimer); this.giftEpoch++; this.giftClaiming = false; this.giftBusy = false; this.gift = undefined;
     this.editorGeneration++;
     const target = this.liveControl;
     const session = this.current();
@@ -3834,7 +3828,6 @@ struct Index {
       if (!this.syncingHistory || (this.catalogRead && (this.catalogRead.device !== this.drawerCatalogDevice ||
           this.catalogRead.agent !== this.drawerCatalogAgent))) this.syncHistory(false,true);
       if (!this.catalogBusy && (!this.catalogLoaded || this.catalogError) && desktopConnection()) this.refreshCatalog();
-      this.refreshGift();
     }
     this.dragging = false;
     this.drawingDrawer = open || this.progress > 0;
@@ -3875,117 +3868,10 @@ struct Index {
   }
 
   @State accountLabel: string = '';
-  @State gift?:Gift = undefined;
-  @State giftLoadFailed:boolean = false;
-  @StorageLink('homeGiftDismissals') homeGiftDismissals:string[] = [];
-
-  private homeGiftOwner():string {
-    const conn = businessFormsConnection();
-    return conn && !this.loginRequired ? JSON.stringify([conn.origin,conn.owner]) : '';
-  }
-
   private showsHomeRecommendations():boolean {
     return !this.keyboardVisible && !this.editing && !this.customHeader();
   }
 
-  private refreshVisibleGift():void {
-    const owner = this.homeGiftOwner();
-    if (this.pageVisible && this.inForeground && (this.drawerOpen || (!this.currentId && !this.homeCloud.length &&
-      this.showsHomeRecommendations() &&
-      !this.homeGiftDismissals.includes(owner)))) this.refreshGift();
-  }
-  @State awardCredits:string = '';
-  @State awardFailed:boolean = false;
-  private openingGiftLogin:boolean = false;
-  @State awardDays:number = 0;
-  @State giftLogin:boolean = false;
-  private awardTimer:number = -1;
-  private loginForGift(entry:string):void {
-    if (this.openingGiftLogin || !this.pageVisible || (entry === 'drawer' ? !this.drawerOpen : this.drawerOpen || !!this.currentId || !!this.homeCloud.length)) return;
-    if (localPreview) { this.openLogin(); return; }
-    analytics.record('check_in_action',{'operation':'login','entry':entry});
-    this.openingGiftLogin = true;
-    router.pushUrl({url:'pages/LoginMethod'}).catch(() => {
-      this.openingGiftLogin = false;
-      if (this.pageVisible) this.showAward('',0);
-    });
-  }
-  private showAward(credits:string,days:number):void {
-    playTapFeedback(credits ? 'success' : 'warning');
-    this.awardFailed = !credits;
-    clearTimeout(this.awardTimer); this.awardCredits = credits; this.awardDays = days;
-    this.awardTimer = setTimeout(() => { this.awardCredits = ''; this.awardFailed = false; },
-      this.pickerLargeText() ? 4000 : credits ? 2600 : 2000);
-  }
-  @State giftBusy:boolean = false;
-  @State giftClaiming:boolean = false;
-  private giftEpoch:number = 0;
-  private giftTimer:number = -1;
-  private giftOwner?:InputConnection;
-  private giftKey:string = '';
-  private giftScope:string = '';
-  private async refreshGift():Promise<void> {
-    const conn = businessFormsConnection();
-    if (conn !== this.giftOwner && !(this.giftOwner && currentGiftLogin(this.giftOwner))) {
-      this.giftLoadFailed = false;
-      this.giftEpoch++; this.giftClaiming = false; this.giftBusy = false; this.gift = undefined;
-      this.giftLogin = false; this.awardCredits = ''; this.awardFailed = false; this.giftOwner = conn; this.giftKey = ''; this.giftScope = '';
-    }
-    if (!conn || workspaceTeamId(conn.owner) || this.giftBusy || !this.pageVisible) { return; }
-    const epoch = this.giftEpoch;
-    const current = ():boolean => this.pageVisible && epoch === this.giftEpoch && !!currentGiftLogin(conn);
-    this.giftBusy = true;
-    try {
-      const next = await readGift(giftRequest(conn,current));
-      if (current()) {
-        const scope = next ? JSON.stringify([next.code,next.revision,next.day]) : '';
-        if (this.giftScope !== scope || next?.claimed) { this.giftKey = ''; }
-        this.giftScope = scope; this.gift = next; this.giftLogin = !!next && !next.authenticated;
-        this.giftLoadFailed = false;
-      }
-    } catch (e) {
-      if (current()) {
-        if (!this.gift?.claimed) this.gift = undefined;
-        this.giftLogin = e instanceof GiftError && [401,40100,40101,51102].includes(e.code);
-        this.giftLoadFailed = !this.giftLogin;
-      }
-    }
-    finally { if (current()) { this.giftBusy = false; } }
-  }
-  private async receiveGift(entry:string = 'drawer'):Promise<void> {
-    const conn = businessFormsConnection();
-    if (workspaceTeamId(this.businessAccount?.owner)) return;
-    if (!this.giftOwner || !currentGiftLogin(this.giftOwner)) { await this.refreshGift(); return; }
-    if (this.giftLoadFailed) { this.showAward('',0); await this.refreshGift(); return; }
-    if (!conn || !this.gift?.authenticated) { this.loginForGift(entry); return; }
-    if (!this.gift.claimable || this.giftBusy) { return; }
-    const previous = this.gift;
-    const epoch = this.giftEpoch;
-    const current = ():boolean => this.pageVisible && epoch === this.giftEpoch && !!currentGiftLogin(conn);
-    const claim = analytics.begin('check_in_action',{'operation':'claim','entry':entry});
-    this.giftBusy = true; this.giftClaiming = true;
-    if (!this.giftKey) { this.giftKey = util.generateRandomUUID(); }
-    try {
-      const award = await claimGift(previous,this.giftKey,giftRequest(conn,current));
-      if (!current()) { return; }
-      claim.success();
-      this.gift = award.next; this.giftKey = '';
-      this.showAward(award.credits,award.days);
-      return;
-    } catch (e) {
-      if (!current()) { return; }
-      const code = e instanceof GiftError ? e.code : 0;
-      const login = [401,40100,40101,51102].includes(code);
-      claim.finish(login ? 'login_required' : code === 51104 ? 'already_claimed' : [51100,51101].includes(code) ? 'unavailable' : 'failed');
-      if (login) { this.gift = undefined; this.giftKey = ''; this.giftLogin = true; this.loginForGift(entry); return; }
-      else {
-        if ([51100,51101,51104,51106].includes(code)) { this.gift = undefined; this.giftKey = ''; }
-        if (code === 51104) { this.showAward(previous.reward,0); }
-        else if (![51100,51101].includes(code)) { this.showAward('',0); }
-      }
-    } finally { if (current()) { this.giftBusy = false; this.giftClaiming = false; } }
-    if (current()) { await this.refreshGift(); }
-  }
   @StorageProp('remoteConnectionError') remoteConnectionError:string = '';
   @StorageProp('businessConnection') @Watch('businessReady') businessAccount?:InputConnection = undefined;
   @StorageProp('remoteInputConnection') @Watch('desktopReady') remoteAccount?:InputConnection = undefined;
@@ -3998,7 +3884,6 @@ struct Index {
     if (this.homeCloud.some(task => task.origin !== connection?.origin || task.owner !== connection?.owner)) this.closeHomeCloud();
     if (!this.pageVisible) return;
     this.discoverLocation();
-    this.refreshVisibleGift();
     this.recoverHome();
   }
   private desktopReady():void {
@@ -4029,7 +3914,6 @@ struct Index {
     });
   }
   private resumePage():void {
-    this.openingGiftLogin = false;
     analytics.page(this.devicesOpen ? 'devices' : this.searchOpen ? 'search' : this.historyOpen ? 'history' :
       this.homeCloud.length ? 'cloud_conversation' : this.currentId ? 'conversation' : 'new_task');
 
@@ -4039,8 +3923,6 @@ struct Index {
     }
     this.host().getApplicationContext().eventHub.emit('lobsterIndexVisible');
     this.pageVisible = true; this.syncShellBars(); this.startRealtime(); this.syncPickerMonitor(); this.discoverLocation(); this.restoreAgentPicker();
-    clearInterval(this.giftTimer); this.refreshVisibleGift();
-    this.giftTimer = setInterval(() => this.refreshVisibleGift(),60000);
     const resume = this.displayedGeneration === cacheGeneration() ? this.resumeTarget : undefined;
     this.resumeTarget = undefined;
     if (this.displayedGeneration !== cacheGeneration()) {
@@ -4208,16 +4090,7 @@ struct Index {
                   GridCol() { this.card(item, index) }
                 }, (item: HomeCapability) => item.title)
               }.width('100%')
-              if (!workspaceTeamId(this.businessAccount?.owner) && showsHomeGift(this.gift,this.giftLoadFailed,this.giftLogin,this.homeGiftOwner(),this.homeGiftDismissals)) {
-                HomeGiftBanner({
-                  title:this.tr('每日积分礼'),action:this.tr(this.giftClaiming ? '领取中…' : '立即领取'),closeLabel:this.tr('关闭'),
-                  large:largeCaseText(this.caseFontScale),loading:this.giftClaiming || (this.giftBusy && !this.gift),
-                  available:!this.giftBusy && (this.giftLogin || this.giftLoadFailed || this.gift?.claimable === true),
-                  claim:() => { this.receiveGift('home'); },
-                  dismiss:() => { this.homeGiftDismissals.push(this.homeGiftOwner()); }
-                })
-              }
-            }.width('100%').onAppear(() => this.refreshVisibleGift())
+            }.width('100%')
           }
         }.constraintSize({ maxWidth: 688 }).width('100%').padding({ top: this.customHeader() ? 0 : 20, bottom: this.customHeader() ? 0 : 20 })
       }.layoutWeight(1).width('100%').align(Alignment.Center).scrollBar(BarState.Off)
@@ -4341,7 +4214,7 @@ struct Index {
             const main = this.agentCatalog?.items.find(a => a.agentId===this.agentCatalog?.defaultAgentId);
             if (main) this.selectAgent(main);
             this.selectSession('');
-          },homeDevice:this.selectedDesktop,devices:this.catalog.items,desktopBusy:this.syncingHistory,desktopFailed:this.historySyncFailed,desktopMore:this.catalogMore,desktopCount:this.catalogCount,loadMoreDesktop:() => this.loadMoreHistory(),retryDesktop:() => this.syncHistory(true),onCloudOpen:(task:CloudTaskParams) => this.openHomeCloud(task), unreadDone:this.unreadDone,unreadFailed:this.unreadFailed,giftAvailable:!workspaceTeamId(this.businessAccount?.owner) && (this.giftLogin || this.gift?.claimable === true),giftBusy:this.giftBusy,giftClaiming:this.giftClaiming,onGift:() => this.receiveGift(),devicesSelected:this.devicesOpen, deleteReason:(item:LocalConversation) => this.deletionReason(item),onDelete:(item:LocalConversation) => this.confirmDelete(item),selectedCloudId:this.devicesOpen || this.searchOpen ? '' : this.homeCloud[0]?.id || '',selectedId:this.devicesOpen || this.searchOpen || this.homeCloud.length ? '' : this.currentId, active:this.drawerOpen, onDevices:() => this.openDevices(),
+          },homeDevice:this.selectedDesktop,devices:this.catalog.items,desktopBusy:this.syncingHistory,desktopFailed:this.historySyncFailed,desktopMore:this.catalogMore,desktopCount:this.catalogCount,loadMoreDesktop:() => this.loadMoreHistory(),retryDesktop:() => this.syncHistory(true),onCloudOpen:(task:CloudTaskParams) => this.openHomeCloud(task), unreadDone:this.unreadDone,unreadFailed:this.unreadFailed,devicesSelected:this.devicesOpen, deleteReason:(item:LocalConversation) => this.deletionReason(item),onDelete:(item:LocalConversation) => this.confirmDelete(item),selectedCloudId:this.devicesOpen || this.searchOpen ? '' : this.homeCloud[0]?.id || '',selectedId:this.devicesOpen || this.searchOpen || this.homeCloud.length ? '' : this.currentId, active:this.drawerOpen, onDevices:() => this.openDevices(),
           onSearch:() => { analytics.page('search','drawer'); this.searchEntry++; this.searchFromDevices = this.devicesOpen; this.devicesOpen = false; this.searchOrigin = this.currentId; this.settle(false); this.searchOpen = true; this.searchDetail = false; }, accountLabel: this.accountLabel,
           sessions: this.sessions, onSelect: (id: string) => { this.selectSession(id); },
           onNewTask: () => { this.selectSession('',true); },
@@ -4422,36 +4295,6 @@ struct Index {
             .borderRadius(16).border({width:1,color:$r('app.color.session_modal_border'),radius:16})
         }.width('100%').height('100%').backgroundColor($r('app.color.modal_scrim')).hitTestBehavior(HitTestMode.Block)
           .onAppear(() => this.deletingBars.dialog(this.host())).onDisAppear(() => this.deletingBars.hide())
-      }
-      if (this.awardCredits || this.awardFailed) {
-        Stack() {
-          if (this.awardFailed) {
-            Row({space:8}) {
-              Image($r('app.media.profile_about_circle')).width(16).height(16).colorFilter(iconTint($r('app.color.secondary')))
-              Text(this.tr('领取失败，请重试')).fontSize(16).fontWeight(600).fontColor($r('app.color.ink')).flexShrink(1)
-            }.constraintSize({maxWidth:280}).padding({left:16,right:16,top:12,bottom:12})
-              .backgroundColor($r('app.color.surface')).border({width:0.75,radius:16,color:$r('app.color.border')})
-              .shadow({radius:12,color:'#22000000'}).accessibilityGroup(true)
-          } else {
-            Column({space:8}) {
-              if (!this.pickerLargeText()) {
-                Stack() {
-                  Image($r('app.media.daily_check_in_gift')).width(32).height(32)
-                  Image($r('app.media.gift_sparkle_1')).width(11).height(11).offset({x:24,y:-19})
-                  Image($r('app.media.gift_sparkle_2')).width(8.5).height(8.5).offset({x:-24,y:15})
-                }.width(52).height(52).backgroundColor('#22EF985D').border({width:0.75,radius:26,color:$r('app.color.gift_circle_border')})
-              }
-              Text(this.tr('+%@积分').replace('%@',this.awardCredits)).textAlign(TextAlign.Center)
-                .fontSize(24).fontWeight(FontWeight.Bold).fontColor($r('app.color.gift_reward'))
-              Text(this.tr('奖励到账啦')).fontSize(16).fontWeight(600).fontColor($r('app.color.ink')).textAlign(TextAlign.Center)
-              if (this.awardDays) {
-                Text(this.tr('有效期%@天').replace('%@',String(this.awardDays))).fontSize(13).fontColor($r('app.color.secondary'))
-              }
-            }.constraintSize({minWidth:210,maxWidth:this.pickerLargeText() ? 286 : 256}).padding({left:24,right:24,top:20,bottom:20})
-              .backgroundColor($r('app.color.surface')).border({width:0.75,radius:24,color:$r('app.color.border')})
-              .shadow({radius:12,color:'#22000000'}).accessibilityGroup(true)
-          }
-        }.width('100%').height('100%').hitTestBehavior(HitTestMode.None)
       }
     }.width('100%').height('100%').clip(true).backgroundColor($r('app.color.drawer_canvas'))
     .enabled(this.storesReady)

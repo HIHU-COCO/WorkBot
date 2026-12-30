@@ -48,7 +48,7 @@ internal fun RemoteModelSwitchDialog(
         onCancel = onCancel, onConfirm = { onConfirm(skip) }, dismissOnClickOutside = false,
     ) {
         Text(
-            L10n.source("此会话已为 %1\$s 缓存。切换到 %2\$s 后，LobsterAI 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。")
+            L10n.source("此会话已为 %1\$s 缓存。切换到 %2\$s 后，WorkBot 会在您发送下一条消息时重新读取整个会话，这会消耗更多用量。")
                 .format(change.cachedName, change.target.displayName),
             Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 13.sp, lineHeight = 20.sp,

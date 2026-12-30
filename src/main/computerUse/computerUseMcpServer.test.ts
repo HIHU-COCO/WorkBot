@@ -290,7 +290,7 @@ describe('resolveComputerUseRuntimePaths', () => {
     });
   });
 
-  test('configures the Windows helper with LobsterAI branding', () => {
+  test('configures the Windows helper with WorkBot branding', () => {
     writeWindowsRuntimeFixture();
 
     const server = resolveComputerUseMcpServer({
@@ -319,7 +319,7 @@ describe('resolveComputerUseRuntimePaths', () => {
     expect(server?.env?.[ComputerUseMcpEnv.Locale]).toBe('zh');
     expect(server?.env?.[ComputerUseMcpEnv.SelfAppName]).toBe('LobsterAI');
     expect(server?.env?.[ComputerUseMcpEnv.HostInfoUrl]).toBe(HOST_INFO_URL);
-    expect(config.strings?.usingComputer).toBe('LobsterAI正在使用你的电脑');
+    expect(config.strings?.usingComputer).toBe('WorkBot正在使用你的电脑');
     expect(config.strings?.escToCancel).toBe('按 Esc 取消');
   });
 
@@ -333,7 +333,7 @@ describe('resolveComputerUseRuntimePaths', () => {
     expect(config.locale).toBe('en-US');
     expect(config.strings).toEqual({
       escToCancel: 'Press Esc to stop',
-      usingComputer: 'LobsterAI is using your computer',
+      usingComputer: 'WorkBot is using your computer',
       stopped: 'Computer Use stopped',
     });
   });

@@ -1303,7 +1303,7 @@ function buildUpstreamRequestFailureBody(error: unknown): string {
     error: {
       message: error instanceof ModelNetworkRecoveryTimeout
         ? error.message
-        : `LobsterAI proxy upstream request failed: net::${netErrorName}`,
+        : `WorkBot proxy upstream request failed: net::${netErrorName}`,
       type: PROXY_UPSTREAM_NETWORK_ERROR_TYPE,
       code: netErrorName,
     },

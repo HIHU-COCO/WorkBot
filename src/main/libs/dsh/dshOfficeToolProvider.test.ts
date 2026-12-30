@@ -67,6 +67,6 @@ describe('createDshOfficeToolProvider', () => {
 
     await expect(
       provider.execute('mcp__lobster-word__missing', {}, { agentId: 'main' }),
-    ).rejects.toThrow('Unknown LobsterAI Office tool: mcp__lobster-word__missing');
+    ).rejects.toThrow('Unknown WorkBot Office tool: mcp__lobster-word__missing');
   });
 });
