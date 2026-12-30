@@ -41,6 +41,53 @@ try {
     }));
     if (result.scroll > result.width) issues.push({ name, result });
   };
+  await goto('/portal');
+  await see('欢迎使用 WorkBot');
+  const email = p.locator('input[name=email]');
+  const secret = p.locator('input[name=password]');
+  for (const width of [1440, 1366, 1024, 768, 390, 320]) {
+    await p.setViewportSize({ width, height: width === 1366 ? 768 : 900 });
+    await fit('login');
+    const form = await p.locator('.login-card').boundingBox();
+    const showcase = await p.locator('.login-showcase').boundingBox();
+    if (width <= 390) assert.ok(form.y + form.height < showcase.y);
+    else assert.ok(showcase.x + showcase.width < form.x);
+    if (width === 1366) assert.ok(showcase.y + showcase.height <= 768);
+    if (width === 1440 || width === 390) await shot('login-' + width);
+  }
+  await click('导航菜单');
+  await p.getByRole('navigation').getByText('下载中心').waitFor();
+  await p.keyboard.press('Escape');
+  await p.getByRole('navigation').waitFor({ state: 'hidden' });
+  await click('上一个案例');
+  assert.equal(await p.locator('.login-caption a').innerText(), '会议行动清单');
+  await click('下一个案例');
+  await click('项目进度汇报');
+  await p.locator('.login-caption a').click();
+  await see('把项目进展讲清楚');
+  await goto('/portal?signup=1');
+  await p.locator('input[name=name]').waitFor();
+  await fit('signup');
+  await click('切换至英文');
+  await see('Welcome to WorkBot');
+  await p.locator('input[name=name]').waitFor();
+  await fit('en signup');
+  await click('Switch to Chinese');
+  await see('欢迎使用 WorkBot');
+  await click('邮箱登录');
+  await click('登录');
+  assert.equal(await email.evaluate(el => el.validity.valueMissing), true);
+  await email.fill('web@example.test');
+  await secret.fill('temp-password');
+  await click('显示密码');
+  assert.equal(await secret.getAttribute('type'), 'text');
+  await click('免费注册');
+  assert.equal(await email.inputValue(), 'web@example.test');
+  assert.equal(await secret.getAttribute('type'), 'password');
+  assert.equal(await secret.inputValue(), '');
+  await p.getByRole('link', { name: '体验 WorkBot' }).click();
+  await p.locator('#demo').waitFor();
+  assert.equal(new URL(p.url()).hash, '#demo');
   await goto('/download-list');
   await see('尚无发布记录。');
   const sha = digest('sample');
@@ -72,6 +119,7 @@ try {
   await p.locator('dialog').waitFor({ state: 'hidden' });
   await click('发送任务');
   await click('登录并保存');
+  await see('任务已暂存，登录后即可保存。');
   await click('免费注册');
   await field('email', 'web@example.test');
   await field('name', '测试用户');
@@ -79,6 +127,7 @@ try {
   await field('password', password);
   await click('注册');
   await see('保存任务');
+  assert.equal(new URL(p.url()).search, '');
   assert.match(await p.locator('textarea').inputValue(), /订单数据/);
   await click('保存任务');
   await see('任务已保存。');
@@ -128,7 +177,31 @@ try {
   await click('退出登录');
   await see('免费注册');
   await field('email', 'web@example.test');
+  await field('password', password);
+  const gate = Promise.withResolvers();
+  await p.route(
+    '**/api/login',
+    async route => {
+      await gate.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await click('登录');
+  try {
+    await see('处理中…');
+    assert.equal(await p.locator('.login-submit').isDisabled(), true);
+    assert.equal(await p.getByRole('button', { name: '免费注册' }).isDisabled(), true);
+  } finally {
+    gate.resolve();
+  }
+  await see('邮箱或密码有误，请重新输入。');
+  assert.equal(
+    await p.getByRole('alert').evaluate(el => el === el.ownerDocument.activeElement),
+    true,
+  );
   await field('password', password + '1');
+  await p.getByRole('alert').waitFor({ state: 'hidden' });
   await click('登录');
   await see('你好，New name');
   await shot('account');

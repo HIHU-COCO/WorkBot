@@ -4,6 +4,7 @@ import {
   ArrowDownTrayIcon,
   ArrowTopRightOnSquareIcon,
   Bars3Icon,
+  GiftIcon,
   GlobeAltIcon,
   UserCircleIcon,
   XMarkIcon,
@@ -11,7 +12,7 @@ import {
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { type State } from '../contract.ts';
+import { type State, trialDays, welcomeCredits } from '../contract.ts';
 import { Home } from './home';
 import { Brand, en, getState, isPages, labels, path, project, routes, t } from './shared';
 
@@ -20,6 +21,7 @@ const Resources = lazy(() => import('./resources'));
 const nav = isPages
   ? (['demo', 'cases', 'docs'] as const)
   : (['demo', 'cases', 'downloads', 'docs', 'log'] as const);
+const loginNav = ['home', ...nav] as const;
 const portal = path.startsWith(routes.portal) || path === routes.admin;
 const loading = (
   <p className="center wait" role="status">
@@ -61,19 +63,38 @@ function App() {
   useEffect(() => {
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
+  const signingIn = !isPages && portal && state?.user === null;
   const props = { state: state || { user: null, releases: [], model: '' }, reload };
   return (
     <>
       <a className="skip" href="#main">
         {t('跳至正文', 'Skip to content')}
       </a>
-      <header className="top">
+      {signingIn && (
+        <div className="login-offer">
+          <GiftIcon />
+          <span>
+            {t('注册即送 ', 'Sign up for ')}
+            <strong>
+              {welcomeCredits}
+              {t(' 积分', ' credits')}
+            </strong>
+            {t('，可免费试用 Pro ', ' and try Pro free for ')}
+            <strong>
+              {trialDays}
+              {t(' 天', ' days')}
+            </strong>
+          </span>
+        </div>
+      )}
+      <header className={signingIn ? 'top login-header' : 'top'}>
         <div className={isPages ? 'wrap bar public-bar' : 'wrap bar'}>
           <Brand />
           <nav aria-label={t('网站导航', 'Navigation')} className={open ? 'open' : ''} id="links">
-            {nav.map(k => (
+            {(signingIn ? loginNav : nav).map(k => (
               <a
                 key={k}
+                className={signingIn && k === 'downloads' ? 'login-menu-download' : undefined}
                 href={routes[k]}
                 aria-current={path === routes[k] ? 'page' : undefined}
                 onClick={() => toggle(false)}
@@ -83,6 +104,11 @@ function App() {
             ))}
           </nav>
           <div className="row nav-right">
+            {signingIn && (
+              <a href={routes.downloads} className="user login-download">
+                {t('立即下载', 'Download')}
+              </a>
+            )}
             <button
               className="lang"
               aria-label={t('切换至英文', 'Switch to Chinese')}
@@ -94,7 +120,7 @@ function App() {
               <GlobeAltIcon />
               {en ? '中文' : 'EN'}
             </button>
-            {!isPages && (
+            {!isPages && !signingIn && (
               <a className="user" href={routes.portal}>
                 <UserCircleIcon />
                 <span>{state?.user?.name || labels.portal}</span>
