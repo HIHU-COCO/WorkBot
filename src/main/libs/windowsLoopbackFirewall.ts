@@ -1,4 +1,5 @@
 import { OpenClawLoopbackRepairOutcome } from '../../shared/openclawEngine/constants';
+import { APP_NAME } from '../appConstants';
 import {
   execFileWithExitCode,
   resolveWindowsPowerShellPath,
@@ -8,12 +9,11 @@ import { detectLoopbackBlock, type LoopbackBlockCheck } from './loopbackSelfTest
 
 /**
  * Inbound allow rule that lets this executable accept loopback connections;
- * loopbackSelfTest.ts explains why Windows Firewall drops them otherwise. The
- * installer (scripts/nsis-installer.nsh) writes the same rule. Both replace it
- * by name and program, so copies never pile up and other accounts' per-user
- * installs keep their own rule.
+ * loopbackSelfTest.ts explains why Windows Firewall drops them otherwise.
+ * Replace both names only for this executable when the user requests repair.
  */
-export const WINDOWS_LOOPBACK_FIREWALL_RULE_NAME = 'LobsterAI loopback';
+export const WINDOWS_LOOPBACK_FIREWALL_RULE_NAME = `${APP_NAME} loopback`;
+const LEGACY_LOOPBACK_FIREWALL_RULE_NAME = 'LobsterAI loopback';
 // IPv4 only: netsh rejects ::1 as a rule address ("The specified IP address
 // or address keyword is not valid"), which fails the whole add. The gateway
 // listens on, and is probed at, 127.0.0.1.
@@ -56,16 +56,17 @@ const quotePowerShellLiteral = (value: string): string =>
  */
 export function buildLoopbackFirewallElevatedScript(programPath: string): string {
   const quoteArgs = (args: string[]) => args.map(quotePowerShellLiteral).join(' ');
-  const deleteArgs = [
+  const deleteArgs = (name: string) => [
     'advfirewall', 'firewall', 'delete', 'rule',
-    `name=${WINDOWS_LOOPBACK_FIREWALL_RULE_NAME}`,
+    `name=${name}`,
     'dir=in',
     `program=${programPath}`,
   ];
   return [
     "$netsh = Join-Path $env:SystemRoot 'System32\\netsh.exe'",
     // A missing rule makes delete exit 1; only the add decides the result.
-    `& $netsh ${quoteArgs(deleteArgs)} | Out-Null`,
+    `& $netsh ${quoteArgs(deleteArgs(LEGACY_LOOPBACK_FIREWALL_RULE_NAME))} | Out-Null`,
+    `& $netsh ${quoteArgs(deleteArgs(WINDOWS_LOOPBACK_FIREWALL_RULE_NAME))} | Out-Null`,
     `& $netsh ${quoteArgs(buildLoopbackFirewallRuleArgs(programPath))} | Out-Null`,
     'exit $LASTEXITCODE',
   ].join('\n');

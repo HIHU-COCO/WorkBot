@@ -26,6 +26,7 @@ import { BehaviorSubject } from 'rxjs';
 
 import type { OfficeOpenResult } from '../../../../shared/office/core/officeFile';
 import { SHEET_MAX_CELLS, type SheetPackageInfo } from '../../../../shared/office/sheet/sheetFile';
+import { APP_NAME } from '../../../constants/app';
 import { i18nService } from '../../i18n';
 import { OfficeExportRefusal } from '../core/officeDocument';
 import { createOfficeEditorRegistry } from '../core/officeEditorRegistry';
@@ -946,7 +947,7 @@ export class SheetEditorSession extends OfficeEditorSession<SheetPackageInfo> {
     this.instanceDisposers.push(commands.beforeCommandExecuted(command => {
       if (command.type === CommandType.OPERATION && UNSUPPORTED_IMAGE_EDIT.test(command.id)) {
         this.refuse(StructureRefusal.ImageEdit);
-        throw new CustomCommandExecutionError(`WorkBot cannot save "${command.id}" to the .xlsx file yet`);
+        throw new CustomCommandExecutionError(`${APP_NAME} cannot save "${command.id}" to the .xlsx file yet`);
       }
       if (command.type !== CommandType.COMMAND) return;
       if (command.id === SetRangeValuesCommand.id) {
@@ -956,7 +957,7 @@ export class SheetEditorSession extends OfficeEditorSession<SheetPackageInfo> {
       const reason = this.structure?.refusalFor(command);
       if (reason) {
         this.refuse(reason);
-        throw new CustomCommandExecutionError(`WorkBot cannot save "${command.id}" to the .xlsx file (${reason})`);
+        throw new CustomCommandExecutionError(`${APP_NAME} cannot save "${command.id}" to the .xlsx file (${reason})`);
       }
     }));
     this.instanceDisposers.push(commands.onCommandExecuted((command, options) => {

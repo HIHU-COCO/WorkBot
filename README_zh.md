@@ -31,6 +31,10 @@ Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) �
 
 悬浮球的“打开 WorkBot”默认在系统浏览器打开官网，不附加会话或登录凭据。可在启动前设置环境变量 `WORKBOT_WEBSITE_URL` 覆盖默认地址。显式设置为空白或无效地址时显示“网站尚未接入”。官网和入门指南使用公开页面，网站账户与桌面账户相互独立。
 
+### 登录页服务协议
+
+在项目根目录的 `.env.local` 或构建环境中设置 `VITE_WORKBOT_SERVICE_TERMS_URL`，填入 WorkBot 正式服务协议的 HTTPS 地址，重启开发服务或重新构建后生效。未配置或地址无效时，登录页和欢迎页会隐藏整行协议提示。
+
 ### 手机端下载入口
 
 在项目根目录的 `.env.local` 或构建环境中设置 `VITE_WORKBOT_MOBILE_DOWNLOAD_URL`，填入手机端公开的 HTTPS 下载地址，重新启动开发服务或重新构建。设备设置和手机连接弹窗共用这个地址，留空时不显示二维码，也不会跳到官网或上游下载页。

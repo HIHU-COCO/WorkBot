@@ -244,13 +244,27 @@ test('AgentAvatar preserves each agent icon type at filtered task-row size inclu
   expect(multipleDefaultHtml.match(/src="workbot-32.png"/g)).toHaveLength(2);
 });
 
-test('the legacy default follows WorkBot while a deliberately selected avatar is retained', () => {
-  const render = (iconCustomized: boolean) => renderToStaticMarkup(
+test('only the main agent header shows the WorkBot icon above its conversations', () => {
+  const html = renderAgent(makeAgent({
+    id: AgentId.Main, icon: 'agent-avatar-svg:lobster', isExpanded: true,
+    tasks: [makeTask({ id: 'one', agentId: AgentId.Main }), makeTask({ id: 'two', agentId: AgentId.Main })],
+  }));
+  expect(html.match(/aria-level="2"/g)).toHaveLength(2);
+  expect(html.match(/src="workbot-32.png"/g)).toHaveLength(1);
+});
+
+test('the main agent always uses the WorkBot image for legacy defaults, keeping other selected avatars', () => {
+  const render = (icon: string, iconCustomized?: boolean) => renderToStaticMarkup(
     React.createElement(AgentAvatar, {
-      agent: makeAgent({ id: AgentId.Main, icon: 'agent-avatar-svg:lobster', iconCustomized }),
+      agent: makeAgent({ id: AgentId.Main, icon, iconCustomized }),
     }),
   );
-  expect(render(false)).toContain('src="workbot-32.png"');
-  expect(render(true)).not.toContain('src="workbot-32.png"');
-  expect(render(true)).toContain('mask-image');
+  for (const icon of ['', 'agent-avatar-svg:lobster', '🦞']) {
+    for (const customized of [undefined, false, true]) {
+      expect(render(icon, customized)).toContain('src="workbot-32.png"');
+    }
+  }
+  expect(render('agent-avatar-svg:code', true)).toContain('mask-image');
+  const url = 'https://ydhardwarecommon.nosdn.127.net/expert.webp';
+  expect(render(url, true)).toContain(url);
 });

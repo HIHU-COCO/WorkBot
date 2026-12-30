@@ -9,6 +9,19 @@ describe('main i18n lookupTranslation', () => {
     setLanguage(initialLanguage);
   });
 
+  test.each(['zh', 'en'] as const)('desktop prompts identify WorkBot and quota errors avoid external links in %s', language => {
+    setLanguage(language);
+    for (const key of ['trayShowWindow', 'trayCompletedTaskTooltip', 'appQuitConfirmTitle',
+      'browserCredentialApprovalSubtitle', 'browserCredentialSelectionSubtitle', 'dataMigrationBackupDialogTitle',
+      'dataMigrationRestoreDialogTitle', 'dataMigrationBackupArchiveFilter', 'coworkGatewaySessionSyncTimeout']) {
+      expect(t(key), key).toContain('WorkBot');
+    }
+    for (const key of ['coworkErrorFreeQuotaExhausted', 'coworkErrorQuotaExhausted']) {
+      expect(lookupTranslation(key)).toBeTruthy();
+      expect(t(key)).not.toMatch(/https?:|lobsterai|youdao/i);
+    }
+  });
+
   test('returns translated copy for known keys in the active language', () => {
     setLanguage('zh');
     expect(lookupTranslation('coworkErrorOAuthInvalid')).toBe(t('coworkErrorOAuthInvalid'));

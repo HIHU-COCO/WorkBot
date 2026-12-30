@@ -18,6 +18,8 @@ import { LobsterMemoryService, MEMORY_FTS_DB_NAME } from '../../memory/lobsterMe
 import { DshHostManager, resolveBundledDshPaths } from '../dsh/dshHostManager';
 import {
   assertDataMigrationSqliteSnapshotMatchesLiveSync,
+  buildDataMigrationBackupFileName,
+  buildDataMigrationRollbackFileName,
   createDataMigrationSqliteSnapshot,
   createMigrationArchive,
   createMigrationArchiveSync,
@@ -31,6 +33,12 @@ import {
 } from './dataMigrationService';
 
 const tempRoots: string[] = [];
+
+test('new backup and rollback filenames identify WorkBot', () => {
+  const now = new Date(2026, 10, 25, 9, 8, 7);
+  expect(buildDataMigrationBackupFileName(now)).toBe('WorkBot-backup-20261125-090807.tar.gz');
+  expect(buildDataMigrationRollbackFileName(now)).toBe('WorkBot-rollback-20261125-090807.tar.gz');
+});
 
 const makeTempDir = (): string => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lobsterai-data-migration-test-'));
@@ -1487,9 +1495,11 @@ test('async backup -> streaming preview -> restore handles lobster_scheduled_tas
   ]);
 
   // Rollback directory rotated to 2 newest files (oldest 20260101 removed)
-  const remainingRollbacks = fs.readdirSync(rollbackRoot).filter(f => f.startsWith('lobsterai-rollback-'));
-  expect(remainingRollbacks).toHaveLength(2);
-  expect(remainingRollbacks).not.toContain('lobsterai-rollback-20260101-000001.tar.gz');
+  const remainingRollbacks = fs.readdirSync(rollbackRoot).filter(f => f.endsWith('.tar.gz'));
+  expect(remainingRollbacks.sort()).toEqual([
+    buildDataMigrationRollbackFileName(new Date('2026-11-25T10:00:00Z')),
+    'lobsterai-rollback-20260102-000002.tar.gz',
+  ]);
 });
 
 test('clearRestorableUserDataSync retries transient EBUSY errors during restore', () => {

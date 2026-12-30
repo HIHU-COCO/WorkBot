@@ -7,7 +7,9 @@ import { strFromU8, unzipSync } from 'fflate';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { nodeXmlCodec } from '../../../tests/fixtures/slides';
+import { sheetMaps } from '../../renderer/services/office/sheet/sheetStructure';
 import { importXlsxPackage, readXlsxPackage } from '../../renderer/services/office/sheet/xlsxImport';
+import { noteChanges, rewriteNotes } from '../../renderer/services/office/sheet/xlsxNotes';
 import { RelType, SlidesPackage } from '../../renderer/services/office/slides/slidesPackage';
 import { BlankDocumentKind } from '../../shared/artifactPreview/blankDocument';
 import {
@@ -33,6 +35,17 @@ afterEach(async () => {
 });
 
 describe('blank OOXML document builders', () => {
+  test('the first note on a new Excel sheet is authored by WorkBot', () => {
+    const files = new Map(Object.entries(unzipSync(buildBlankSheetBytes())));
+    const sheet = 'xl/worksheets/sheet1.xml';
+    const note = { id: 'note', row: 0, col: 0, width: 144, height: 79, note: 'Review' };
+    const changes = noteChanges([], { 0: { 0: note } }, sheetMaps([], 'sheet-0'))!;
+    rewriteNotes(files, sheet, strFromU8(files.get(sheet)!), changes);
+    const comments = strFromU8(files.get('xl/comments1.xml')!);
+    expect(comments).toContain('<authors><author>WorkBot</author></authors>');
+    expect(comments).toContain('<comment ref="A1" authorId="0">');
+  });
+
   test('blank Word package passes admission, includes complete OOXML parts/styles, and opens in the docx editor engine', () => {
     const bytes = buildBlankWordBytes();
     const info = inspectWordPackage(bytes);
@@ -45,7 +58,7 @@ describe('blank OOXML document builders', () => {
     const parts = unzipSync(bytes);
     expect(parts['word/settings.xml']).toBeDefined();
     expect(parts['docProps/core.xml']).toBeDefined();
-    expect(parts['docProps/app.xml']).toBeDefined();
+    expect(strFromU8(parts['docProps/app.xml'])).toContain('<Application>WorkBot</Application>');
 
     const settingsXml = strFromU8(parts['word/settings.xml']);
     expect(settingsXml).toContain('compatibilityMode');

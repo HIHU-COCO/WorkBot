@@ -9,8 +9,7 @@ import { reportOnboardingAction } from '../../services/onboardingAnalytics';
 import ChatLoginExperienceModal from '../cowork/ChatLoginExperienceModal';
 import BrowserLoginWaitPanel from './BrowserLoginWaitPanel';
 import { useBrowserLoginSession } from './useBrowserLoginSession';
-
-const SERVICE_TERMS_URL = 'https://c.youdao.com/dict/hardware/lobsterai/lobsterai_service.html';
+import WorkBotAgreementNotice from './WorkBotAgreementNotice';
 
 interface FirstRunLoginIntroductionProps {
   onContinueAsGuest?: () => Promise<void>;
@@ -101,16 +100,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
         : null
     : null;
 
-  const [noticeBefore, noticeAfter] = t('welcomeAgreementNotice').split('{link}');
-  const agreement = (
-    <p className="login-first-run-agreement">
-      {noticeBefore}
-      <button type="button" onClick={() => { void window.electron.shell.openExternal(SERVICE_TERMS_URL); }}>
-        {t('welcomeAgreementLinkText')}
-      </button>
-      {noticeAfter}
-    </p>
-  );
+  const agreement = <WorkBotAgreementNotice className="login-first-run-agreement" />;
 
   return (
     <ChatLoginExperienceModal
