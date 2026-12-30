@@ -1,3 +1,33 @@
+# WorkBot
+
+**智能办公 Agent：从任务到成果。**
+
+WorkBot 是我们的办公智能体项目，面向任务规划、工具执行、文档处理与成果交付。
+
+[English](README.md) · [第三方声明](THIRD_PARTY_NOTICES)
+
+## 当前代码基础
+
+首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。现有实现中的应用名称、包标识、图标与服务集成暂沿用上游配置；WorkBot 产品品牌从本仓库开始建立。
+
+## 本地开发
+
+Node.js、npm 版本以 `package.json` 和 [AGENTS.md](AGENTS.md) 为准。
+
+```sh
+npm install
+npm run electron:dev
+```
+
+上游安装、架构与构建说明完整保留在下方，供开发参考。其中下载与发布链接指向上游发行版。
+
+## 许可说明
+
+继承的上游代码维持原许可。完整版权声明与 MIT 条款集中保存在 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)，[LICENSE](LICENSE) 指向该声明。此导入不将未来 WorkBot 原创新增部分统一设为 MIT；其他依赖的许可声明继续保留。
+
+<details>
+<summary>上游参考文档 - LobsterAI</summary>
+
 <div align="center">
 
 <img src="public/logo.png" alt="LobsterAI logo" width="88" />
@@ -342,3 +372,5 @@ Bug 反馈和功能建议请通过 [GitHub Issues](https://github.com/netease-yo
 ## 许可证
 
 [MIT](LICENSE) © 网易有道
+
+</details>

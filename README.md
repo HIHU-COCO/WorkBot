@@ -1,3 +1,33 @@
+# WorkBot
+
+**AI Office Agent - from tasks to results.**
+
+WorkBot is our office-agent project for task planning, tool execution, document workflows, and result delivery.
+
+[简体中文](README_zh.md) · [Third-party notices](THIRD_PARTY_NOTICES)
+
+## Current codebase
+
+This initial import is based on LobsterAI **2026.12.25** (upstream commit `9b71ed3`). It includes the desktop agent, office-document capabilities, skills, MCP integration, and companion-client sources inherited from that project. Existing application names, package identifiers, logos, and service integrations remain in the upstream implementation; the WorkBot product branding starts with this repository.
+
+## Develop locally
+
+Use Node.js and npm versions matching `package.json` and the repository guidance in [AGENTS.md](AGENTS.md).
+
+```sh
+npm install
+npm run electron:dev
+```
+
+The original setup, architecture, and build instructions are preserved below as upstream reference documentation. Its release links refer to upstream distributions.
+
+## Licensing
+
+The inherited code retains its original terms. The complete upstream copyright and MIT license are preserved in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES); [LICENSE](LICENSE) points to that notice. This import does not designate MIT as a blanket license for future WorkBot-specific original additions. Other dependency notices continue to apply.
+
+<details>
+<summary>Upstream reference documentation - LobsterAI</summary>
+
 <div align="center">
 
 <img src="public/logo.png" alt="LobsterAI logo" width="88" />
@@ -342,3 +372,5 @@ If LobsterAI helps you get real work done — at your desk or from your phone �
 ## License
 
 [MIT](LICENSE) © NetEase Youdao
+
+</details>

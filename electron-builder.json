@@ -95,6 +95,10 @@
   ],
   "extraResources": [
     {
+      "from": "THIRD_PARTY_NOTICES",
+      "to": "licenses/THIRD_PARTY_NOTICES"
+    },
+    {
       "from": "resources/word-licenses",
       "to": "licenses/word",
       "filter": ["NOTICE.txt", "manifest.json"]
