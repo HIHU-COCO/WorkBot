@@ -133,6 +133,10 @@ config.nsis = {
   artifactName: `${config.productName}-Setup-\${arch}-\${version}-${keyfrom}${silentOnDoubleClick ? '-silent' : ''}.\${ext}`,
 };
 
+if (process.env.WORKBOT_TEAM_BUILD === '1') {
+  require('./dist-win-team.cjs').configureTeamBuild(config);
+}
+
 if (isWebInstallerEnabled()) {
   // Build the web installer alongside the full one: both targets share the
   // same intermediate .nsis.7z app package, so the extra cost is one more

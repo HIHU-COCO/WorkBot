@@ -210,6 +210,41 @@ Offline or private-source packaging can use:
 - `LOBSTERAI_PORTABLE_GIT_ARCHIVE`
 - `LOBSTERAI_PORTABLE_GIT_URL`
 
+### WorkBot team installer for Windows
+
+Use this private installer when everyone on a team should start with
+`deepseek-v4.1-flash` selected. On a clean profile, WorkBot enables the DeepSeek
+provider before the first agent starts. Developers complete the usual privacy
+and sign-in steps without importing settings or entering a key. Existing
+profiles and enterprise deployments keep their settings.
+
+1. Create a UTF-8 JSON file **outside the repository** with just these two
+   fields. Replace both examples with the OpenAI-compatible gateway base URL
+   and a dedicated, revocable team key. The build makes one short, potentially
+   billable streaming request to the gateway's chat completions endpoint. It
+   stops before packaging if the model fails to return text.
+
+   ```json
+   { "baseUrl": "https://gateway.example.com/v1", "apiKey": "<team-key>" }
+   ```
+
+2. Run the usual Windows build prerequisites, then run the following in PowerShell.
+
+   ```powershell
+   $env:WORKBOT_TEAM_CONFIG = "C:\BuildSecrets\workbot.json"
+   npm run dist:win:team
+   ```
+
+3. Distribute `../release-team/WorkBot-Setup-x64-<version>-team.exe` privately.
+   Anyone with the installer can extract the key. Use HTTPS to protect requests
+   in transit. Restrict the key's model access and spending limit at the gateway.
+   The team build disables publishing and the remote signing hook. Standard
+   builds ignore `WORKBOT_TEAM_CONFIG`.
+
+The key is copied into the user's provider settings once. When rotating it,
+revoke the old key at the gateway and update existing profiles in Settings.
+Reinstalling preserves the user's selection and credentials.
+
 ## Mobile clients (iOS, Android, HarmonyOS)
 
 LobsterAI's native mobile companion apps live under `apps/ios/` (Swift / SwiftUI), `apps/android/` (Kotlin / Jetpack Compose), and `apps/harmony/` (ArkTS / ArkUI). All three default to public open-source builds with telemetry disabled and private auth cleanly decoupled.
