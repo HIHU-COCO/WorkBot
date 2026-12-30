@@ -321,6 +321,7 @@ export function RemoteControlPopover({ anchorRef, onClose, onLogin, loginAllowed
   };
 
   const openEntry = async () => {
+    if (!isDownload) return;
     try {
       const result = await window.electron.shell.openExternal(entry.url);
       if (!result.success) showToast(t('remoteOpenLinkFailed'));
@@ -417,38 +418,42 @@ export function RemoteControlPopover({ anchorRef, onClose, onLogin, loginAllowed
           <div className="remote-control-popover-hero px-5 pb-5 pt-4">
             {renderHeader()}
 
-            <div className="mt-4 flex flex-col items-center text-center">
-              <div className="rounded-2xl bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_10px_24px_-8px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.05] dark:ring-white/10">
-                <MobileEntryQrBoundary fallback={
-                  <div className="flex h-40 w-40 max-w-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-gray-600">
-                    <p role="status">{t('remoteQrUnavailable')}</p>
-                    <a
-                      href={entry.url}
-                      className={`${ACTION_CLASS} break-all`}
-                      aria-label={`${t(isDownload ? 'remoteEntryDownloadLink' : 'remoteEntryLink')}: ${entry.url}`}
-                      onClick={event => { event.preventDefault(); void openEntry(); }}
-                    >
-                      {entry.url}
-                    </a>
-                  </div>
-                }>
-                  <QRCodeSVG
-                    value={entry.url}
-                    size={160}
-                    marginSize={4}
-                    bgColor="#FFFFFF"
-                    fgColor="#000000"
-                    title={`${t(isDownload ? 'remoteQrAppDownload' : 'remoteQrOfficialSite')}: ${entry.url}`}
-                  />
-                </MobileEntryQrBoundary>
+            {isDownload ? (
+              <div className="mt-4 flex flex-col items-center text-center">
+                <div className="rounded-2xl bg-white p-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_10px_24px_-8px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.05] dark:ring-white/10">
+                  <MobileEntryQrBoundary fallback={
+                    <div className="flex h-40 w-40 max-w-full flex-col items-center justify-center gap-2 px-4 text-center text-xs text-gray-600">
+                      <p role="status">{t('remoteQrUnavailable')}</p>
+                      <a
+                        href={entry.url}
+                        className={`${ACTION_CLASS} break-all`}
+                        aria-label={`${t('remoteEntryDownloadLink')}: ${entry.url}`}
+                        onClick={event => { event.preventDefault(); void openEntry(); }}
+                      >
+                        {entry.url}
+                      </a>
+                    </div>
+                  }>
+                    <QRCodeSVG
+                      value={entry.url}
+                      size={160}
+                      marginSize={4}
+                      bgColor="#FFFFFF"
+                      fgColor="#000000"
+                      title={`${t('remoteQrAppDownload')}: ${entry.url}`}
+                    />
+                  </MobileEntryQrBoundary>
+                </div>
+                <p className="mt-3.5 text-[13px] font-medium leading-5 text-foreground">
+                  {t('remoteQrAppDownload')}
+                </p>
+                <p className="mt-0.5 text-xs leading-4 text-secondary">
+                  {t('remoteQrAppDownloadHint')}
+                </p>
               </div>
-              <p className="mt-3.5 text-[13px] font-medium leading-5 text-foreground">
-                {t('remoteQrAppDownload')}
-              </p>
-              <p className="mt-0.5 text-xs leading-4 text-secondary">
-                {t(isDownload ? 'remoteQrAppDownloadHint' : 'remoteDevicesBannerBenefits')}
-              </p>
-            </div>
+            ) : (
+              <p className="mt-4 text-center text-[13px] leading-5 text-secondary">{t('remoteMobileDownloadPending')}</p>
+            )}
           </div>
 
           <div className="divide-y divide-border border-t border-border px-5 py-1">

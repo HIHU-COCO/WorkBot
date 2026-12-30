@@ -6,7 +6,7 @@ import { type ComponentType, type ReactNode, type Ref, type SVGProps, useLayoutE
 
 import { i18nService } from '../../services/i18n';
 import CompanionMarkdown, { type CompanionMarkdownProps } from './CompanionMarkdown';
-import LobsterMark from './mascot/LobsterMark';
+import WorkBotMark from './mascot/WorkBotMark';
 
 const t = (key: string) => i18nService.t(key);
 
@@ -27,7 +27,7 @@ export function StopGlyph() {
 }
 
 interface HeaderProps {
-  /** Defaults to the LobsterAI mark; standalone tools can use their own icon. */
+  /** Defaults to the WorkBot mark; standalone tools can use their own icon. */
   icon?: SelectionIcon;
   title: string;
   pinned: boolean;
@@ -46,8 +46,8 @@ export function SelectionCardHeader({ icon: Icon, title, pinned, onPin, onClose,
     <header className="sel-head">
       <Bars2Icon className="sel-head-grip" aria-hidden="true" />
       {Icon ? <Icon className="sel-head-icon" aria-hidden="true" /> : (
-        <span className="sel-head-brand" role="img" aria-label={t('desktopCompanionSkinLobster')}>
-          <LobsterMark size={20} />
+        <span className="sel-head-brand" role="img" aria-label={t('desktopCompanionBrand')}>
+          <WorkBotMark size={20} />
         </span>
       )}
       <span className="sel-head-title">{title}</span>

@@ -9,9 +9,9 @@
   --c-ink: #1f1b18;
   --c-ink-2: #6e6862;
   --c-ink-3: #9a948d;
-  --c-accent: #f2482a;
-  --c-accent-ink: #d63a1d;
-  --c-accent-soft: #ffeee8;
+  --c-accent: #2863db;
+  --c-accent-ink: #1d50bd;
+  --c-accent-soft: #e9f1ff;
   --c-ok: #2fa36b;
   --c-warn: #e39a2d;
   /* Fits inside --surface-pad so the transparent window never clips it. */
@@ -28,9 +28,9 @@
   --c-ink: #f3f1ee;
   --c-ink-2: #b2ada7;
   --c-ink-3: #8b8680;
-  --c-accent: #ff6a4d;
-  --c-accent-ink: #ff8b72;
-  --c-accent-soft: rgba(255, 106, 77, 0.14);
+  --c-accent: #649cff;
+  --c-accent-ink: #9bc1ff;
+  --c-accent-soft: rgba(100, 156, 255, 0.14);
   --c-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), 0 1px 3px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
@@ -62,8 +62,9 @@ svg { flex-shrink: 0; }
 .companion-character:not([data-kind="brand"]):not([data-atlas-active="true"])[data-mood="attention"] > :is(svg, img) { animation: wiggle 2.4s ease-in-out infinite; }
 .companion-character[data-mood="snooze"] { opacity: 0.82; }
 /* The brand mark stays still while working; a small badge carries the status. */
-.companion-character > .lobster-mark { transform-origin: 50% 50%; transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), filter 0.3s ease; }
-.companion-character[data-kind="brand"][data-mood="snooze"] > .lobster-mark { filter: saturate(0.15); }
+.workbot-mark { display: block; object-fit: contain; pointer-events: none; user-select: none; }
+.companion-character > .workbot-mark { transform-origin: 50% 50%; transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), filter 0.3s ease; }
+.companion-character[data-kind="brand"][data-mood="snooze"] > .workbot-mark { filter: saturate(0.15); }
 .companion-character[data-kind="brand"] .character-badge { right: -3px; top: -3px; width: 16px; height: 16px; border-width: 1.5px; font-size: 10px; }
 .companion-character[data-kind="brand"] .character-badge svg { width: 9px; height: 9px; }
 .companion-character[data-kind="image"][data-mood="curious"] > img { transform: rotate(-6deg); transition: transform 0.2s; }
@@ -124,8 +125,8 @@ svg { flex-shrink: 0; }
   transform: translateY(-2px) rotate(var(--drag-tilt, 0deg));
 }
 /* A file coming near: the disc leans in; over it: the disc opens up to take it. */
-.orb-button .companion-character[data-kind="brand"][data-mood="curious"] > .lobster-mark { transform: scale(1.06); }
-.orb-button .companion-character[data-kind="brand"][data-mood="catch"] > .lobster-mark { transform: scale(1.14); }
+.orb-button .companion-character[data-kind="brand"][data-mood="curious"] > .workbot-mark { transform: scale(1.06); }
+.orb-button .companion-character[data-kind="brand"][data-mood="catch"] > .workbot-mark { transform: scale(1.14); }
 
 /* ── Screenshot selection ─────────────────────────────── */
 

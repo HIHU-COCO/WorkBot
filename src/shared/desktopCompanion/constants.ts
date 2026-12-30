@@ -127,7 +127,7 @@ export type CompanionCapability = typeof CompanionCapability[keyof typeof Compan
 export const CompanionPermission = { Accessibility: 'accessibility', ScreenRecording: 'screen-recording' } as const;
 export type CompanionPermission = typeof CompanionPermission[keyof typeof CompanionPermission];
 
-export const DEFAULT_COMPANION_SKIN = 'lobster';
+export const DEFAULT_COMPANION_SKIN = 'workbot';
 
 export interface DesktopCompanionPreferences {
   enabled: boolean;

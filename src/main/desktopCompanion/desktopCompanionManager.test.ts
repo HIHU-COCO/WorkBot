@@ -1,4 +1,4 @@
-import { BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, type MenuItemConstructorOptions, screen, systemPreferences } from 'electron';
+import { BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, Menu, type MenuItemConstructorOptions, screen, shell, systemPreferences } from 'electron';
 import { EventEmitter } from 'events';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -589,10 +589,10 @@ describe('orb edge snapping', () => {
       x: laptop.workArea.width - DesktopCompanionSize.BrandOrb.width,
       y: Math.round(laptop.workArea.y + (laptop.workArea.height - DesktopCompanionSize.BrandOrb.height) / 2),
     });
-    // Display changes and skin switches must not persist the laptop's default x coordinate.
+    // Display changes and legacy preferences must not persist the laptop's default x coordinate.
     screen.emit('display-metrics-changed');
     manager.setPreferences({ skin: 'ruanruanxia' });
-    expect(orb().bounds.x).toBe(laptop.workArea.width - DesktopCompanionSize.Orb.width);
+    expect(orb().bounds.x).toBe(laptop.workArea.width - DesktopCompanionSize.BrandOrb.width);
     manager.setPreferences({ skin: 'lobster' });
     expect(values.get(DesktopCompanionStoreKey.Position)).toBeUndefined();
 
@@ -1091,7 +1091,7 @@ describe('desktop companion lifecycle', () => {
     expect(manager.getState().preferences).toEqual({
       enabled: true,
       shortcut: '',
-      skin: 'lobster',
+      skin: DEFAULT_COMPANION_SKIN,
       selectionToolbar: true,
       contextHints: true,
       selectionExcludedApps: [],
@@ -1137,7 +1137,7 @@ describe('desktop companion lifecycle', () => {
   test('rejects unknown skins and keeps a short, clean exclusion list', () => {
     create();
     manager.setPreferences({ skin: 'not-a-skin', selectionExcludedApps: [' com.google.Chrome ', '', 42 as unknown as string] });
-    expect(manager.getState().preferences.skin).toBe('lobster');
+    expect(manager.getState().preferences.skin).toBe(DEFAULT_COMPANION_SKIN);
     expect(manager.getState().preferences.selectionExcludedApps).toEqual(['com.google.Chrome']);
   });
 
@@ -1156,21 +1156,15 @@ describe('desktop companion lifecycle', () => {
     expect(manager.getState().preferences.selectionToolbarOrder).toEqual(expected);
   });
 
-  test('a saved retired skin falls back to the brand and is absent from the skin menu', () => {
-    values.set(DesktopCompanionStoreKey.Preferences, { enabled: true, skin: 'qianqian', contextHints: false });
+  test.each(['qianqian', 'lobster', 'ruanruanxia', 'qingqingpiao'])('a saved %s skin falls back to WorkBot without a skin menu', skin => {
+    values.set(DesktopCompanionStoreKey.Preferences, { enabled: true, skin, contextHints: false });
     create();
     expect(manager.getState().preferences).toMatchObject({ skin: DEFAULT_COMPANION_SKIN, contextHints: false });
     expect(orb().bounds).toMatchObject(DesktopCompanionSize.BrandOrb);
-    const skins = menu().find(item => item.label === 'desktopCompanionChangeSkin')!.submenu as MenuItemConstructorOptions[];
-    expect(skins.map(item => item.label)).toEqual([
-      'desktopCompanionSkinLobster', 'desktopCompanionSkinRuanruanxia', 'desktopCompanionSkinXingxingxing',
-      'desktopCompanionSkinShaee', 'desktopCompanionSkinZhangduoduo', 'desktopCompanionSkinJingyiming',
-      'desktopCompanionSkinLiuliuyu', 'desktopCompanionSkinDanpapa', 'desktopCompanionSkinQingqingpiao',
-    ]);
-    expect(skins[0].checked).toBe(true);
+    expect(menu().some(item => item.submenu)).toBe(false);
   });
 
-  test('the brand mark fits its orb, and switching skins keeps the orb centered', () => {
+  test('the brand mark fits its orb and stays centered on legacy skin requests', () => {
     values.set(DesktopCompanionStoreKey.Preferences, { enabled: true });
     values.set(DesktopCompanionStoreKey.Position, { x: 600, y: 400 });
     create();
@@ -1180,14 +1174,14 @@ describe('desktop companion lifecycle', () => {
     expect(orb().bounds.width).toBeGreaterThan(DesktopCompanionSize.BrandMark + 8);
     const start = center();
     manager.setPreferences({ skin: 'ruanruanxia' });
-    expect(orb().bounds).toMatchObject(DesktopCompanionSize.Orb);
+    expect(orb().bounds).toMatchObject(DesktopCompanionSize.BrandOrb);
     expect(center()).toEqual(start);
     manager.setPreferences({ skin: 'lobster' });
     expect(orb().bounds).toMatchObject(DesktopCompanionSize.BrandOrb);
     expect(center()).toEqual(start);
   });
 
-  test('switching skins keeps a docked orb flush against its edge', () => {
+  test('retired skin requests keep a docked orb flush against its edge', () => {
     values.set(DesktopCompanionStoreKey.Preferences, { enabled: true });
     values.set(DesktopCompanionStoreKey.Position, {
       x: 1280 - DesktopCompanionSize.BrandOrb.width,
@@ -1199,7 +1193,7 @@ describe('desktop companion lifecycle', () => {
     create();
     expect(orb().bounds.x + orb().bounds.width).toBe(1280);
     manager.setPreferences({ skin: 'ruanruanxia' });
-    expect(orb().bounds).toMatchObject(DesktopCompanionSize.Orb);
+    expect(orb().bounds).toMatchObject(DesktopCompanionSize.BrandOrb);
     expect(orb().bounds.x + orb().bounds.width).toBe(1280);
     manager.setPreferences({ skin: 'lobster' });
     expect(orb().bounds).toMatchObject(DesktopCompanionSize.BrandOrb);
@@ -1210,7 +1204,7 @@ describe('desktop companion lifecycle', () => {
     values.set(DesktopCompanionStoreKey.Preferences, { enabled: true });
     create();
     expect(menu().map(item => item.type === 'separator' ? '-' : item.label)).toEqual([
-      'desktopCompanionChangeSkin', 'desktopCompanionSnoozeToday', '-', 'desktopCompanionSettings',
+      'desktopCompanionSnoozeToday', '-', 'desktopCompanionSettings',
     ]);
     clickMenu('desktopCompanionSnoozeToday');
     expect(manager.getState().snooze?.mode).toBe(DesktopCompanionSnoozeMode.Quiet);
@@ -2773,19 +2767,19 @@ describe('orb menu on macOS', () => {
   }
 
   test('draws the menu in its own panel, which floats over full-screen apps, and shows it once painted', () => {
-    values.set(DesktopCompanionStoreKey.Position, { x: 1200, y: 750 });
+    values.set(DesktopCompanionStoreKey.Position, { x: 1200, y: 820 });
     create();
     const { window, state, ready } = openMenu();
     expect(Menu.buildFromTemplate).not.toHaveBeenCalled();
     expect(window).not.toBe(orb());
     expect(state.items.map(item => item.label)).toEqual([
-      'desktopCompanionChangeSkin', 'desktopCompanionSnoozeToday', 'desktopCompanionSettings',
+      'desktopCompanionSnoozeToday', 'desktopCompanionSettings',
     ]);
     expect(state.items.filter(item => item.divided).map(item => item.label)).toEqual(['desktopCompanionSettings']);
-    expect(state.items[0].submenu!.map(item => item.checked)).toEqual([true, false, false, false, false, false, false, false, false]);
-    expect(state.cards).toEqual({ root: expect.any(Object), [state.items[0].id]: expect.any(Object) });
+    expect(state.items.every(item => !item.submenu)).toBe(true);
+    expect(state.cards).toEqual({ root: expect.any(Object) });
     // Beside the orb in the lower right, rising from its middle, wherever the pointer is.
-    const menuHeight = CompanionContextMenuSize.Chrome * 2 + CompanionContextMenuSize.Item * 3 + CompanionContextMenuSize.Divider;
+    const menuHeight = CompanionContextMenuSize.Chrome * 2 + CompanionContextMenuSize.Item * 2 + CompanionContextMenuSize.Divider;
     expect(window.bounds.x + state.cards.root.x + CompanionContextMenuSize.Width).toBe(orb().bounds.x);
     expect(window.bounds.y + state.cards.root.y + menuHeight).toBe(orb().bounds.y + orb().bounds.height / 2);
     expect(window.visible).toBe(false);
@@ -2805,18 +2799,17 @@ describe('orb menu on macOS', () => {
     create();
     const first = openMenu();
     first.ready();
-    first.run(first.state.items[2].id);
+    first.run(first.state.items[1].id);
     expect(manager.getState().contextMenu).toBeNull();
     expect(first.window.visible).toBe(false);
     expect(openSettings).toHaveBeenCalledOnce();
 
     const second = openMenu();
     second.ready();
-    second.run(second.state.items[0].submenu![1].id);
-    expect(manager.getState().preferences.skin).toBe('ruanruanxia');
-    expect(orb().bounds).toMatchObject(DesktopCompanionSize.Orb);
+    second.run(second.state.items[0].id);
+    expect(manager.getState().snooze?.mode).toBe(DesktopCompanionSnoozeMode.Quiet);
     second.run(second.state.items[1].id);
-    expect(manager.getState().snooze).toBeNull();
+    expect(openSettings).toHaveBeenCalledOnce();
   });
 
   test('only the menu window can run or dismiss its items', () => {
@@ -3050,7 +3043,10 @@ describe('hover launcher', () => {
     expect(stageKind()).toBe(DesktopCompanionStageKind.None);
   });
 
-  test('the input-shaped button opens the quick panel and the last row opens the app', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('the input-shaped button opens the quick panel and the last row opens the configured WorkBot website', () => {
+    vi.stubEnv('WORKBOT_WEBSITE_URL', ' https://workbot.example/team?from=desktop ');
     create();
     launch(CompanionLauncherAction.Ask);
     expect(stageKind()).toBe(DesktopCompanionStageKind.None);
@@ -3062,10 +3058,27 @@ describe('hover launcher', () => {
 
     launch(CompanionLauncherAction.OpenApp);
     expect(stageKind()).toBe(DesktopCompanionStageKind.None);
-    expect(openMain).toHaveBeenCalledWith(null);
-    expect(reportAnalytics).toHaveBeenCalledWith(expect.objectContaining({
-      source: AnalyticsSource.Launcher, interactionType: Interaction.OpenMain, hasSession: false,
-    }));
+    expect(shell.openExternal).toHaveBeenCalledWith('https://workbot.example/team?from=desktop');
+    expect(openMain).not.toHaveBeenCalled();
+  });
+
+  test.each([undefined, ' ', 'not a URL', 'file:///tmp/file', 'javascript:alert(1)', 'https://user:pass@example.org'])('invalid or absent website %s never opens a fallback', value => {
+    vi.stubEnv('WORKBOT_WEBSITE_URL', value);
+    create();
+    launch(CompanionLauncherAction.OpenApp);
+    expect(stageKind()).toBe(DesktopCompanionStageKind.None);
+    expect(shell.openExternal).not.toHaveBeenCalled();
+    expect(openMain).not.toHaveBeenCalled();
+    expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({ message: 'desktopCompanionWebsitePending' }));
+  });
+
+  test('reports a browser launch failure without opening the client', async () => {
+    vi.stubEnv('WORKBOT_WEBSITE_URL', 'https://workbot.example/');
+    vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('Browser unavailable'));
+    create();
+    launch(CompanionLauncherAction.OpenApp);
+    await vi.waitFor(() => expect(dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({ message: 'desktopCompanionWebsiteFailed' })));
+    expect(openMain).not.toHaveBeenCalled();
   });
 
   test('chosen files are attached in the quick panel; canceling the dialog opens nothing', async () => {

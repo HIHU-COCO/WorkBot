@@ -161,23 +161,21 @@ describe('Codex pet atlas layout calibration', () => {
 describe('bundled Codex pet package integrity', () => {
   const publicDir = path.resolve(process.cwd(), 'public');
 
-  test('brand skin never declares a pet atlas while every sea-friend skin ships a valid Codex WebP atlas on disk', () => {
-    const brand = COMPANION_SKINS.find(skin => skin.kind === CompanionSkinKind.Brand);
-    expect(brand?.petManifest).toBeUndefined();
-    expect(skinHasPetAtlas(brand!.id)).toBe(false);
+  test('only the WorkBot mark is available, even when older pet assets exist on disk', () => {
+    expect(COMPANION_SKINS).toEqual([expect.objectContaining({ id: 'workbot', kind: CompanionSkinKind.Brand })]);
+    expect(skinHasPetAtlas('workbot')).toBe(false);
+    expect(skinHasPetAtlas('ruanruanxia')).toBe(false);
+  });
 
-    const imageSkins = COMPANION_SKINS.filter(skin => skin.kind === CompanionSkinKind.Image);
-    expect(imageSkins).toHaveLength(8);
-
-    for (const skin of imageSkins) {
-      expect(skin.petManifest, `missing petManifest for ${skin.id}`).toBeDefined();
-      expect(skinHasPetAtlas(skin.id)).toBe(true);
-      const manifestRel = skin.petManifest!.replace(/^\.\//, '');
+  test('legacy pet packages still have valid WebP atlases', () => {
+    const pets = 'desktop-companion/pets';
+    for (const id of fs.readdirSync(path.join(publicDir, pets))) {
+      const manifestRel = path.posix.join(pets, id, 'pet.json');
       const manifestPath = path.join(publicDir, manifestRel);
       expect(fs.existsSync(manifestPath), `missing manifest ${manifestRel}`).toBe(true);
 
       const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as RawPetManifest;
-      const manifest = normalizePetManifest(raw, skin.petManifest!);
+      const manifest = normalizePetManifest(raw, manifestRel);
       expect(manifest).not.toBeNull();
 
       const sheetRel = manifest!.spritesheetUrl.replace(/^\.\//, '');

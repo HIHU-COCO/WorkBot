@@ -127,13 +127,11 @@ test('unrelated banners keep their configured destinations', () => {
 });
 
 test('mobile QR entry uses the app landing page only when a valid https url is configured', () => {
-  const officialSite = { kind: MobileAppEntryKind.OfficialSite, url: 'https://lobsterai.youdao.com/' };
-  expect(resolveMobileAppEntry('')).toEqual(officialSite);
-  expect(resolveMobileAppEntry('   ')).toEqual(officialSite);
-  expect(resolveMobileAppEntry('not a url')).toEqual(officialSite);
-  expect(resolveMobileAppEntry('http://lobsterai.youdao.com/app')).toEqual(officialSite);
-  expect(resolveMobileAppEntry(' https://lobsterai.youdao.com/app ')).toEqual({
+  for (const invalid of ['', '   ', 'not a url', 'http://download.example/app', 'https://user:pass@example.com/app']) {
+    expect(resolveMobileAppEntry(invalid)).toEqual({ kind: MobileAppEntryKind.Unconfigured, url: '' });
+  }
+  expect(resolveMobileAppEntry(' https://download.example/app ')).toEqual({
     kind: MobileAppEntryKind.AppDownload,
-    url: 'https://lobsterai.youdao.com/app',
+    url: 'https://download.example/app',
   });
 });
