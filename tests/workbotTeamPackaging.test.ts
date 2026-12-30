@@ -98,8 +98,11 @@ test('refuses public publishing, channel builds, non-Windows and web installers'
 test('only a streamed reply from the configured model starts the offline build', async () => {
   const shim = path.join(dir, 'probe-npm.cjs');
   fs.writeFileSync(shim, "console.log(JSON.stringify([process.env.WORKBOT_TEAM_BUILD, ...process.argv.slice(2)]));");
+  // Windows workers can inherit NPM_EXECPATH. With two casings spawn may choose
+  // the real npm executable and start building an installer instead of the probe.
+  const probeEnv = Object.fromEntries(Object.entries(env).filter(([key]) => key.toLowerCase() !== 'npm_execpath'));
   const run = () => promisify(execFile)(process.execPath, ['scripts/dist-win-team.cjs'], {
-    env: { ...env, WORKBOT_TEAM_BUILD: '', npm_execpath: shim },
+    env: { ...probeEnv, WORKBOT_TEAM_BUILD: '', npm_execpath: shim },
   });
   const server = createServer(async (req, res) => {
     let body = '';

@@ -210,6 +210,14 @@ Offline or private-source packaging can use:
 - `LOBSTERAI_PORTABLE_GIT_ARCHIVE`
 - `LOBSTERAI_PORTABLE_GIT_URL`
 
+### Shared DeepSeek for signed-in WorkBot users
+
+Use the [authenticated WorkBot relay](apps/web/README.md#桌面端共享-deepseek)
+to let desktop users sign in and use DeepSeek without entering a provider key.
+Build the standard client with the trusted relay origin. Only the service host
+reads the operator's provider settings. The installer below is a separate
+offline distribution option that places a recoverable key on each machine.
+
 ### WorkBot team installer for Windows
 
 Use this private installer when everyone on a team should start with

@@ -29,9 +29,12 @@ import {
   parseModelThinkingConfig,
   sanitizeModelThinkingLevelMap,
 } from '../../shared/providers/modelThinking';
+import { SHARED_DEEPSEEK_MODEL_ID } from '../../shared/providers/sharedDeepseek';
 import type { SqliteStore } from '../sqliteStore';
+import { getModelAuthProxyUrl } from './modelAuthProxy';
 import { readOpenAICodexAuthFile } from './openaiCodexAuth';
 import { getOpenClawTokenProxyPort, isModelGatewayConfigured } from './openclawTokenProxy';
+import { PROXY_TOKEN_PLACEHOLDER, resolveProxyBackedBaseUrl } from './providerSelection';
 import { hasXaiOAuthCredential } from './xaiAuth';
 
 type AnthropicApiFormat = 'anthropic' | 'openai';
@@ -617,8 +620,14 @@ function tryLobsteraiServerFallback(modelId?: string): MatchedProvider | null {
   if (!tokens?.accessToken || !serverBaseUrl) return null;
   const effectiveModelId = modelId?.trim() || '';
   if (!effectiveModelId) return null;
-  const baseURL = `${serverBaseUrl}/api/proxy/v1`;
   const cachedMeta = serverModelMetadataCache.get(effectiveModelId);
+  const shared = effectiveModelId === SHARED_DEEPSEEK_MODEL_ID;
+  // Even a one-shot caller must go through the authenticated local gateway.
+  // Never hand it a paid plan URL or a direct account token for this model.
+  const baseURL = shared
+    ? resolveProxyBackedBaseUrl(ProviderName.LobsteraiServer, getModelAuthProxyUrl())
+    : `${serverBaseUrl}/api/proxy/v1`;
+  if (!baseURL || (shared && !cachedMeta)) return null;
   const effectiveApiFormat = cachedMeta?.apiFormat
     ? normalizeProviderApiFormat(cachedMeta.apiFormat)
     : 'openai';
@@ -632,7 +641,13 @@ function tryLobsteraiServerFallback(modelId?: string): MatchedProvider | null {
   });
   return {
     providerName: ProviderName.LobsteraiServer,
-    providerConfig: { enabled: true, apiKey: tokens.accessToken, baseUrl: baseURL, apiFormat: effectiveApiFormat, models: buildServerFallbackModels(effectiveModelId) },
+    providerConfig: {
+      enabled: true,
+      apiKey: shared ? PROXY_TOKEN_PLACEHOLDER : tokens.accessToken,
+      baseUrl: baseURL,
+      apiFormat: effectiveApiFormat,
+      models: buildServerFallbackModels(effectiveModelId),
+    },
     modelId: effectiveModelId,
     apiFormat: effectiveApiFormat,
     baseURL,
@@ -674,6 +689,17 @@ function resolveMatchedProvider(appConfig: AppConfig): { matched: MatchedProvide
   };
 
   const configuredModelId = appConfig.model?.defaultModel?.trim();
+  const preferredProviderName = appConfig.model?.defaultModelProvider?.trim();
+  const selectedShared = configuredModelId === SHARED_DEEPSEEK_MODEL_ID
+    && (!preferredProviderName || preferredProviderName === ProviderName.LobsteraiServer);
+  // A fresh profile names a built-in model even though its provider is disabled.
+  const preferShared = serverModelMetadataCache.has(SHARED_DEEPSEEK_MODEL_ID)
+    && preferredProviderName !== ProviderName.LobsteraiServer && !resolveFallbackModel();
+  if (selectedShared || preferShared) {
+    // A previous account's selection must never fall through to a paid model.
+    const matched = tryLobsteraiServerFallback(SHARED_DEEPSEEK_MODEL_ID);
+    return matched ? { matched } : { matched: null, error: 'Shared DeepSeek is unavailable.' };
+  }
   let modelId = configuredModelId || '';
   if (!modelId) {
     const fallback = resolveFallbackModel();
@@ -686,8 +712,6 @@ function resolveMatchedProvider(appConfig: AppConfig): { matched: MatchedProvide
   }
 
   let providerEntry: [string, LocalProviderConfig] | undefined;
-  const preferredProviderName = appConfig.model?.defaultModelProvider?.trim();
-
   // Handle lobsterai-server provider: dynamically construct from auth tokens
   if (preferredProviderName === ProviderName.LobsteraiServer) {
     const serverMatch = tryLobsteraiServerFallback(modelId);
@@ -818,7 +842,8 @@ export function resolveRawApiConfig(): ApiConfigResolution {
     console.debug('[ClaudeSettings] resolveRawApiConfig: store is null, storeGetter not set yet');
     return { config: null, error: 'Store is not initialized.' };
   }
-  const appConfig = sqliteStore.get<AppConfig>('app_config');
+  const appConfig: AppConfig | undefined = sqliteStore.get<AppConfig>('app_config')
+    ?? (serverModelMetadataCache.has(SHARED_DEEPSEEK_MODEL_ID) ? {} : undefined);
   if (!appConfig) {
     console.debug('[ClaudeSettings] resolveRawApiConfig: app_config not found in store');
     return { config: null, error: 'Application config not found.' };

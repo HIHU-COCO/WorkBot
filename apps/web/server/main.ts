@@ -6,6 +6,8 @@ import { pathToFileURL } from 'node:url';
 
 import { Api } from '../contract.ts';
 import { actions, type Model } from './actions.ts';
+import { createSharedDeepseekHandler } from './sharedDeepseek.ts';
+import { loadSharedDeepseekConfig, sharedChatPath, type SharedDeepseekConfig } from './sharedDeepseekConfig.ts';
 import { dataDir, RequestError, Store } from './store.ts';
 
 const post = 'POST';
@@ -31,8 +33,16 @@ function send(res: ServerResponse, data: unknown) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(data));
 }
-export function createSite(store: Store, options: { origin?: string; model?: Model } = {}) {
+export function createSite(store: Store, options: {
+  origin?: string;
+  model?: Model;
+  sharedDeepseek?: SharedDeepseekConfig;
+} = {}) {
   const action = actions(store, options.model);
+  const shared = options.sharedDeepseek;
+  const chat = shared && createSharedDeepseekHandler(shared.model, fetch, {
+    allowHttpUpstream: shared.allowHttpUpstream,
+  });
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const port = req.socket.localPort;
     const origins = options.origin
@@ -63,6 +73,13 @@ export function createSite(store: Store, options: { origin?: string; model?: Mod
       if (asset) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       if (head) return res.end();
       return pipeline(createReadStream(full), res);
+    }
+    // This desktop-only route verifies its own Bearer session. Website cookies never
+    // authorize a model call, and the browser POST checks below remain unchanged.
+    if (path === sharedChatPath) {
+      if (!chat || req.url !== sharedChatPath) throw new RequestError('missing', 404);
+      if (req.method !== post) throw new RequestError('invalid', 405);
+      return chat(req, res);
     }
     const key = req.headers.cookie?.match(/(?:^|;\s*)wb_session=([\w-]+)/)?.[1] || '';
     if (req.method === post) {
@@ -143,8 +160,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const { build } = await import('vite');
     await build({ build: { watch: { exclude: ['**/.local/**'] } } });
   }
+  const sharedDeepseek = loadSharedDeepseekConfig(process.env);
+  if (sharedDeepseek?.model.endpoint.startsWith('http:')) {
+    console.warn('[WorkBotWeb] The shared model upstream uses HTTP. The model key and prompts travel unencrypted.');
+  }
   const server = createSite(new Store(dataDir), {
     origin,
+    sharedDeepseek,
     model: endpoint && key && name ? { endpoint, key, name } : undefined,
   });
   server.listen(port, local, () =>
