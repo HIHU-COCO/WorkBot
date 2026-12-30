@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const http = require('node:http');
+const path = require('node:path');
 
 const provider = 'attachment-test';
 const textModel = 'text-only';
@@ -19,6 +20,43 @@ const tallPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAABAAABABAQAAAACY3I88AAAAJklEQVR42u3CQREAAAwCIEta0pSrsQccWaOqqqqqqqqqqqqqqr5/F3Px4ZNa2V0AAAAASUVORK5CYII=',
   'base64',
 );
+
+// Check the model input, including delegation tool descriptions, not the mock reply.
+async function verifyAgentIdentities(host, requests) {
+  const client = host.getClient();
+  const cwd = path.dirname(host.getStatus().dshHomeDir);
+  const expertRole = 'You are Zephyr, a specialist in proofreading.';
+  const ids = ['main', 'test', 'proofreader'];
+  await host.syncAgents(ids.map(id => ({ id, name: id, enabled: true, collaborationMode: 'all' })));
+  try {
+    for (const agentId of ids) {
+      const { sessionId } = await client.createSession({ cwd });
+      const expert = agentId === 'proofreader';
+      await host.bindSessionContext({
+        sessionId, coworkSessionId: sessionId, agentId, workspaceDir: cwd, memoryEnabled: false,
+        customSystemPrompt: expert ? expertRole : '',
+      });
+      await client.selectModel({ sessionId, provider, model: textModel });
+      const marker = `你是谁？ [${agentId}]`;
+      await client.promptSession({
+        sessionId, mode: 'queue', requestId: randomUUID(), content: [{ type: 'text', text: marker }],
+      });
+      const result = await client.call('session/wait', { request: { sessionId, timeoutMs: 15000 } });
+      assert.equal(result.reason, 'idle', marker);
+      const request = requests.findLast(body => body.model === textModel && JSON.stringify(body.messages).includes(marker));
+      assert(request, `Provider did not receive ${marker}`);
+      const system = request.messages.filter(msg => msg.role === 'system').map(msg => msg.content).join('\n');
+      assert(system.includes('我是 WorkBot'), `Missing WorkBot introduction for ${agentId}`);
+      assert.equal(system.includes(expertRole), expert, `Wrong expert role for ${agentId}`);
+      assert(request.tools.some(tool => tool.function.name === 'list_agents'), 'Expected specialist discovery');
+      // Legacy data paths and lowercase plugin identifiers are still valid.
+      const descriptions = request.tools.map(tool => tool.function.description).join('\n');
+      assert(!/(?<![\\/])\bLobsterAI\b(?![\\/])/.test(system + '\n' + descriptions), `Stale branding for ${agentId}`);
+    }
+  } finally {
+    await host.syncAgents([]);
+  }
+}
 
 async function verifySessionImages(host, sessionId) {
   const client = host.getClient();
@@ -88,6 +126,7 @@ async function verifySessionImages(host, sessionId) {
       if (model === visionModel && turns.length >= 3) assert.match(JSON.stringify(turns[2].content), /request preview 16x4097px/);
       if (model === flashModel) assert.match(JSON.stringify(turns[2].content), /request preview 16x4096px/);
     }
+    if (!host.isBaseProfile()) await verifyAgentIdentities(host, requests);
   } finally {
     server.close();
     server.closeAllConnections();

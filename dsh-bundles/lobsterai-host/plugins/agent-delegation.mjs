@@ -470,7 +470,7 @@ export function apply(ctx) {
   const legacyDelegateTool = defineTool({
     name: DELEGATE_AGENT_TOOL_NAME,
     description:
-      'Delegate a self-contained task to another configured LobsterAI specialist agent '
+      'Delegate a self-contained task to another configured WorkBot specialist agent '
       + '(legacy alias for `subagent` with `agent_id`).',
     parameters: {
       agent_id: {
@@ -533,7 +533,7 @@ export function apply(ctx) {
   const listCollaboratorsTool = defineTool({
     name: LIST_COLLABORATORS_TOOL_NAME,
     description:
-      `List all configured LobsterAI specialist agents that this agent is allowed to delegate tasks to via \`${SUBAGENT_TOOL_NAME}\` (with \`agent_id\`).`,
+      `List all configured WorkBot specialist agents that this agent is allowed to delegate tasks to via \`${SUBAGENT_TOOL_NAME}\` (with \`agent_id\`).`,
     parameters: {},
     isConcurrencySafe: () => true,
     output: {

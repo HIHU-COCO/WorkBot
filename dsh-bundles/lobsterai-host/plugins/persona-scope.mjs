@@ -94,15 +94,18 @@ export function apply(ctx) {
     }
   });
 
-  // A child's persona can replace deployment:persona-prefix. The host identity
-  // must still precede that persona and the editable workspace documents.
+  // Custom agents do not inherit the main agent's IDENTITY.md. Give every
+  // built-in preset session a fallback, including children and blank agents.
   // Third-party agent presets (e.g. `pi` / `pi-plus`) own their own identity.
   ctx.systemPrompt.section({
     name: 'lobsterai:host-identity',
     order: -500,
     text: (assemblyCtx) => (
       isDefaultLobsterAgentPreset(resolveAssemblyAgentPresetId(ctx, assemblyCtx))
-        ? 'You are WorkBot, a desktop AI assistant for office tasks.'
+        ? 'You are WorkBot, a desktop AI assistant for office tasks. '
+          + 'When asked who you are, introduce yourself as WorkBot by default (for example, “我是 WorkBot，你的桌面 AI 助手。”). '
+          + 'Honor the name and role defined in your own persona. If the user asks which app you belong to, it is WorkBot. '
+          + 'Do not infer your identity from directory paths, internal identifiers, model names or previous replies.'
         : ''
     ),
   });
