@@ -775,6 +775,7 @@ import {
   setSessionProxyModeWithTimeout,
   setSystemProxyEnabled,
 } from './libs/systemProxy';
+import { seedTeamDeepseek } from './libs/teamDeepseek';
 import { startUninstallAnalytics } from './libs/uninstallAnalytics';
 import { TaskUsageAnalytics } from './libs/usageAnalytics';
 import { type UsageTitleOutbox, UsageTitleSync } from './libs/usageTitleSync';
@@ -17660,6 +17661,11 @@ if (!gotTheLock) {
       }
     }
     profiler.measure('enterpriseConfigSync');
+
+    // Seed before the proxy and agent model bindings read app_config.
+    if (app.isPackaged && !enterpriseConfigPath) {
+      seedTeamDeepseek(store, authAccessPolicyResult, process.resourcesPath);
+    }
 
     bindCoworkRuntimeForwarder();
     bindOpenClawStatusForwarder();

@@ -69,6 +69,7 @@
     "dist:mac:universal": "npm run build && npm run compile:electron && npm run build:skills && electron-builder --mac --universal --config scripts/electron-builder-config.cjs",
     "predist:win": "npm run dsh:runtime:win-x64",
     "dist:win": "npm run verify:installer-patches && npm run build:selection-hook && npm run setup:python-runtime && npm run build && npm run compile:electron && npm run build:skills && electron-builder --win --x64 --config scripts/electron-builder-config.cjs",
+    "dist:win:team": "node scripts/dist-win-team.cjs",
     "dist:win:channel": "node scripts/dist-win-channel.cjs",
     "dist:win:web": "node scripts/dist-win-web.cjs",
     "release:codown": "node scripts/release-codown.cjs",
