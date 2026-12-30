@@ -91,7 +91,7 @@ Keep the computer and client available at run time. See the [schedule preview]($
         t(
           `## 安装桌面端
 
-在[下载中心](/download-list)选择适用的系统。Windows 使用 x64 安装程序。安装前请确认来源，按需比对下载文件的 SHA-256。尚未发布的平台不会显示下载按钮。
+在[下载中心](/download-list)选择适用的系统。Windows 使用 x64 安装程序。安装前请确认下载来源。尚未发布的平台不会显示下载按钮。
 
 ## 创建第一个任务
 
@@ -103,7 +103,7 @@ Keep the computer and client available at run time. See the [schedule preview]($
 建议先用副本练习，确认输出正确后再处理原文件。`,
           `## Install the desktop app
 
-Choose your operating system in [Downloads](/download-list). Use the x64 installer on Windows. Check the source and compare the SHA-256 if necessary.
+Choose your operating system in [Downloads](/download-list). Use the x64 installer on Windows. Check the download source before installing.
 
 ## Create a task
 
@@ -248,7 +248,7 @@ export default function Resources({ state }: PageProps) {
             })}
           </div>
         )}
-        {!log && <h2>{t('历史版本与校验值', 'Versions and checksums')}</h2>}
+        {!log && <h2>{t('历史版本', 'Version history')}</h2>}
         {!state.releases.length && <p>{t('尚无发布记录。', 'No releases yet.')}</p>}
         {state.releases.map(r => (
           <article key={r.id} className="card">
@@ -259,10 +259,6 @@ export default function Resources({ state }: PageProps) {
               <small>{date(r.created)}</small>
             </div>
             <p>{en ? r.en : r.zh}</p>
-            <details>
-              <summary>SHA-256</summary>
-              <code>{r.sha}</code>
-            </details>
             <Download item={r} />
           </article>
         ))}

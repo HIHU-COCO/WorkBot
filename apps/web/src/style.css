@@ -66,8 +66,7 @@ svg {
 }
 button,
 a,
-select,
-summary {
+select {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
