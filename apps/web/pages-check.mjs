@@ -32,6 +32,14 @@ try {
   page.on('pageerror', e => issues.push(e.message));
   const click = name => page.getByRole('button', { name, exact: true }).click();
   const check = async () => {
+    const header = page.getByRole('banner');
+    assert.equal(await header.locator('a[href^="https://github.com/"]').count(), 0);
+    assert.equal(await header.locator('.lang').isVisible(), true);
+    const menu = await header.locator('nav').boundingBox();
+    assert.equal(Boolean(menu), page.viewportSize().width > 960);
+    if (menu) {
+      assert.ok(Math.abs(menu.x + menu.width / 2 - page.viewportSize().width / 2) < 1);
+    }
     const { width, real, missing, broken } = await page.evaluate(() => ({
       width: globalThis.innerWidth,
       real: globalThis.document.documentElement.scrollWidth,
@@ -62,6 +70,10 @@ try {
     if (width === 1440 || width === 390)
       await page.screenshot({ path: shots + '/home-' + width + '.png' });
   }
+  await click('导航菜单');
+  await page.getByRole('navigation').getByRole('link', { name: '帮助文档' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('navigation').waitFor({ state: 'hidden' });
   await page.getByRole('link', { name: '在线体验' }).click();
   await page.locator('.demo .tabs').getByText('专家广场').click();
   await click('数据分析师');
