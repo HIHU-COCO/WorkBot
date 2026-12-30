@@ -205,7 +205,8 @@ describe('dsh agent-delegation helpers', () => {
 
     const root = { canDelegate: true, canMessage: false, hasCollaborators: true };
     const first = formatRootSubagentIdentity('lead', root);
-    expect(first).toContain('Your name is "lead"');
+    expect(first).toContain('Use "lead" only as your internal delegation address');
+    expect(first).not.toContain('Your name is');
     expect(first).toContain('Available Specialist Agents');
     expect(first).toContain('subagent({ agent_id, description, prompt })');
     expect(first).not.toContain('send_message');

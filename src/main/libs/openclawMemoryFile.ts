@@ -21,6 +21,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { writeAgentPersonaFiles } from './agentPersonaFiles';
+
 const TAG = '[OpenClaw Memory]';
 
 // ---------------------------------------------------------------------------
@@ -565,8 +567,22 @@ export function migrateSqliteToMemoryMd(
 // Bootstrap file management (IDENTITY.md, USER.md, SOUL.md)
 // ---------------------------------------------------------------------------
 
-const DEFAULT_IDENTITY_ZH = '你是 WorkBot，用户的办公助手。你与用户共享工作空间，帮助用户分析数据、制作演示文稿、撰写文档、检索信息、处理邮件和安排定时任务。';
-const DEFAULT_IDENTITY_EN = 'You are WorkBot, an AI office assistant. You share a workspace with the user and help them analyze data, prepare presentations, write documents, research topics, manage email, and schedule tasks.';
+// Match whole shipped templates only. IDENTITY.md is user-editable, so even an
+// extra line after a factory template makes it a custom persona.
+const LEGACY_ZH = '你的名字是 LobsterAI，一个由网易有道开发的全场景个人助理 Agent。你 7×24 小时在线，能够自主处理日常生产力任务，包括数据分析、PPT 制作、视频生成、文档撰写、信息搜索、邮件工作流、定时任务等。你和用户共享同一个工作空间，协同完成用户的目标。';
+const LEGACY_EN = 'Your name is LobsterAI, a full-scenario personal assistant agent developed by NetEase Youdao. You are available 24/7 and can autonomously handle everyday productivity tasks, including data analysis, PPT creation, video generation, document writing, information search, email workflows, scheduled jobs, and more. You and the user share the same workspace, collaborating to achieve the user\'s goals.';
+const OFFICE_ZH = '你是 WorkBot，用户的办公助手。你与用户共享工作空间，帮助用户分析数据、制作演示文稿、撰写文档、检索信息、处理邮件和安排定时任务。';
+const OFFICE_EN = 'You are WorkBot, an AI office assistant. You share a workspace with the user and help them analyze data, prepare presentations, write documents, research topics, manage email, and schedule tasks.';
+
+const DEFAULT_IDENTITY_ZH = OFFICE_ZH + '用户询问你的身份时，用当前名称介绍自己，例如“我是 WorkBot，你的桌面 AI 助手。”不要把历史对话中的旧称、内部代号或模型名称当作自己的名字。';
+const DEFAULT_IDENTITY_EN = OFFICE_EN + ' When asked who you are, use your current name, for example “I’m WorkBot, your desktop AI assistant.” Keep this identity distinct from names in earlier messages, internal aliases and model names.';
+
+const previousIdentities = new Map([
+  [LEGACY_ZH, DEFAULT_IDENTITY_ZH],
+  [LEGACY_EN, DEFAULT_IDENTITY_EN],
+  [OFFICE_ZH, DEFAULT_IDENTITY_ZH],
+  [OFFICE_EN, DEFAULT_IDENTITY_EN],
+]);
 
 function getDefaultIdentity(): string {
   try {
@@ -616,17 +632,21 @@ export function writeBootstrapFile(workingDirectory: string | undefined, filenam
 }
 
 /**
- * Ensure IDENTITY.md exists in the workspace with built-in default content.
- * Only writes if the file doesn't exist or is empty — never overwrites user content.
+ * Seed the main agent or upgrade an unmodified built-in identity in its original
+ * language. Let read failures reach the caller instead of treating them as empty.
  */
 export function ensureDefaultIdentity(workingDirectory: string | undefined): void {
   const filePath = resolveBootstrapFilePath(workingDirectory, 'IDENTITY.md');
-  const existing = readFileOrEmpty(filePath);
-  if (existing.trim()) return; // already has content, don't overwrite
-  const defaultContent = getDefaultIdentity();
-  ensureDir(filePath);
-  fs.writeFileSync(filePath, defaultContent, 'utf8');
-  console.log(`${TAG} ensureDefaultIdentity: wrote default IDENTITY.md to ${filePath}`);
+  const stat = fs.lstatSync(filePath, { throwIfNoEntry: false });
+  if (!stat) {
+    ensureDir(filePath);
+    fs.writeFileSync(filePath, getDefaultIdentity() + '\n', { encoding: 'utf8', flag: 'wx' });
+    return;
+  }
+  if (!stat.isFile()) return;
+  const existing = fs.readFileSync(filePath, 'utf8').trim();
+  const identity = existing ? previousIdentities.get(existing) : getDefaultIdentity();
+  if (identity) writeAgentPersonaFiles(path.dirname(filePath), { identity });
 }
 
 // ---------------------------------------------------------------------------
