@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { createHash } = require('crypto');
 const { httpsUrl } = require('./codown-config.cjs');
+const { productName } = require('../electron-builder.json');
 
 const ReleaseTarget = {
   MacArm64: 'mac-arm64', MacX64: 'mac-x64', MacUniversal: 'mac-universal',
@@ -36,10 +37,10 @@ function artifactPlan(identity) {
   const { target, version, keyfrom, silent = false } = identity;
   const suffix = silent ? '-silent' : '';
   if (isWindows(target)) {
-    const artifacts = [{ kind: ArtifactKind.Installer, name: `lobsterai-${version}${suffix}.exe`, source: `LobsterAI-Setup-x64-${version}-${keyfrom}${suffix}.exe` }];
+    const artifacts = [{ kind: ArtifactKind.Installer, name: `lobsterai-${version}${suffix}.exe`, source: `${productName}-Setup-x64-${version}-${keyfrom}${suffix}.exe` }];
     if (target === ReleaseTarget.WinWeb) artifacts.push(
-      { kind: ArtifactKind.WebInstaller, name: `lobsterai-${version}-web${suffix}.exe`, source: `nsis-web/LobsterAI-WebSetup-x64-${version}-${keyfrom}${suffix}.exe` },
-      { kind: ArtifactKind.Payload, name: payloadName(version, silent), source: `nsis-web/lobsterai-${version}-x64.nsis.7z` },
+      { kind: ArtifactKind.WebInstaller, name: `lobsterai-${version}-web${suffix}.exe`, source: `nsis-web/${productName}-WebSetup-x64-${version}-${keyfrom}${suffix}.exe` },
+      { kind: ArtifactKind.Payload, name: payloadName(version, silent), source: `nsis-web/${productName.toLowerCase()}-${version}-x64.nsis.7z` },
     );
     return artifacts;
   }
@@ -48,7 +49,7 @@ function artifactPlan(identity) {
     { kind: ArtifactKind.Installer, name: `lobsterai-${version}-amd64.deb`, extension: '.deb' },
   ];
   const arch = target.slice('mac-'.length);
-  return [{ kind: ArtifactKind.Installer, name: `lobsterai-${version}-${arch}.dmg`, source: `LobsterAI-darwin-${arch}-${version}-${keyfrom}.dmg` }];
+  return [{ kind: ArtifactKind.Installer, name: `lobsterai-${version}-${arch}.dmg`, source: `${productName}-darwin-${arch}-${version}-${keyfrom}.dmg` }];
 }
 
 async function fileDigest(file) {

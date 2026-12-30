@@ -2,6 +2,7 @@ import { CloudIcon, ComputerDesktopIcon, KeyIcon, SparklesIcon } from '@heroicon
 import { AuthGateReason } from '@shared/auth/constants';
 import React, { useEffect, useState } from 'react';
 
+import { APP_NAME } from '../../constants/app';
 import { authService } from '../../services/auth';
 import { i18nService } from '../../services/i18n';
 import { reportOnboardingAction } from '../../services/onboardingAnalytics';
@@ -148,7 +149,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
             <div className="login-introduction-glow" aria-hidden="true" />
             <p className="login-first-run-eyebrow">{t('chatLoginExperienceTitlePrefix')}</p>
             <h1 className="login-introduction-brand flex items-center gap-2 font-semibold tracking-[-1px]">
-              LobsterAI<img src="logo.png" alt="" width={28} height={28} className="shrink-0 rounded-lg" draggable={false} />
+              {APP_NAME}<img src="logo.png" alt="" width={28} height={28} className="shrink-0 rounded-lg" draggable={false} />
             </h1>
             <p className="login-first-run-description">{t('firstRunLoginDescription')}</p>
           </div>

@@ -1,6 +1,6 @@
-export const OPEN_SOURCE_REPO_URL = 'https://github.com/netease-youdao/LobsterAI';
+export const OPEN_SOURCE_REPO_URL = 'https://github.com/HIHU-COCO/WorkBot';
 export const OPEN_SOURCE_FORK_URL = `${OPEN_SOURCE_REPO_URL}/fork`;
-export const OPEN_SOURCE_LICENSE_URL = `${OPEN_SOURCE_REPO_URL}/blob/main/LICENSE`;
+export const OPEN_SOURCE_LICENSE_URL = `${OPEN_SOURCE_REPO_URL}/blob/main/THIRD_PARTY_NOTICES`;
 export const DSH_ENGINE_NAME = 'DeepSeek Harness';
 export const DSH_OPEN_SOURCE_REPO_URL = 'https://github.com/deepseek-ai/deepseek-harness';
 

@@ -290,7 +290,7 @@ import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AccountStoreKey, mediaScopeForIdentity, readAccountIdentity, remoteOwnerForIdentity } from './accountIdentity';
 import { AgentManager } from './agentManager';
-import { APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
+import { APP_DATA_DIR_NAME, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
 import {
   createLocalFileProtocolResponse,
   getLocalFileProtocolPath,
@@ -2234,7 +2234,7 @@ const developmentLaunchContext = resolveDevelopmentLaunchContext({
 const configureUserDataPath = (): void => {
   const appDataPath = app.getPath('appData');
   const preferredUserDataPath = resolveDesktopUserDataDirectory(
-    appDataPath, APP_NAME, process.execPath, developmentLaunchContext.userDataDir,
+    appDataPath, APP_DATA_DIR_NAME, process.execPath, developmentLaunchContext.userDataDir,
   );
   const currentUserDataPath = app.getPath('userData');
 
@@ -2250,7 +2250,7 @@ try {
   startupDataMigrationRestoreResult = performPendingDataMigrationRestoreSync({
     appDataPath: app.getPath('appData'), safeStorage,
     userDataPath: app.getPath('userData'),
-    rollbackRootPath: path.join(app.getPath('appData'), `${APP_NAME}-migration-rollbacks`),
+    rollbackRootPath: path.join(app.getPath('appData'), `${APP_DATA_DIR_NAME}-migration-rollbacks`),
     defaultWorkingDirectory: getDefaultCoworkProjectDirectory(),
   });
 } catch (error) {

@@ -8,7 +8,7 @@ WorkBot 是我们的办公智能体项目，面向任务规划、工具执行、
 
 ## 当前代码基础
 
-首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。现有实现中的应用名称、包标识、图标与服务集成暂沿用上游配置；WorkBot 产品品牌从本仓库开始建立。
+首版基于 LobsterAI **2026.12.25**，对应上游提交 `9b71ed3`，继承桌面 Agent、Office 文档能力、Skills、MCP 集成和配套客户端源码。桌面显示名与项目包名现使用 WorkBot；内部兼容标识、现有图标和上游服务配置继续保留。
 
 ## 本地开发
 
@@ -18,6 +18,8 @@ Node.js、npm 版本以 `package.json` 和 [AGENTS.md](AGENTS.md) 为准。
 npm install
 npm run electron:dev
 ```
+
+Windows 安装依赖后，也可双击 [Start-WorkBot.cmd](Start-WorkBot.cmd) 启动开发版。
 
 上游安装、架构与构建说明完整保留在下方，供开发参考。其中下载与发布链接指向上游发行版。
 

@@ -10,6 +10,7 @@ const { ReleaseTarget, ArtifactKind, isWindows, artifactPlan, artifactUrl, sourc
 const { preflightSvn } = require('./codown-svn.cjs');
 const { publishAndReport } = require('./codown-publish.cjs');
 const { verifyMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');
+const { productName, executableName } = require('../electron-builder.json');
 
 const TARGET_BUILDS = {
   [ReleaseTarget.MacArm64]: { platform: 'darwin', script: 'dist:mac:arm64' },
@@ -50,12 +51,12 @@ function assertReleaseCredentials(plan, env) {
 function verifySignatures(outputDir, identity) {
   if (isWindows(identity.target)) {
     const files = sourceFiles(outputDir, identity).filter(artifact => artifact.kind !== ArtifactKind.Payload).map(artifact => artifact.file);
-    files.push(path.join(outputDir, 'win-unpacked', 'LobsterAI.exe'));
+    files.push(path.join(outputDir, 'win-unpacked', `${executableName || productName}.exe`));
     run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
       '$ErrorActionPreference = "Stop"; foreach ($file in (ConvertFrom-Json $env:LOBSTERAI_SIGNATURE_FILES)) { if ((Get-AuthenticodeSignature -LiteralPath $file).Status -ne "Valid") { throw "Invalid Authenticode signature: $file" } }'],
     { env: { ...withoutSvnCredentials(process.env), LOBSTERAI_SIGNATURE_FILES: JSON.stringify(files) } });
   } else if (identity.target !== ReleaseTarget.LinuxX64) {
-    const apps = fs.readdirSync(outputDir).map(name => path.join(outputDir, name, 'LobsterAI.app')).filter(file => fs.existsSync(file));
+    const apps = fs.readdirSync(outputDir).map(name => path.join(outputDir, name, `${productName}.app`)).filter(file => fs.existsSync(file));
     if (apps.length !== 1) throw new Error('Expected one packaged macOS app for signature verification.');
     run('codesign', ['--verify', '--deep', '--strict', apps[0]]);
     verifyMacWebAuthnEntitlements(apps[0]);

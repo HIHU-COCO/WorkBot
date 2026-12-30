@@ -8,7 +8,7 @@ WorkBot is our office-agent project for task planning, tool execution, document 
 
 ## Current codebase
 
-This initial import is based on LobsterAI **2026.12.25** (upstream commit `9b71ed3`). It includes the desktop agent, office-document capabilities, skills, MCP integration, and companion-client sources inherited from that project. Existing application names, package identifiers, logos, and service integrations remain in the upstream implementation; the WorkBot product branding starts with this repository.
+This initial import is based on LobsterAI **2026.12.25** (upstream commit `9b71ed3`). It includes the desktop agent, office-document capabilities, skills, MCP integration, and companion-client sources inherited from that project. The desktop display name and project package now use WorkBot. Internal compatibility identifiers, existing artwork, and upstream service integrations are retained.
 
 ## Develop locally
 
@@ -18,6 +18,8 @@ Use Node.js and npm versions matching `package.json` and the repository guidance
 npm install
 npm run electron:dev
 ```
+
+On Windows, you can also run [Start-WorkBot.cmd](Start-WorkBot.cmd) after installing dependencies.
 
 The original setup, architecture, and build instructions are preserved below as upstream reference documentation. Its release links refer to upstream distributions.
 

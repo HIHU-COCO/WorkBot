@@ -3,6 +3,7 @@ import '../login/loginIntroduction.css';
 import { ExclamationTriangleIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import React, { useEffect, useId, useRef } from 'react';
 
+import { APP_NAME } from '../../constants/app';
 import { BrowserLoginStatus } from '../../services/browserLoginSession';
 import { i18nService } from '../../services/i18n';
 import Modal from '../common/Modal';
@@ -91,7 +92,7 @@ const ChatLoginExperienceModal: React.FC<ChatLoginExperienceModalProps> = ({
               <h1 id={titleId} className="login-introduction-heading font-semibold leading-[1.3]">
                 <span className="block">{i18nService.t('chatLoginExperienceTitlePrefix')}</span>
                 <span className="login-introduction-brand mt-3.5 flex items-center gap-2 font-bold tracking-[-1px]">
-                  LobsterAI
+                  {APP_NAME}
                   <img
                     src="logo.png"
                     alt=""
