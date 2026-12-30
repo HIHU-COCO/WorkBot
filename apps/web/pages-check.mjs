@@ -15,6 +15,9 @@ const server = process.env.WB_PUBLIC_URL
 const base =
   process.env.WB_PUBLIC_URL || 'http://127.0.0.1:' + server.httpServer.address().port + '/WorkBot/';
 const shots = '.local/public-shots';
+const revision = process.env.VITE_WORKBOT_WINDOWS_REVISION;
+const releaseRoot = 'https://github.com/HIHU-COCO/WorkBot/releases/download/';
+if (revision) assert.match(revision, /^[0-9a-f]{40}$/);
 mkdirSync(shots, { recursive: true });
 let browser;
 try {
@@ -66,6 +69,15 @@ try {
     await page.setViewportSize({ width, height });
     await page.goto(base, { waitUntil: 'networkidle' });
     await page.getByText('你的 AI 办公搭档', { exact: true }).first().waitFor();
+    const installer = page.locator(`a[href^="${releaseRoot}"]`);
+    if (revision) {
+      assert.equal(await installer.count(), 1);
+      assert.ok(await installer.isVisible());
+      assert.equal(await installer.getAttribute('href'), `${releaseRoot}win-${revision}/WorkBot-Setup-x64.exe`);
+      assert.equal(await installer.innerText(), '下载 Windows 版');
+    } else if (server) {
+      assert.equal(await installer.count(), 0);
+    }
     await check();
     if (width === 1440 || width === 390)
       await page.screenshot({ path: shots + '/home-' + width + '.png' });
@@ -82,6 +94,12 @@ try {
   await page.getByRole('dialog').getByRole('link', { name: '桌面端入门' }).click();
   await page.getByText('先体验一条任务', { exact: true }).waitFor();
   assert.equal(page.url(), base + 'docs/');
+  if (revision) {
+    assert.equal(
+      await page.getByRole('link', { name: '下载安装包' }).getAttribute('href'),
+      `${releaseRoot}win-${revision}/WorkBot-Setup-x64.exe`,
+    );
+  }
   await page.reload({ waitUntil: 'networkidle' });
   await check();
   await click('定时任务');
@@ -91,6 +109,8 @@ try {
   await page.locator('.welcome h2').getByText('定时任务').waitFor();
   await click('切换至英文');
   await page.getByText('Your AI work companion', { exact: true }).waitFor();
+  if (revision) await page.getByRole('link', { name: 'Get for Windows' }).waitFor();
+  await check();
   await page.goto(base + 'docs/', { waitUntil: 'networkidle' });
   await page.getByText('Try a sample', { exact: true }).waitFor();
   await check();

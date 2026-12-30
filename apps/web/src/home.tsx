@@ -39,6 +39,7 @@ import {
   t,
   useAction,
   usePanel,
+  windowsInstaller,
 } from './shared';
 
 const demos = [
@@ -408,16 +409,25 @@ export function Home(props: PageProps) {
           {isPages ? (
             <>
               <div className="row hero-actions">
-                <a className="button primary" href="#demo">
+                {windowsInstaller && (
+                  <a className="button primary" href={windowsInstaller}>
+                    <ArrowDownTrayIcon />
+                    {t('下载 Windows 版', 'Get for Windows')}
+                  </a>
+                )}
+                <a className={windowsInstaller ? 'button outline' : 'button primary'} href="#demo">
                   <PlayIcon />
                   {t('在线体验', 'Try it now')}
                 </a>
-                <a className="button outline" href={routes.docs}>
-                  <BookOpenIcon />
-                  {t('入门指南', 'Quickstart')}
-                </a>
+                {!windowsInstaller && (
+                  <a className="button outline" href={routes.docs}>
+                    <BookOpenIcon />
+                    {t('入门指南', 'Quickstart')}
+                  </a>
+                )}
               </div>
               <div className="meta row">
+                {windowsInstaller && <span>{t('Windows x64 · 未签名', 'Windows x64 · Unsigned')}</span>}
                 <a href={project}>
                   {t('查看 WorkBot 源码', 'View WorkBot on GitHub')}
                   <ArrowRightIcon />

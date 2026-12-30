@@ -13,6 +13,7 @@ import {
   routes,
   t,
   usePanel,
+  windowsInstaller,
 } from './shared';
 
 const guides = isPages
@@ -26,7 +27,7 @@ const guides = isPages
 
 ## 在电脑上启动 WorkBot
 
-目前可从 [WorkBot 源码仓库](${project}) 启动桌面开发版。请先按仓库说明准备 Node.js 和 npm，在项目根目录执行以下命令。
+${windowsInstaller ? `在 Windows x64 电脑上[下载安装包](${windowsInstaller})。此版本未签名，请确认下载来源，退出已有客户端后再安装。\n\n` : ''}开发者可从 [WorkBot 源码仓库](${project}) 获取代码。请先按仓库说明准备 Node.js 和 npm，在项目根目录执行以下命令。
 
 \`\`\`sh
 npm install
@@ -40,7 +41,7 @@ Open [Explore](${routes.demo}), choose Data analysis and edit the example. Selec
 
 ## Run WorkBot on your computer
 
-Get the desktop source from [the WorkBot repository](${project}). Install the Node.js and npm versions listed there. In the project root run the following commands.
+${windowsInstaller ? `[Download the Windows x64 installer](${windowsInstaller}). This build is unsigned. Check the source and quit the running client before installing.\n\n` : ''}Developers can get the source from [the WorkBot repository](${project}). Install the Node.js and npm versions listed there. In the project root run the following commands.
 
 \`\`\`sh
 npm install
