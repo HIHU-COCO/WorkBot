@@ -199,7 +199,8 @@ test('grouped pickers and the invoice use their respective sheet surfaces and ma
 
 test('modal colors start during entrance and exit, and foreground restoration applies immediately',async()=>{
   const src=new URL('../entry/src/main/ets/',import.meta.url);
-  for (const file of globSync('**/*.ets',{cwd:fileURLToPath(src)})) {
+  for (const relativePath of globSync('**/*.ets',{cwd:fileURLToPath(src)})) {
+    const file = relativePath.replaceAll('\\','/');
     const text=readFileSync(new URL(file,src),'utf8');
     for (const controller of text.split('new CustomDialogController({').slice(1)) {
       if (file==='components/HomeComposer.ets' && /^\s*builder:AttachmentMenu\(/.test(controller)) {

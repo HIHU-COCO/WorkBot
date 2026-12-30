@@ -70,7 +70,9 @@ test('Office preview handles unsupported devices, dismissed requests and a faile
 test('gallery publication submits source bytes once with an image extension, including a nameless JPEG',async t => {
   const root = await mkdtemp(join(tmpdir(),'gallery-action-'));
   t.after(()=>rm(root,{recursive:true,force:true}));
-  const sourcePath = join(root,'original');
+  // HarmonyOS sandbox paths use forward slashes even when the test host is Windows.
+  const folder = root.replaceAll('\\','/');
+  const sourcePath = folder + '/original';
   const bytes = Buffer.from([0xff,0xd8,0xff,0xe0,0x01,0xff,0xd9]);
   await writeFile(sourcePath,bytes);
   const committed = [];
@@ -89,7 +91,7 @@ test('gallery publication submits source bytes once with an image extension, inc
   assert.equal(committed.length,1);
   assert.equal(committed[0].title,'旅行_照片');
   assert.equal(committed[0].extension,'jpg');
-  assert.equal(committed[0].uri,join(root,'shared','original.jpg'));
+  assert.equal(committed[0].uri,folder + '/shared/original.jpg');
   assert.deepEqual(committed[0].bytes,bytes);
   rejectResource = true;
   await assert.rejects(save(file,sourcePath,{},()=>true),/unreadable/);
