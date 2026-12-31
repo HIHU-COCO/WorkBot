@@ -6,12 +6,12 @@ const CHAT_PATH = '/api/workbot/v1/chat/completions';
 /** Only the release operator can pin a trusted WorkBot backend, never a provider setting. */
 export function sharedDeepseekEndpointForOrigin(origin: string): string | null {
   const parsed = URL.parse(origin);
-  return parsed?.protocol === 'https:' && parsed.origin === origin
+  return parsed?.protocol === 'https:' && (origin === parsed.origin || origin === parsed.origin + '/workbot')
     ? origin + CHAT_PATH
     : null;
 }
 
 export function isSharedDeepseekEndpoint(url: string): boolean {
-  const parsed = URL.parse(url);
-  return !!parsed && sharedDeepseekEndpointForOrigin(parsed.origin) === url;
+  return url.endsWith(CHAT_PATH)
+    && sharedDeepseekEndpointForOrigin(url.slice(0, -CHAT_PATH.length)) === url;
 }
