@@ -102,6 +102,7 @@ let tokenRefresher: (
 ) | null = null;
 let serverBaseUrlGetter: (() => string) | null = null;
 let sharedDeepseekEndpointGetter: OpenClawTokenProxyConfig['getSharedDeepseekEndpoint'];
+let requestWorkBotShared: OpenClawTokenProxyConfig['requestWorkBotShared'];
 let accountContextHeadersGetter: (() => Record<string, string>) | null = null;
 let sessionKeyGetter: (() => string | null) | null = null;
 let networkRecovery: ModelNetworkRecovery | undefined;
@@ -156,6 +157,7 @@ export type OpenClawTokenProxyConfig = {
   getServerBaseUrl: () => string;
   /** Trusted WorkBot account backend from the release configuration, never a model provider URL. */
   getSharedDeepseekEndpoint?: () => string | null;
+  requestWorkBotShared?: (endpoint: string, body: Uint8Array<ArrayBuffer>, signal: AbortSignal) => Promise<Response>;
   getAccountContextHeaders?: () => Record<string, string>;
   getSessionKey?: () => string | null;
   networkRecovery?: ModelNetworkRecovery;
@@ -246,6 +248,7 @@ function applyGatewayConfig(config: OpenClawTokenProxyConfig): void {
   tokenRefresher = config.refreshToken;
   serverBaseUrlGetter = config.getServerBaseUrl;
   sharedDeepseekEndpointGetter = config.getSharedDeepseekEndpoint;
+  requestWorkBotShared = config.requestWorkBotShared;
   accountContextHeadersGetter = config.getAccountContextHeaders ?? null;
   sessionKeyGetter = config.getSessionKey ?? null;
   networkRecovery = config.networkRecovery;
@@ -317,6 +320,7 @@ export function stopOpenClawTokenProxy(): void {
   tokenRefresher = null;
   serverBaseUrlGetter = null;
   sharedDeepseekEndpointGetter = undefined;
+  requestWorkBotShared = undefined;
   accountContextHeadersGetter = null;
   sessionKeyGetter = null;
   networkRecovery = undefined;
@@ -1125,7 +1129,8 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       }
       : undefined;
 
-    if (!tokens?.accessToken || !serverBaseUrl) {
+    const workBotOnly = !tokens?.accessToken && !!requestWorkBotShared && !!sharedDeepseekEndpointGetter?.();
+    if (!workBotOnly && (!tokens?.accessToken || !serverBaseUrl)) {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'No auth tokens available' }));
       return;
@@ -1157,6 +1162,11 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     // Invalid/non-JSON bodies are forwarded unchanged and receive no mode label.
     const requestModel = isRecord(parsedBody) ? parsedBody.model : undefined;
     const shared = requestModel === SHARED_DEEPSEEK_MODEL_ID;
+    if (!shared && workBotOnly) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'No plan credentials available' }));
+      return;
+    }
     const sharedEndpoint = shared ? sharedDeepseekEndpointGetter?.() : null;
     if (shared) {
       if (req.method !== 'POST' || effectiveReqUrl !== '/v1/chat/completions') {
@@ -1204,7 +1214,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
     let result = await forwardRequest(
       upstreamUrl,
       req.method || 'POST',
-      tokens.accessToken,
+      tokens?.accessToken,
       upstreamBody,
       req.headers,
       clientVersion,
@@ -1219,7 +1229,7 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       return;
     }
 
-    if (shouldRefreshLobsterAIToken(result.status) && tokenRefresher) {
+    if (tokens?.accessToken && shouldRefreshLobsterAIToken(result.status) && tokenRefresher) {
       const latestAccessToken = tokenGetter?.()?.accessToken;
       if (latestAccessToken && latestAccessToken !== tokens.accessToken) {
         if (!await waitForDispatch()) return;
@@ -1941,7 +1951,7 @@ function scanProxyBodyForQuotaError(
 async function forwardRequest(
   url: string,
   method: string,
-  accessToken: string,
+  accessToken: string | undefined,
   body: Buffer,
   incomingHeaders: http.IncomingHttpHeaders,
   clientVersion: string,
@@ -1956,8 +1966,10 @@ async function forwardRequest(
     // Re-check the pin after network waits and token refresh. Never attach cookies, account
     // context, local proxy keys, usage headers or a caller-supplied destination.
     if (url !== sharedDeepseekEndpointGetter?.()) throw new Error('Shared model endpoint changed');
-    headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' };
+    if (!accessToken && !requestWorkBotShared) throw new Error('Missing WorkBot session');
+    headers = accessToken ? { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' } : {};
   } else {
+    if (!accessToken) throw new Error('Missing plan credentials');
     let accountContextHeaders: Record<string, string> = {};
     try {
       accountContextHeaders = accountContextHeadersGetter?.() ?? {};
@@ -1974,14 +1986,16 @@ async function forwardRequest(
     );
   }
 
-  const resp = await net.fetch(url, {
-    redirect: 'error',
-    ...(shared ? { credentials: 'omit' as const } : {}),
-    signal,
-    method,
-    headers,
-    body: body.length > 0 ? new Uint8Array(body) : undefined,
-  });
+  const resp = shared && !accessToken && requestWorkBotShared
+    ? await requestWorkBotShared(url, new Uint8Array(body), signal)
+    : await net.fetch(url, {
+      redirect: 'error',
+      ...(shared ? { credentials: 'omit' as const } : {}),
+      signal,
+      method,
+      headers,
+      body: body.length > 0 ? new Uint8Array(body) : undefined,
+    });
 
   const contentType = resp.headers.get('content-type') || '';
   const isStream = contentType.includes('text/event-stream');

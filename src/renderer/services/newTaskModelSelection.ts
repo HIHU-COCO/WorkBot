@@ -3,6 +3,7 @@ import type { AgentModelSelection } from '@shared/agent/modelSelection';
 import { parseModelPresetModelId } from '@shared/modelPresets/constants';
 import { supportsLobsterAIRequestOptionsV1 } from '@shared/providers/lobsterAIRequestOptions';
 import { getModelThinkingLevels, type ModelThinkingLevel } from '@shared/providers/modelThinking';
+import { SHARED_DEEPSEEK_MODEL_ID } from '@shared/providers/sharedDeepseek';
 
 import type { RootState } from '../store';
 import { isSameModelIdentity, type Model, selectAgentSelectedModel, ServerModelLoadStatus } from '../store/slices/modelSlice';
@@ -104,6 +105,7 @@ export function resolveNewTaskModelSelection(
   const startModel = resolveAgentStartModel({ agentModel, availableModels: modelState.availableModels, selectedModel });
   return {
     selectedModel,
+    usesSharedDeepseek: selectedModel?.isServerModel === true && selectedModel.id === SHARED_DEEPSEEK_MODEL_ID,
     startModel,
     // Virtual plan models bind to a concrete model only when a session starts.
     selectedModelRef: selectedModel && !selectedModel.presetId ? toOpenClawModelRef(selectedModel) : '',

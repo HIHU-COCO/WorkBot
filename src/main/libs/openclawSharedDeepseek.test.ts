@@ -104,6 +104,26 @@ test.each(['/v1/messages', '/v1/github-copilot/chat/completions', '/v1/chat/comp
   },
 );
 
+test('uses the native WorkBot session exclusively for the reserved model, without legacy tokens', async () => {
+  const sse = 'data: [DONE]\n\n';
+  const relay = vi.fn<NonNullable<OpenClawTokenProxyConfig['requestWorkBotShared']>>()
+    .mockResolvedValueOnce(new Response(sse, { headers: { 'content-type': 'text/event-stream', 'set-cookie': 'private' } }))
+    .mockResolvedValueOnce(new Response('expired', { status: 401 }));
+  const config = configure({ getAuthTokens: () => null, getServerBaseUrl: () => '', requestWorkBotShared: relay });
+  const response = await dispatchModelGatewayRequest(chat, { body, headers: { authorization: 'Bearer ignored' } });
+  expect(await response.text()).toBe(sse);
+  expect(response.headers.has('set-cookie')).toBe(false);
+  expect(relay).toHaveBeenCalledExactlyOnceWith(url, new TextEncoder().encode(body), expect.any(AbortSignal));
+  expect((await dispatchModelGatewayRequest(chat, { body })).status).toBe(401);
+  expect((await dispatchModelGatewayRequest(chat, { body: '{"model":"plan"}' })).ok).toBe(false);
+  expect((await dispatchModelGatewayRequest('/v1/messages', { body })).ok).toBe(false);
+  configure({ ...config, getSessionKey: () => null });
+  expect((await dispatchModelGatewayRequest(chat, { body })).ok).toBe(false);
+  expect(relay).toHaveBeenCalledTimes(2);
+  expect(config.refreshToken).not.toHaveBeenCalled();
+  expect(net.fetch).not.toHaveBeenCalled();
+});
+
 test('retries a 401 at the same endpoint with only the refreshed login token', async () => {
   const config = configure();
   vi.mocked(net.fetch)

@@ -42,6 +42,7 @@ export function createSite(store: Store, options: {
   const shared = options.sharedDeepseek;
   const chat = shared && createSharedDeepseekHandler(shared.model, fetch, {
     allowHttpUpstream: shared.allowHttpUpstream,
+    store,
   });
   async function handle(req: IncomingMessage, res: ServerResponse) {
     const port = req.socket.localPort;
@@ -74,7 +75,7 @@ export function createSite(store: Store, options: {
       if (head) return res.end();
       return pipeline(createReadStream(full), res);
     }
-    // This desktop-only route verifies its own Bearer session. Website cookies never
+    // The desktop relay requires an explicit credential. Browser cookies never
     // authorize a model call, and the browser POST checks below remain unchanged.
     if (path === sharedChatPath) {
       if (!chat || req.url !== sharedChatPath) throw new RequestError('missing', 404);
@@ -107,6 +108,7 @@ export function createSite(store: Store, options: {
     if (path === Api.state)
       return send(res, {
         user: user ? store.account(user) : null,
+        ...(user && chat ? { sharedDeepseek: true } : {}),
         model: options.model?.name || '',
         releases: store.releases(),
       });

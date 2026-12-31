@@ -5,6 +5,7 @@ import {
   type WorkBotProfile,
   type WorkBotSignIn,
 } from '../../shared/auth/workbotAccount';
+import { sharedDeepseekEndpointForOrigin } from '../../shared/providers/sharedDeepseek';
 
 const PROVIDER = 'workbot-portal';
 const requestTimeout = 12_000;
@@ -70,6 +71,9 @@ export function workBotError(e: unknown): Failure {
 }
 
 export class WorkBotAccount {
+  // Only an authenticated /api/state response from this issuer can enable the relay.
+  private sharedGrant: string | null = null;
+
   constructor(
     readonly origin: string,
     private readonly cipher: AccountCipher,
@@ -99,16 +103,20 @@ export class WorkBotAccount {
     return response;
   }
 
-  private async verify(session: string, signal: AbortSignal): Promise<WorkBotProfile> {
+  private async verify(session: string, signal: AbortSignal) {
     const res = await this.send('/api/state', signal, session);
-    const { user } = await res.json() as { user?: { id: number; name: string } | null };
+    const { user, sharedDeepseek } = await res.json() as {
+      user?: { id: number; name: string } | null;
+      sharedDeepseek?: boolean;
+    };
     if (user === null) throw new Error(Failure.Session);
     if (!user || !Number.isSafeInteger(user.id) || user.id <= 0 || typeof user.name !== 'string' || !user.name.trim()) {
       throw new Error(Failure.Unavailable);
     }
     // Scope IDs to the issuer. Never reuse numeric IDs from the legacy provider.
     const id = 'workbot-' + createHash('sha256').update(this.origin).digest('hex').slice(0, 20) + '-' + user.id;
-    return { userId: id, yid: id, nickname: user.name, avatarUrl: null, accountMode: 'personal' };
+    const profile: WorkBotProfile = { userId: id, yid: id, nickname: user.name, avatarUrl: null, accountMode: 'personal' };
+    return { profile, shared: sharedDeepseek === true };
   }
 
   async signIn(input: WorkBotSignIn, signal: AbortSignal) {
@@ -123,11 +131,12 @@ export class WorkBotAccount {
     const session = res.headers.get('set-cookie')?.match(/^wb_session=([\w-]{43});/i)?.[1];
     if (!session || !(await res.json() as { ok?: boolean }).ok) throw new Error(Failure.Unavailable);
     try {
-      const user = await this.verify(session, signal);
+      const { profile: user, shared } = await this.verify(session, signal);
       signal.throwIfAborted();
       const expires = Date.now() + sevenDays;
       const sealed = this.cipher.encryptString(JSON.stringify({ session, origin: this.origin, expires })).toString('base64');
       const grant: WorkBotGrant = { provider: PROVIDER, origin: this.origin, sealed, expires };
+      this.sharedGrant = shared ? sealed : null;
       return { grant, user };
     } catch (err) {
       void this.revoke(session);
@@ -150,7 +159,24 @@ export class WorkBotAccount {
   }
 
   async restore(grant: WorkBotGrant): Promise<WorkBotProfile> {
-    return this.verify(this.open(grant), AbortSignal.timeout(requestTimeout));
+    const { profile, shared } = await this.verify(this.open(grant), AbortSignal.timeout(requestTimeout));
+    this.sharedGrant = shared ? grant.sealed : null;
+    return profile;
+  }
+
+  sharedEndpoint(grant: WorkBotGrant): string | null {
+    return grant.origin === this.origin && grant.expires > Date.now() && grant.sealed === this.sharedGrant
+      ? sharedDeepseekEndpointForOrigin(this.origin) : null;
+  }
+
+  // The session is never a model key, an upstream Bearer token, or visible to the renderer.
+  async requestShared(grant: WorkBotGrant, endpoint: string, body: Uint8Array<ArrayBuffer>, signal: AbortSignal) {
+    signal.throwIfAborted();
+    if (endpoint !== this.sharedEndpoint(grant)) throw new Error(Failure.Unavailable);
+    return this.request(endpoint, {
+      method: 'POST', redirect: 'error', credentials: 'omit', body, signal,
+      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant) },
+    });
   }
 
   private async revoke(session: string) {
@@ -162,6 +188,7 @@ export class WorkBotAccount {
   }
 
   async logout(grant: WorkBotGrant) {
+    if (this.sharedGrant === grant.sealed) this.sharedGrant = null;
     try { await this.revoke(this.open(grant)); } catch { /* Expired, unreadable, or a different issuer. */ }
   }
 }
