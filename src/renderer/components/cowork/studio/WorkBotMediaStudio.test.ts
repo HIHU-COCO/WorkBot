@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { type MediaPreference, type MediaPreferences, MediaType, resolveMediaPreferences } from '@shared/media/defaultPolicy';
 import {
-MediaKind, MediaRatio, MediaStatus,   WORKBOT_IMAGE_MODEL_ID, WORKBOT_VIDEO_MODEL_ID, type WorkBotMediaApi, WorkBotMediaError, type WorkBotMediaJob,
+  MediaKind, MediaRatio, MediaStatus, WORKBOT_IMAGE_MODEL_ID, WORKBOT_VIDEO_MODEL_ID, type WorkBotMediaApi, WorkBotMediaError, type WorkBotMediaJob,
 } from '@shared/workbotMedia';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -88,12 +88,12 @@ function checked() {
 
 test('image and video tabs set independent model preferences without starting a task or showing a second prompt', async () => {
   openMenu();
-  expect(checked()).toBe('系统默认SDXL');
+  expect(checked()).toBe('系统默认FLUX.2 Klein 4B');
   expect(document.querySelector('textarea, [role="dialog"]')).toBeNull();
-  await act(async () => button('SDXL').click());
+  await act(async () => button('FLUX.2 Klein 4B').click());
   expect(setPreference).toHaveBeenCalledWith(ownerAccountKey, MediaType.Image,
-    { mode: 'selected', modelId: WORKBOT_IMAGE_MODEL_ID, modelName: 'SDXL' });
-  expect(checked()).toBe('SDXL');
+    { mode: 'selected', modelId: WORKBOT_IMAGE_MODEL_ID, modelName: 'FLUX.2 Klein 4B' });
+  expect(checked()).toBe('FLUX.2 Klein 4B');
   act(() => button('视频').click());
   expect(checked()).toBe('系统默认Wan 2.1');
   await act(async () => button('Wan 2.1').click());
@@ -103,9 +103,9 @@ test('image and video tabs set independent model preferences without starting a 
   await act(async () => button('不生成视频').click());
   expect(checked()).toBe('不生成视频');
   act(() => button('图片').click());
-  expect(checked()).toBe('SDXL');
-  await act(async () => button('系统默认SDXL').click());
-  expect(checked()).toBe('系统默认SDXL');
+  expect(checked()).toBe('FLUX.2 Klein 4B');
+  await act(async () => button('系统默认FLUX.2 Klein 4B').click());
+  expect(checked()).toBe('系统默认FLUX.2 Klein 4B');
   expect(store.getState().cowork.mediaSelection[draftKey]).toMatchObject({ imagePreference: 'inherit', videoPreference: 'off' });
   expect(onDone).toHaveBeenCalledTimes(4);
   expect(list).not.toHaveBeenCalled();

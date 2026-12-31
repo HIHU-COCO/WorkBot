@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import sys
 import unittest
 import uuid
 from pathlib import Path
@@ -14,10 +13,7 @@ from aiohttp import web
 from PIL import Image, PngImagePlugin
 
 import workflow
-
-# Test the real queue and codecs without loading language models or contacting a renderer.
-with patch.dict(sys.modules, {"translate": SimpleNamespace(for_image=lambda text, _: text)}):
-    import worker
+import worker
 
 
 TOKEN = "ab" * 32
@@ -361,36 +357,43 @@ class WorkflowTests(unittest.TestCase):
                 with self.subTest(kind=kind, ratio=ratio):
                     graph = workflow.graph({"id": key, "kind": kind, "ratio": ratio}, prompt)
                     nodes = {node["class_type"]: node["inputs"] for node in graph.values()}
-                    latent = nodes["EmptyHunyuanLatentVideo" if kind == "video" else "EmptyLatentImage"]
+                    latent = nodes["EmptyHunyuanLatentVideo" if kind == "video" else "EmptyFlux2LatentImage"]
                     self.assertEqual((latent["width"], latent["height"]), dimensions)
                     if kind == "video":
                         self.assertEqual(latent["length"], workflow.VIDEO_FRAMES)
+                        positive = nodes["KSampler"]["positive"][0]
+                    else:
+                        self.assertEqual(nodes["UNETLoader"]["unet_name"], "flux-2-klein-4b.safetensors")
+                        self.assertEqual(nodes["CLIPLoader"]["clip_name"], "qwen_3_4b.safetensors")
+                        self.assertEqual(nodes["CLIPLoader"]["type"], "flux2")
+                        self.assertEqual(nodes["VAELoader"]["vae_name"], "flux2-vae.safetensors")
+                        self.assertEqual(nodes["Flux2Scheduler"], {"steps": 4, "width": dimensions[0], "height": dimensions[1]})
+                        self.assertEqual(nodes["KSamplerSelect"]["sampler_name"], "euler")
+                        sampler = nodes["SamplerCustomAdvanced"]
+                        for slot, expected in (("noise", "RandomNoise"), ("guider", "BasicGuider"),
+                                               ("sigmas", "Flux2Scheduler"), ("sampler", "KSamplerSelect"),
+                                               ("latent_image", "EmptyFlux2LatentImage")):
+                            self.assertEqual(graph[sampler[slot][0]]["class_type"], expected)
+                        positive = nodes["BasicGuider"]["conditioning"][0]
                     self.assertEqual(nodes["SaveImage"]["filename_prefix"], "wb_" + key)
-                    positive = nodes["KSampler"]["positive"][0]
                     self.assertEqual(graph[positive]["inputs"]["text"], prompt)
 
-    def test_image_requires_complete_offline_translator_independently_of_video(self):
+    def test_klein_components_are_required_independently_of_wan(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             self.assertEqual(workflow.available(root), (False, False))
-            for folder, name in (("checkpoints", workflow.IMAGE), ("diffusion_models", workflow.VIDEO),
-                                 ("text_encoders", workflow.ENCODER)):
-                (root / folder).mkdir()
+            files = [("diffusion_models", workflow.IMAGE), ("text_encoders", workflow.IMAGE_ENCODER),
+                     ("vae", workflow.IMAGE_VAE), ("diffusion_models", workflow.VIDEO),
+                     ("text_encoders", workflow.ENCODER), ("vae", workflow.VAE)]
+            for folder, name in files:
+                (root / folder).mkdir(exist_ok=True)
                 (root / folder / name).touch()
-            self.assertEqual(workflow.available(root), (False, False))
-            translation = root / "translate"
-            translation.mkdir()
-            for name in ("config.json", "vocab.json", "source.spm", "encoder_model_quantized.onnx",
-                         "decoder_model_quantized.onnx"):
-                (translation / name).touch()
-            self.assertEqual(workflow.available(root), (True, False))
-            (root / "vae").mkdir()
-            (root / "vae" / workflow.VAE).touch()
             self.assertEqual(workflow.available(root), (True, True))
-            for path in list(translation.iterdir()):
-                with self.subTest(missing=path.name):
+            for index, (folder, name) in enumerate(files):
+                with self.subTest(missing=name):
+                    path = root / folder / name
                     path.unlink()
-                    self.assertEqual(workflow.available(root), (False, True))
+                    self.assertEqual(workflow.available(root), (index >= 3, index < 3))
                     path.touch()
 
 

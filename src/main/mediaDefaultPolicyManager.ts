@@ -15,7 +15,7 @@ import {
   parseMediaPreference,
   resolveMediaPreferences,
 } from '../shared/media/defaultPolicy';
-import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../shared/workbotMedia';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_IMAGE_MODEL_NAME, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../shared/workbotMedia';
 import { isMediaAccountScopeCurrent, isMediaAccountScopeSnapshotCurrent, type MediaAccountScope } from './mediaAccountIsolation';
 
 const workbotPolicy = {
@@ -24,7 +24,7 @@ const workbotPolicy = {
   eligible: true,
   ttlSeconds: 3600,
   defaults: {
-    image: { enabled: true, modelId: WORKBOT_IMAGE_MODEL_ID, modelName: 'SDXL',
+    image: { enabled: true, modelId: WORKBOT_IMAGE_MODEL_ID, modelName: WORKBOT_IMAGE_MODEL_NAME,
       params: { size: '1024x1024', n: 1 }, maxOutputsPerTurn: 1 },
     video: { enabled: true, modelId: WORKBOT_VIDEO_MODEL_ID, modelName: 'Wan 2.1',
       params: { resolution: '640x368', durationSeconds: 3 }, maxOutputsPerTurn: 1 },

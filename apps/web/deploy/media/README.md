@@ -2,7 +2,7 @@
 
 WorkBot email users ask for an image or a short video in the normal chat
 composer. **+ → 图片/视频生成** selects or disables models for each account.
-The default models are SDXL for images and Wan 2.1 for short videos.
+The default models are FLUX.2 Klein 4B for images and Wan 2.1 for short videos.
 Ask for a voice-over in chat, for example “生成一段纸船漂在湖上的视频，旁白说‘小船出发了’”,
 or ask for a silent clip. The assistant can write a short line for a narrated
 explainer. The queue adds a voice track only when the tool supplies a line.
@@ -25,7 +25,7 @@ Use a dedicated Linux host with an NVIDIA GPU. The smoke test used Python
 two environments, scratch frames and seven days of outputs. Use a private
 network and trusted HTTPS on the account service.
 
-1. Install `worker.py`, `workflow.py`, `translate.py`, `narration.py` and `model_paths.yaml`
+1. Install `worker.py`, `workflow.py`, `narration.py` and `model_paths.yaml`
    under `/opt/workbot-media`. Create two unprivileged system users and groups
    named `workbot-media` and `workbot-jobs`. Set their home directories to
    `/var/lib/workbot-media` (0750) and `/var/lib/workbot-jobs` (0700).
@@ -49,23 +49,27 @@ network and trusted HTTPS on the account service.
 
 3. Review the model licenses. Download the files below to `models/`,
    preserving the indicated subdirectories. Check the file digests against
-   the repository metadata. Use [SDXL base](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
-   for the checkpoint and [Wan 2.1](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/tree/main/split_files)
+   the repository metadata. Use the distilled
+   [FLUX.2 Klein 4B](https://huggingface.co/Comfy-Org/Flux-2-Klein-4B/tree/main/split_files)
+   weights, Qwen3 encoder and FLUX.2 VAE for images. The four-step workflow
+   requires the distilled variant. Use [Wan 2.1](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/tree/main/split_files)
    for the other three files.
 
    ```text
-   checkpoints/sd_xl_base_1.0.safetensors
+   diffusion_models/flux-2-klein-4b.safetensors
+   text_encoders/qwen_3_4b.safetensors
+   vae/flux2-vae.safetensors
    diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors
    text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
    vae/wan_2.1_vae.safetensors
    ```
 
-   Put `config.json`, `source.spm`, `vocab.json` and the two files
-   `onnx/{encoder,decoder}_model_quantized.onnx` from
-   [opus-mt-zh-en](https://huggingface.co/Xenova/opus-mt-zh-en/tree/39d480d52a9ea3065a1f117adfe4dbc55de10e6f)
-   directly in `models/translate/`. SDXL uses this offline translator for
-   Chinese descriptions. Use concise prompts as the translator and text
-   encoders have finite context. Wan receives the original text.
+   Both workflows receive the original prompt, including Chinese. On an
+   existing host, stage and verify all three image files before switching
+   the queue. Wait for active jobs to finish and restart `workbot-jobs`
+   after updating both Python files. Leave the previous weights in place
+   until a new image succeeds. To roll back, restore the previous worker
+   and workflow together and restart the queue.
 4. As root create `/etc/workbot-media.env` once, mode 0600. Put
    `WORKBOT_MEDIA_TOKEN=` followed by 32 random bytes in lowercase hex
    on one line. Use the same EnvironmentFile in the WorkBot web unit and

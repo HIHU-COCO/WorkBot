@@ -1,6 +1,6 @@
 import { CheckIcon, ChevronRightIcon, FilmIcon, NoSymbolIcon, PhotoIcon, SparklesIcon } from '@heroicons/react/24/outline';
 import { type MediaPreference, MediaPreferenceMode, MediaType } from '@shared/media/defaultPolicy';
-import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_VIDEO_MODEL_ID } from '@shared/workbotMedia';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_IMAGE_MODEL_NAME, WORKBOT_VIDEO_MODEL_ID } from '@shared/workbotMedia';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -13,7 +13,7 @@ import { resolveMediaTypeChoice } from '../mediaTypeChoice';
 import { resolvePopoverClipBounds } from '../popoverPlacement';
 
 export const workBotMediaModels = {
-  image: [{ modelId: WORKBOT_IMAGE_MODEL_ID, displayName: 'SDXL' }],
+  image: [{ modelId: WORKBOT_IMAGE_MODEL_ID, displayName: WORKBOT_IMAGE_MODEL_NAME }],
   video: [{ modelId: WORKBOT_VIDEO_MODEL_ID, displayName: 'Wan 2.1' }],
 };
 
@@ -109,7 +109,7 @@ export default function WorkBotMediaMenu({ menuItem, disabled, draftKey, onDone 
         <ChevronRightIcon aria-hidden="true" className="h-4 w-4 shrink-0 text-secondary" />
       </button>
       {menuItem.open && <div ref={menu} role="menu" aria-label={title} aria-busy={saving}
-        className="absolute z-[60] w-64 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface text-foreground shadow-popover"
+        className="absolute z-[60] w-72 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface text-foreground shadow-popover"
         onKeyDown={event => {
           if (event.key === 'ArrowLeft' && !(event.target as HTMLElement).closest('[role="tab"]')) {
             event.preventDefault();
@@ -155,7 +155,7 @@ export default function WorkBotMediaMenu({ menuItem, disabled, draftKey, onDone 
                   ? 'bg-surface-raised font-medium' : 'hover:bg-surface-raised'}`}>
                 <Icon aria-hidden="true" className={`h-[18px] w-[18px] shrink-0 ${selected ? 'text-foreground' : 'text-secondary'}`} />
                 <span className="min-w-0">{label}</span>
-                {mode === MediaPreferenceMode.Inherit && <span className="ml-auto text-xs font-normal text-secondary">{model.displayName}</span>}
+                {mode === MediaPreferenceMode.Inherit && <span className="ml-auto min-w-0 text-right text-xs font-normal text-secondary">{model.displayName}</span>}
                 <span className={`h-4 w-4 shrink-0 ${mode === MediaPreferenceMode.Inherit ? '' : 'ml-auto'}`}>
                   {selected && <CheckIcon aria-hidden="true" className="h-4 w-4 text-primary" strokeWidth={2.5} />}
                 </span>
