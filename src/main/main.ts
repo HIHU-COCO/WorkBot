@@ -789,6 +789,7 @@ import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
 import { getWorkBotAccountOrigin, isWorkBotGrant, WorkBotAccount } from './libs/workbotAccount';
 import { runWorkBotChatMedia, workBotChatJobDetails } from './libs/workbotChatMedia';
+import { checkWorkBotUpdate, installedWorkBotBuild } from './libs/workbotUpdate';
 import { getLogFilePath, initLogger } from './logger';
 import { McpRuntime } from './mcp/mcpRuntime';
 import { createNeteaseMailDesktop } from './mcp/neteaseMail/desktop';
@@ -3091,6 +3092,13 @@ const formatAutoLaunchStatusForLog = (status: AutoLaunchStatus): string => {
 
 const getAppUpdateCoordinator = (): AppUpdateCoordinator => {
   if (!appUpdateCoordinator) {
+    if (process.platform === 'win32' && process.arch === 'x64') {
+      appUpdateCoordinator = new AppUpdateCoordinator(getStore(), undefined, {
+        workBotUpdateCheck: () => checkWorkBotUpdate(installedWorkBotBuild, (url, options) =>
+          session.defaultSession.fetch(url, options)),
+      });
+      return appUpdateCoordinator;
+    }
     appUpdateCoordinator = new AppUpdateCoordinator(getStore(), new AppUpdateGrayClient({
       getSession: () => resolveAppUpdateGraySession(),
       getServerBaseUrl: getServerApiBaseUrl,

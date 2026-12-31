@@ -8,6 +8,7 @@ import renderer from 'vite-plugin-electron-renderer';
 
 import { remoteWorkerBuilds } from './remote-workers.config';
 import { publicAccountOrigin } from './scripts/workbot-account-origin.mjs';
+import { workBotUpdateBuild } from './scripts/workbot-update-build.mjs';
 import { sharedDeepseekEndpointForOrigin } from './src/shared/providers/sharedDeepseek';
 
 function sharedDeepseekEndpoint() {
@@ -132,6 +133,7 @@ export default defineConfig(({ command }) => {
           define: {
             __LOBSTERAI_BUILD_REVISION__: JSON.stringify(buildRevision()),
             __WORKBOT_PUBLIC_ACCOUNT_ORIGIN__: JSON.stringify(accountOrigin),
+            __WORKBOT_UPDATE_BUILD__: JSON.stringify(command === 'build' ? workBotUpdateBuild(process.env) : null),
             __WORKBOT_SHARED_DEEPSEEK_ENDPOINT__: JSON.stringify(sharedDeepseekEndpoint()),
           },
           plugins: [silkWasmAssetPlugin()],

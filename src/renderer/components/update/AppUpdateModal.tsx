@@ -189,7 +189,8 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
         eyebrow={eyebrow}
         title={title}
         updateInfo={updateInfo}
-        currentVersion={currentVersion}
+        currentVersion={currentVersion && updateInfo.installedBuild
+          ? currentVersion + '.' + updateInfo.installedBuild : currentVersion}
         tone={hasFailure ? AppUpdateDialogTone.Error : AppUpdateDialogTone.Default}
         ariaBusy={isInstalling}
         canDismiss={canDismiss}

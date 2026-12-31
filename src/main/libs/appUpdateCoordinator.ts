@@ -116,12 +116,14 @@ const READY_FILE_HASH_SLOW_WARN_MS = 5_000;
 
 export interface AppUpdateCoordinatorOptions {
   readyFileHashTimeoutMs?: number;
+  workBotUpdateCheck?: () => Promise<AppUpdateInfo | null>;
 }
 
 export class AppUpdateCoordinator {
   private state: AppUpdateRuntimeState = initialState();
   private readonly store: SqliteStore;
   private readonly readyFileHashTimeoutMs: number;
+  private readonly workBotUpdateCheck?: () => Promise<AppUpdateInfo | null>;
   private readyWindowsInstallerTrust: ReadyWindowsInstallerTrust | null = null;
   private autoOpenReadyModal = false;
   private completedUpdateVersion: string | null = null;
@@ -140,7 +142,9 @@ export class AppUpdateCoordinator {
       typeof options?.readyFileHashTimeoutMs === 'number' && options.readyFileHashTimeoutMs > 0
         ? options.readyFileHashTimeoutMs
         : READY_FILE_HASH_TIMEOUT_MS;
-    this.restoreStoredReadyState();
+    this.workBotUpdateCheck = options?.workBotUpdateCheck;
+    // Never offer an installer cached by a previous product's update service.
+    if (!this.workBotUpdateCheck) this.restoreStoredReadyState();
   }
 
   getState(): AppUpdateRuntimeState {
@@ -214,21 +218,35 @@ export class AppUpdateCoordinator {
       targetSource,
       options?.manual === true ? 'manual-check' : 'auto-check',
     );
-    this.setState({
-      ...this.state,
-      status: AppUpdateStatus.Checking,
-      source: targetSource,
-      errorMessage: null,
-    });
+    const keepNotice = this.workBotUpdateCheck && previousState.status === AppUpdateStatus.Available;
+    if (!keepNotice) {
+      this.setState({
+        ...this.state,
+        status: AppUpdateStatus.Checking,
+        source: targetSource,
+        errorMessage: null,
+      });
+    }
 
     try {
       const currentVersion = this.resolveCurrentVersion();
-      const info = await this.fetchUpdateInfo(currentVersion, options?.manual === true, options?.userId);
+      const info = this.workBotUpdateCheck
+        ? await this.workBotUpdateCheck()
+        : await this.fetchUpdateInfo(currentVersion, options?.manual === true, options?.userId);
       if (!this.isFlowActive(flowId, targetSource)) {
         console.log(
           `[AppUpdate] ignoring stale check result after fetch, flowId=${flowId}, source=${targetSource}, activeFlowId=${this.activeFlowId}, activeSource=${this.activeFlowSource ?? 'none'}`,
         );
         return { success: true, state: this.getState(), updateFound: this.getState().info !== null };
+      }
+      if (this.workBotUpdateCheck) {
+        const state = this.setState({
+          ...initialState(),
+          status: info ? AppUpdateStatus.Available : AppUpdateStatus.Idle,
+          source: targetSource,
+          info,
+        });
+        return { success: true, state, updateFound: info !== null };
       }
       if (!info) {
         if (
@@ -341,6 +359,9 @@ export class AppUpdateCoordinator {
       }
       console.error('[AppUpdate] check failed:', error);
       const message = error instanceof Error ? error.message : 'Check failed';
+      if (keepNotice) {
+        return { success: false, state: this.getState(), updateFound: true, error: message };
+      }
       // A failed availability check must not invalidate an already downloaded
       // and verified installer. Demoting Ready to Error here used to strand
       // the update: installReadyUpdate rejects non-Ready states, so every
