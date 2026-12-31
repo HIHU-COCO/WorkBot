@@ -17,7 +17,6 @@ from PIL import Image
 
 from narration import mux_video
 from workflow import FPS, VIDEO_FRAMES, IMAGE_SIZES, VIDEO_SIZES, available, graph
-from translate import for_image
 
 PREFIX = "/api/workbot/media/jobs"
 ENGINE = "http://127.0.0.1:14322"
@@ -245,8 +244,6 @@ class Queue:
 
     async def render(self, job):
         prompt = job["prompt"]
-        if job["kind"] == "image":
-            prompt = await asyncio.to_thread(for_image, prompt, MODELS / "translate")
         if self.stop_event.is_set():
             return
         self.progress(job, 4)

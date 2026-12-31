@@ -59,7 +59,7 @@ describe('WorkBot email media preferences', () => {
       mode: MediaSelectionMode.Auto, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
       imageModelId: WORKBOT_IMAGE_MODEL_ID, imageSource: MediaSelectionSource.Default,
       videoModelId: WORKBOT_VIDEO_MODEL_ID, videoSource: MediaSelectionSource.Default,
-      imageDefault: { modelName: 'SDXL', params: { n: 1 } },
+      imageDefault: { modelName: 'FLUX.2 Klein 4B', params: { n: 1 } },
       videoDefault: { modelName: 'Wan 2.1' },
     });
     expect(turn.videoDefault?.confirmation).toBeUndefined();
@@ -73,7 +73,7 @@ describe('WorkBot email media preferences', () => {
   test('persists each choice independently, including both off, across restarts and account changes', async () => {
     const { manager, deps, context } = workbot();
     const picked = await manager.update(account, MediaType.Image, selected(WORKBOT_IMAGE_MODEL_ID));
-    expect(picked.preferences.image).toMatchObject({ modelName: 'SDXL' });
+    expect(picked.preferences.image).toMatchObject({ modelName: 'FLUX.2 Klein 4B' });
     const images = await manager.update(account, MediaType.Video, disabled);
     expect(images.selection).toMatchObject({
       mode: MediaSelectionMode.Image, imageSource: MediaSelectionSource.User, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
@@ -95,6 +95,19 @@ describe('WorkBot email media preferences', () => {
     expect((await restarted.state(other)).selection.mode).toBe(MediaSelectionMode.Auto);
     await expect(restarted.update(account, MediaType.Video, disabled)).rejects.toThrow('Media account changed');
     expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
+  test('replaces a retired SDXL pick with the Klein default and keeps video disabled', async () => {
+    const { manager, values } = workbot();
+    values.set(mediaPreferenceKey(account), {
+      ...migrateMediaPreferences(null, null), image: selected('workbot-sdxl'), video: disabled,
+    });
+    const { selection } = await manager.state(account);
+    expect(selection).toMatchObject({
+      imageModelId: 'workbot-flux-2-klein-4b', imagePreference: MediaPreferenceMode.Inherit,
+      imageDefault: { modelName: 'FLUX.2 Klein 4B' }, videoPreference: MediaPreferenceMode.Off,
+    });
+    expect(selection.videoModelId).toBeUndefined();
   });
 
   test('never consumes legacy choices, mirrors picks to another issuer, or exposes stale model IDs', async () => {

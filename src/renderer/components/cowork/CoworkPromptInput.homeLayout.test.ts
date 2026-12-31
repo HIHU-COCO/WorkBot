@@ -7,6 +7,7 @@ import {
   resolveMediaPreferences,
 } from '@shared/media/defaultPolicy';
 import { ProviderName } from '@shared/providers';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_VIDEO_MODEL_ID } from '@shared/workbotMedia';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
@@ -66,7 +67,7 @@ const webAgent: Agent = {
   description: '前端与全栈开发助手',
   systemPrompt: '',
   identity: '',
-  workingDirectory: '/Users/dev/ai-toolbox',
+  workingDirectory: '/workspace/ai-toolbox',
   icon: '',
   skillIds: [],
   subagentAllowAgentIds: [],
@@ -88,7 +89,7 @@ const activeSession: CoworkSession = {
   scheduledTaskId: null,
   status: CoworkSessionStatusValue.Completed,
   pinned: false,
-  cwd: '/Users/dev/ai-toolbox',
+  cwd: '/workspace/ai-toolbox',
   systemPrompt: '',
   executionMode: 'local',
   activeSkillIds: [],
@@ -272,11 +273,11 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
 
   test('a custom WorkBot model uses the same pill and reset as other models', () => {
     const html = renderPrompt({ userId: 'workbot-1234567890abcdef1234-2', mediaSelection: {
-      mode: 'auto', imagePreference: 'selected', imageModelId: 'workbot-sdxl',
-      videoPreference: 'selected', videoModelId: 'workbot-wan-2.1',
+      mode: 'auto', imagePreference: 'selected', imageModelId: WORKBOT_IMAGE_MODEL_ID,
+      videoPreference: 'selected', videoModelId: WORKBOT_VIDEO_MODEL_ID,
     } });
     expect(html).toContain('data-custom-media-pill');
-    expect(html).toContain('SDXL / Wan 2.1');
+    expect(html).toContain('FLUX.2 Klein 4B / Wan 2.1');
     expect(html).toContain(i18nService.t('mediaCustomModelResetTooltip'));
   });
 
