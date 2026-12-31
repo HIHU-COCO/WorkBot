@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import { net } from 'electron';
 import fs from 'fs';
 import http from 'http';
@@ -74,6 +76,61 @@ describe('buildHostIpcSocketPath', () => {
 });
 
 describe('LobsterHostIpcServer', () => {
+  test.each(['end', 'data'] as const)('ignores a late %s after a tool reader cancels the IPC stream', async event => {
+    const { createHostIpcFetch } = await import('../../../dsh-bundles/lobsterai-host/plugins/host-ipc-client.mjs');
+    const client = createHostIpcFetch('test-pipe');
+    const incoming = Object.assign(new EventEmitter(), {
+      statusCode: 200, headers: { 'content-type': 'text/event-stream' },
+      pause: vi.fn(), resume: vi.fn(), destroy: vi.fn(),
+    });
+    const request = vi.spyOn(http, 'request').mockImplementation(((
+      _options: http.RequestOptions, respond: (response: typeof incoming) => void,
+    ) => Object.assign(new EventEmitter(), { end: () => respond(incoming) })) as unknown as typeof http.request);
+    try {
+      const response = await client.fetch('/llm/v1/chat/completions');
+      const reader = response.body!.getReader();
+      const first = reader.read();
+      incoming.emit('data', Buffer.from('data: [DONE]\n\n'));
+      expect(new TextDecoder().decode((await first).value)).toBe('data: [DONE]\n\n');
+      const pending = reader.read();
+      await reader.cancel();
+      expect(incoming.destroy).toHaveBeenCalledOnce();
+      await expect(pending).resolves.toMatchObject({ done: true });
+      // Event callbacks already queued by Node can outlive destroy().
+      expect(() => incoming.emit(event, Buffer.from('tail'))).not.toThrow();
+      expect(() => incoming.emit('error', new Error('socket closed'))).not.toThrow();
+      expect(() => incoming.emit('close')).not.toThrow();
+    } finally {
+      request.mockRestore();
+      client.close();
+    }
+  });
+
+  test('reports an interrupted IPC response to a reader that did not cancel', async () => {
+    const server = new LobsterHostIpcServer({ runtimeDir: createTempRuntimeDir() });
+    serversToStop.push(server);
+    let interrupt!: () => void;
+    server.registerRoute(DshHostIpcRoutePrefix.Llm, (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: partial\n\n');
+      interrupt = () => res.destroy();
+    });
+    const endpoint = await server.start();
+    const { createHostIpcFetch } = await import('../../../dsh-bundles/lobsterai-host/plugins/host-ipc-client.mjs');
+    const client = createHostIpcFetch(endpoint.socketPath);
+    try {
+      const response = await client.fetch('/llm/v1/chat/completions', {
+        method: 'POST', headers: { authorization: 'Bearer ' + endpoint.secret },
+      });
+      const reader = response.body!.getReader();
+      expect((await reader.read()).done).toBe(false);
+      interrupt();
+      await expect(reader.read()).rejects.toThrow();
+    } finally {
+      client.close();
+    }
+  });
+
   test('serves authenticated JSON and SSE streams over OS IPC and rejects unauthorized or bad-host requests', async () => {
     const runtimeDir = createTempRuntimeDir();
     const server = new LobsterHostIpcServer({ runtimeDir });

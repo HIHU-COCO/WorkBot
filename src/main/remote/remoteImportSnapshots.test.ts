@@ -66,6 +66,30 @@ function bridgeFixture(f = fixture()) {
   f.store.publicationOrigins.confirm(owner, 'https://example.com', null, `legacy:${payloadHash([owner.userId, owner.scopeKey, 'desktop'])}`);
   return { ...f, bridge, request };
 }
+
+function activateLegacyTask({ bridge, store }: ReturnType<typeof bridgeFixture>): string {
+  const row = store.sync('task')!;
+  const targets: RemoteSyncTargetStore = bridge.targets;
+  // Snapshot recovery needs a known initial state. A slow CI runner can exhaust
+  // the separate admission deadline before the test reaches the recovery logic.
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  let targetId: string;
+  try {
+    targetId = targets.activateLegacy({ owner, deviceId: 'desktop', legacyStates: [{
+      localSessionId: row.local_id, deviceId: row.device_id, sessionId: row.session_id,
+      syncProtocolVersion: row.sync_protocol_version, streamEpoch: row.stream_epoch,
+      lastSourceSeq: String(row.ack_seq), lastSeq: row.server_seq,
+      sourcePurgeSeq: row.source_purge_seq, eventPurgeSeq: row.event_purge_seq,
+    }] }).targetId;
+  } finally {
+    clock.mockRestore();
+  }
+  bridge.targetId = targetId;
+  store.setProjectionIdentity(targetId, owner, 'desktop');
+  store.setFileEnvironment(targetId);
+  return targetId;
+}
+
 const ok = (data: unknown): Response => new Response(JSON.stringify({ code: 0, data }));
 function saved(f: ReturnType<typeof fixture>, overrides: object = {}) {
   const row = f.store.sync('task')!;
@@ -145,14 +169,8 @@ describe('immutable import snapshot worker', () => {
 
   it('recovers a parked v2 hash mismatch by committing a fresh wire-compatible snapshot', async () => {
     const f = bridgeFixture(fixture(0)), { bridge, store, db } = f;
-    const previous = store.sync('task')!, epoch = randomUUID();
-    const target = bridge.targets.activateLegacy({ owner, deviceId: 'desktop', legacyStates: [{ localSessionId: previous.local_id,
-      deviceId: previous.device_id, sessionId: previous.session_id, syncProtocolVersion: previous.sync_protocol_version,
-      streamEpoch: previous.stream_epoch, lastSourceSeq: String(previous.ack_seq), lastSeq: previous.server_seq,
-      sourcePurgeSeq: previous.source_purge_seq, eventPurgeSeq: previous.event_purge_seq }] });
-    bridge.targetId = target.targetId;
-    store.setProjectionIdentity(target.targetId, owner, 'desktop');
-    store.setFileEnvironment(target.targetId);
+    const epoch = randomUUID();
+    activateLegacyTask(f);
     const context = bridge.taskContext();
     bridge.retentionSupported = true;
     bridge.fenceCheckedAt = Date.now();
@@ -385,12 +403,7 @@ describe('immutable import snapshot worker', () => {
   });
   it('stops budget failures until explicit retry instead of re-encoding the same long session', async () => {
     const f = bridgeFixture();
-    const row = f.store.sync('task')!;
-    const target = f.bridge.targets.activateLegacy({ owner, deviceId: 'desktop', legacyStates: [{ localSessionId: row.local_id,
-      deviceId: row.device_id, sessionId: row.session_id, syncProtocolVersion: row.sync_protocol_version, streamEpoch: row.stream_epoch,
-      lastSourceSeq: String(row.ack_seq), lastSeq: row.server_seq, sourcePurgeSeq: row.source_purge_seq, eventPurgeSeq: row.event_purge_seq }] });
-    f.bridge.targetId = target.targetId;
-    f.store.setProjectionIdentity(target.targetId, owner, 'desktop'); f.store.setFileEnvironment(target.targetId);
+    activateLegacyTask(f);
     const create = vi.spyOn(f.snapshots, 'create').mockRejectedValue(new RemoteImportSnapshotError('REMOTE_IMPORT_BUDGET'));
     await f.bridge.syncSessions();
     expect(f.store.get<any>('syncFailure:task')?.blocked).toBe(true);
@@ -400,12 +413,8 @@ describe('immutable import snapshot worker', () => {
   it('quarantines a legacy task without source environment proof instead of entering import recovery', async () => {
     const source = fixture();
     source.db.prepare('DELETE FROM remote_publication_origins WHERE local_id=?').run('task');
-    const f = bridgeFixture(source), row = f.store.sync('task')!;
-    const target = f.bridge.targets.activateLegacy({ owner, deviceId: 'desktop', legacyStates: [{ localSessionId: row.local_id,
-      deviceId: row.device_id, sessionId: row.session_id, syncProtocolVersion: row.sync_protocol_version, streamEpoch: row.stream_epoch,
-      lastSourceSeq: String(row.ack_seq), lastSeq: row.server_seq, sourcePurgeSeq: row.source_purge_seq, eventPurgeSeq: row.event_purge_seq }] });
-    f.bridge.targetId = target.targetId;
-    f.store.setProjectionIdentity(target.targetId, owner, 'desktop'); f.store.setFileEnvironment(target.targetId);
+    const f = bridgeFixture(source);
+    activateLegacyTask(f);
     const create = vi.spyOn(f.snapshots, 'create');
     expect(f.db.prepare('SELECT admission FROM remote_sync_session_admissions WHERE local_session_id=?').get('task'))
       .toEqual({ admission: 'quarantined' });
@@ -530,18 +539,14 @@ describe('immutable import snapshot worker', () => {
 
 describe('recovery of rejected empty initial snapshots', () => {
   function rejectedInitial(protocolVersion = 1) {
-    const f = bridgeFixture(fixture(0)), row = f.store.sync('task')!;
-    const target = f.bridge.targets.activateLegacy({ owner, deviceId: 'desktop', legacyStates: [{ localSessionId: row.local_id,
-      deviceId: row.device_id, sessionId: row.session_id, syncProtocolVersion: row.sync_protocol_version, streamEpoch: row.stream_epoch,
-      lastSourceSeq: String(row.ack_seq), lastSeq: row.server_seq, sourcePurgeSeq: row.source_purge_seq, eventPurgeSeq: row.event_purge_seq }] });
-    f.bridge.targetId = target.targetId;
-    f.store.setProjectionIdentity(target.targetId, owner, 'desktop'); f.store.setFileEnvironment(target.targetId);
+    const f = bridgeFixture(fixture(0));
+    const targetId = activateLegacyTask(f);
     f.store.put(`settings:${owner.userId}:${owner.scopeKey}`, { enabled: true, name: 'Desktop', settingsVersion: '1', workspaces: [] });
     vi.spyOn(f.bridge, 'schedule').mockImplementation(() => {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(console, 'debug').mockImplementation(() => {});
     const parts = [{ partNo: 0, byteSize: 14, payloadHash: payloadHash({ records: [] }) }];
-    const entry = saved(f, { environment: target.targetId, beginAttempted: true, baseSourceSeq: '0', parts,
+    const entry = saved(f, { environment: targetId, beginAttempted: true, baseSourceSeq: '0', parts,
       ...(protocolVersion === RemoteRetention.Version ? { syncProtocolVersion: RemoteRetention.Version, expectedStreamEpoch: null, migration: true } : {}),
       manifest: { partCount: 1, recordCounts: {}, manifestHash: payloadHash(parts) } });
     f.store.put('import:task', entry);

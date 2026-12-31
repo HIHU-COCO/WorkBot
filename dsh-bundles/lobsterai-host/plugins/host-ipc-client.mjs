@@ -139,11 +139,11 @@ export function createHostIpcFetch(socketPath) {
 
         const status = res.statusCode ?? 200;
         const isNullBody = status === 101 || status === 204 || status === 205 || status === 304;
+        let closed = false;
         const body = isNullBody
           ? null
           : new ReadableStream({
               start(controller) {
-                let closed = false;
                 const finish = () => {
                   if (closed) return;
                   closed = true;
@@ -171,9 +171,13 @@ export function createHostIpcFetch(socketPath) {
                 });
               },
               pull() {
-                res.resume();
+                if (!closed) res.resume();
               },
               cancel() {
+                // A reader may stop at [DONE] before Node delivers the final data/end
+                // events. The Web stream is already closed when cancel runs.
+                if (closed) return;
+                closed = true;
                 res.destroy();
               },
             });
