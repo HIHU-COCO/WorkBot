@@ -26,11 +26,13 @@ import {
 } from '../../shared/dshEngine/hostConstants';
 import { EnterpriseApiErrorCode } from '../../shared/enterpriseAccount/constants';
 import { OpenClawProviderId, ProviderName } from '../../shared/providers/constants';
+import { LOBSTERAI_REQUEST_OPTIONS_FIELD, LOBSTERAI_REQUEST_OPTIONS_VERSION } from '../../shared/providers/lobsterAIRequestOptions';
 import {
   LOBSTERAI_CLIENT_CAPABILITIES,
   LOBSTERAI_CLIENT_CAPABILITIES_HEADER,
   LOBSTERAI_CLIENT_VERSION_HEADER,
 } from '../../shared/providers/modelRuntimeProfiles';
+import { ModelThinkingLevel } from '../../shared/providers/modelThinking';
 import { isSharedDeepseekEndpoint, SHARED_DEEPSEEK_MODEL_ID } from '../../shared/providers/sharedDeepseek';
 import type { EnterpriseAuthSessionSnapshot } from '../enterpriseAccount/membershipRevocation';
 import { createLlmSpanId, createLlmTraceId } from './llmTrace';
@@ -53,6 +55,7 @@ import {
   type PromptUsage,
   resolvePromptAnchorKey,
 } from './promptPrefixDiagnostics';
+import { sharedDeepseekThinkingConfig } from './sharedDeepseekCatalog';
 
 const PROXY_BIND_HOST = '127.0.0.1';
 const DSH_EXTERNAL_SESSION_HEADER = 'x-lobsterai-dsh-session';
@@ -1197,9 +1200,17 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
       }
       observePromptPrefix(requestTrace, parsedBody, body.length, requestModel);
     }
-    const upstreamBody = shouldHydrateGeminiChatCompletionsBody(effectiveReqUrl)
-      ? hydrateGeminiChatCompletionsBody(body)
-      : body;
+    let upstreamBody = body;
+    if (shared && isRecord(parsedBody) && LOBSTERAI_REQUEST_OPTIONS_FIELD in parsedBody) {
+      if (!applySharedDeepseekThinking(parsedBody)) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Unsupported shared model thinking options' }));
+        return;
+      }
+      upstreamBody = Buffer.from(JSON.stringify(parsedBody));
+    } else if (shouldHydrateGeminiChatCompletionsBody(effectiveReqUrl)) {
+      upstreamBody = hydrateGeminiChatCompletionsBody(body);
+    }
 
     // Build upstream URL: serverBaseUrl + request path
     // DSH sends to /v1/chat/completions (or /v1/lobsterai-server/chat/completions),
@@ -1389,6 +1400,33 @@ type ParsedProxySSEPacket = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+// The WorkBot relay accepts native DeepSeek fields, not the plan server's
+// internal envelope. Use the selected level (max), not its runtime alias (xhigh).
+function applySharedDeepseekThinking(payload: Record<string, unknown>): boolean {
+  const options = payload[LOBSTERAI_REQUEST_OPTIONS_FIELD];
+  if (!isRecord(options) || options.version !== LOBSTERAI_REQUEST_OPTIONS_VERSION
+    || !isRecord(options.thinking)) return false;
+  const level = options.thinking.level;
+  if (!sharedDeepseekThinkingConfig.options.some(option => option.level === level)) return false;
+
+  delete payload[LOBSTERAI_REQUEST_OPTIONS_FIELD];
+  delete payload.reasoning;
+  delete payload.reasoning_content;
+  if (level === ModelThinkingLevel.Off) {
+    payload.thinking = { type: 'disabled' };
+    delete payload.reasoning_effort;
+    for (const message of toArray(payload.messages)) {
+      if (!isRecord(message)) continue;
+      delete message.reasoning;
+      delete message.reasoning_content;
+    }
+  } else {
+    payload.thinking = { type: 'enabled' };
+    payload.reasoning_effort = level;
+  }
+  return true;
 }
 
 function toArray(value: unknown): unknown[] {

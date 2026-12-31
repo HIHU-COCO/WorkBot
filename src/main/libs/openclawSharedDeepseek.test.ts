@@ -86,6 +86,40 @@ test.each([null, 'http://relay.example/api/workbot/v1/chat/completions', url + '
   },
 );
 
+test.each(['off', 'low', 'high', 'max'])('translates %s for the WorkBot relay and preserves tools and streaming', async level => {
+  const requestWorkBotShared = vi.fn(async (_url: string, _bytes: Uint8Array) => new Response('ok'));
+  configure({ getAuthTokens: () => null, requestWorkBotShared });
+  const original = JSON.parse(body);
+  const assistant = { role: 'assistant', content: 'done', reasoning_content: 'previous' };
+  const response = await dispatchModelGatewayRequest(chat, {
+    body: JSON.stringify({
+      ...original, messages: [...original.messages, assistant],
+      lobsterai_options: { version: 1, thinking: { level } },
+      thinking: { type: 'enabled' }, reasoning: { effort: 'xhigh' }, reasoning_effort: 'xhigh',
+    }),
+  });
+  expect(await response.text()).toBe('ok');
+  const sent = JSON.parse(new TextDecoder().decode(requestWorkBotShared.mock.calls[0][1]));
+  expect(sent).toEqual({
+    ...original,
+    messages: [...original.messages, level === 'off' ? { role: 'assistant', content: 'done' } : assistant],
+    thinking: { type: level === 'off' ? 'disabled' : 'enabled' },
+    ...(level === 'off' ? {} : { reasoning_effort: level }),
+  });
+  expect(net.fetch).not.toHaveBeenCalled();
+});
+
+test.each([null, { version: 2, thinking: { level: 'high' } }, { version: 1, thinking: { level: 'medium' } }])(
+  'rejects invalid shared thinking options locally: %j', async options => {
+    configure();
+    const response = await dispatchModelGatewayRequest(chat, {
+      body: JSON.stringify({ ...JSON.parse(body), lobsterai_options: options }),
+    });
+    expect(response.status).toBe(400);
+    expect(net.fetch).not.toHaveBeenCalled();
+  },
+);
+
 test('fails closed without a signed-in account even if a stale token remains', async () => {
   configure({ getSessionKey: () => null });
   expect((await dispatchModelGatewayRequest(chat, { body })).ok).toBe(false);
