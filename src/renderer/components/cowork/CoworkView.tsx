@@ -259,6 +259,7 @@ const CoworkView: React.FC<CoworkViewProps> = ({
     workingDirectory: currentAgentWorkingDirectory,
     selectedModel: currentAgentSelectedModel,
     selectedModelRef: currentAgentSelectedModelRef,
+    usesSharedDeepseek,
     startModel: homeStartModel,
     usesServerQuota: homeModelUsesServerQuota,
     quotaReason: homeQuotaReason,
@@ -468,11 +469,13 @@ const CoworkView: React.FC<CoworkViewProps> = ({
         try {
           const apiConfig = await coworkService.checkApiConfig();
           if (apiConfig && !apiConfig.hasConfig) {
-            // No usable model config: steer toward plan models (login/subscribe)
-            // rather than opening the custom-model settings page uninvited.
-            setModelAccessPrompt(
-              isLoggedIn ? ModelAccessPromptKind.Subscribe : ModelAccessPromptKind.Login,
-            );
+            if (usesSharedDeepseek) {
+              window.dispatchEvent(new CustomEvent('app:showToast', { detail: i18nService.t('coworkErrorModelServiceUnavailable') }));
+            } else {
+              setModelAccessPrompt(
+                isLoggedIn ? ModelAccessPromptKind.Subscribe : ModelAccessPromptKind.Login,
+              );
+            }
             isStartingRef.current = false;
             return false;
           }

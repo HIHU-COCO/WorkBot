@@ -498,6 +498,7 @@ import {
   ServerModelRunGateReason,
   setAuthTokensGetter,
   setServerBaseUrlGetter,
+  setSharedDeepseekAccessGetter,
   setStoreGetter,
   updateServerModelMetadata,
   updateServerModelMetadataFromResponse,
@@ -6028,6 +6029,9 @@ if (!gotTheLock) {
   };
 
   const sharedDeepseekForAccount = (): string | null => {
+    if (getWorkBotGrant()) {
+      return resolveEnterpriseConfigPath() ? null : workBotSession?.sharedEndpoint() ?? null;
+    }
     const endpoint = getSharedDeepseekEndpoint();
     if (!endpoint || !remoteCredentialsAllowed || !getAuthTokens()?.accessToken
       || getAuthUser()?.accountMode === EnterpriseAccountMode.Enterprise
@@ -7114,11 +7118,7 @@ if (!gotTheLock) {
     restrictionHint?: string;
   };
 
-  const loadAvailableServerModels = async (options: {
-    reason: string;
-    awaitConfigSync?: boolean;
-    forceConfigSync?: boolean;
-  }): Promise<AvailableServerModel[]> => {
+  const fetchPlanModels = async (): Promise<AvailableServerModel[]> => {
     const requestAccountGeneration = authAccountGeneration;
     const requestAccountScope = getCurrentMediaAccountScope();
     const serverBaseUrl = getServerApiBaseUrl();
@@ -7156,11 +7156,24 @@ if (!gotTheLock) {
       throw new Error(data.message || 'Server model response is invalid.');
     }
 
-    const models: AvailableServerModel[] = withSharedDeepseek(data.data, !!sharedDeepseekForAccount());
-    const serverModelsChanged = updateServerModelMetadataFromResponse(models);
     saveStartupAuthCachePatch(getStore(), extractAuthCacheUserId(getAuthUser()), {
       serverModels: data.data,
     });
+    return data.data;
+  };
+
+  const loadAvailableServerModels = async (options: {
+    reason: string;
+    awaitConfigSync?: boolean;
+    forceConfigSync?: boolean;
+  }): Promise<AvailableServerModel[]> => {
+    const requestAccountGeneration = authAccountGeneration;
+    const requestAccountScope = getCurrentMediaAccountScope();
+    // Personal WorkBot accounts have no plan token and never query the legacy catalog.
+    const plan = getWorkBotGrant() ? [] : await fetchPlanModels();
+    if (requestAccountGeneration !== authAccountGeneration) throw new Error(t('authAccountChanged'));
+    const models: AvailableServerModel[] = withSharedDeepseek(plan, !!sharedDeepseekForAccount());
+    const serverModelsChanged = updateServerModelMetadataFromResponse(models);
     const serverModelIds = models.map(model => model.modelId);
     const serverModelsMissingFromConfig = !openClawConfigHasServerModels(serverModelIds);
     const configSyncOptions = {
@@ -9243,6 +9256,15 @@ if (!gotTheLock) {
     onExpired: () => clearLocalAuthSession({ reason: AuthSessionChangeReason.RefreshRejected, notifyRenderer: true }),
     onVerified: (sender) => {
       lastAuthGateSessionChangeReason = null;
+      const changed = updateServerModelMetadataFromResponse(withSharedDeepseek([], !!sharedDeepseekForAccount()));
+      // A guest engine may already have booted with an empty catalog. Cold starts
+      // pick up the metadata above when the login gate opens.
+      if (changed && authGateLifecycle?.isServicesActive()) {
+        const generation = authAccountGeneration;
+        void Promise.resolve(bootstrapEngineFlight.getInFlight()).then(() => {
+          if (generation === authAccountGeneration) return syncAccountConfig('workbot-models-verified');
+        }).catch(error => console.warn('[WorkBot] Model sync failed after sign-in:', error));
+      }
       emitAuthAccessStateChanged();
       void authGateLifecycle?.syncState('user-login');
       if (sender !== undefined) {
@@ -10100,9 +10122,7 @@ if (!gotTheLock) {
 
   ipcMain.handle(AuthIpcChannel.GetModels, async () => {
     try {
-      if (getWorkBotGrant()) return { success: true, models: [] };
-      const tokens = getAuthTokens();
-      if (!tokens) {
+      if (!getWorkBotGrant() && !getAuthTokens()) {
         console.log('[Auth:getModels] No auth tokens available');
         return { success: false };
       }
@@ -17535,6 +17555,7 @@ if (!gotTheLock) {
       return tokens;
     });
     setServerBaseUrlGetter(() => getServerApiBaseUrl());
+    setSharedDeepseekAccessGetter(() => !!sharedDeepseekForAccount());
 
     // Hydrate cached server models & quota gate synchronously from SQLite (<2ms)
     // so window creation and DSH boot never wait on remote HTTPS round trips.
@@ -17594,6 +17615,12 @@ if (!gotTheLock) {
         networkRecovery: modelNetworkRecovery,
         getAuthTokens: () => remoteCredentialsAllowed ? getAuthTokens() : null,
         getSharedDeepseekEndpoint: sharedDeepseekForAccount,
+        requestWorkBotShared: async (endpoint, body, signal) => {
+          if (!remoteCredentialsAllowed || !workBotSession || endpoint !== sharedDeepseekForAccount()) {
+            throw new Error('WorkBot session changed');
+          }
+          return workBotSession.requestShared(endpoint, body, signal);
+        },
         refreshToken: reason => authSessionManager.refresh(reason),
         getServerBaseUrl: getServerApiBaseUrl,
         getAccountContextHeaders: getEnterpriseAccountHeaders,

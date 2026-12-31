@@ -51,7 +51,7 @@ export type Account = {
   ledger: { id: number; reason: keyof typeof Reason; delta: number; created: number }[];
   drafts: { id: number; text: string; created: number }[];
 };
-export type State = { user: Account | null; model: string; releases: Release[] };
+export type State = { user: Account | null; model: string; releases: Release[]; sharedDeepseek?: true };
 export type Admin = {
   users: Pick<Account, 'id' | 'name' | 'email' | 'credits' | 'until'>[];
   releases: Release[];
