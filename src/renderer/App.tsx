@@ -63,6 +63,7 @@ import { getDshPluginPanelKey } from './components/dsh/pluginViewModel';
 import ExpertPlazaView from './components/experts/ExpertPlazaView';
 import LibraryView from './components/library/LibraryView';
 import FirstRunLoginIntroduction from './components/login/FirstRunLoginIntroduction';
+import WorkBotLoginHost from './components/login/WorkBotLoginHost';
 import { MigrationReportModal } from './components/migration/MigrationReportModal';
 import LegacyHistorySyncModal from './components/ownership/LegacyHistorySyncModal';
 import OwnershipHost from './components/ownership/OwnershipHost';
@@ -2331,6 +2332,7 @@ const App: React.FC = () => {
           ) : (
             <FirstRunLoginIntroduction
               forced
+              managedLogin={enterpriseConfig !== null}
               gateReason={authGate.reason}
             />
           )}
@@ -2406,7 +2408,6 @@ const App: React.FC = () => {
           onWidthChange={setSidebarWidth}
           updateNotice={!isSidebarCollapsed && !isUpdateInteractionBlocked ? updateCard : null}
           hideLogin={enterpriseConfig?.ui?.login === 'hide'}
-          managedLogin={enterpriseConfig !== null}
         />
         <div className="flex-1 min-w-0">
           {/* The main area meets the sidebar edge to edge (no inset card
@@ -2494,8 +2495,10 @@ const App: React.FC = () => {
             <AppUpdateBlockingPanel updateState={appUpdateState} />
           </AppUpdateInteractionOverlay>
         )}
-        {shouldShowNewUserOnboarding && (
-          <FirstRunLoginIntroduction onContinueAsGuest={handleFirstRunGuest} />
+        {shouldShowNewUserOnboarding ? (
+          <FirstRunLoginIntroduction managedLogin={enterpriseConfig !== null} onContinueAsGuest={handleFirstRunGuest} />
+        ) : !authIsLoggedIn && !enterpriseConfig && !isUpdateInteractionBlocked && (
+          <WorkBotLoginHost />
         )}
       </div>
 

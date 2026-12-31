@@ -652,10 +652,20 @@ class AuthService {
     }
   }
 
-  /**
-   * Initiate login (opens system browser).
-   */
+  /** A successful handoff only opens the sign-in UI. Authentication is verified separately. */
   async login(): Promise<AuthLoginResult> {
+    const previousAttempt = this.loginAttemptSequence;
+    const policy = await window.electron.enterprise.getConfig().catch(() => null);
+    if (!policy?.success || policy.config?.ui?.login === 'hide' || previousAttempt !== this.loginAttemptSequence) {
+      return { success: false, reason: AuthLoginFailureReason.Cancelled };
+    }
+    if (!policy.config) {
+      // Personal installs must never look up a portal URL, including when the
+      // WorkBot account server is missing. Companion windows share the main UI.
+      if (store.getState().auth.isLoggedIn) return { success: false, reason: AuthLoginFailureReason.Cancelled };
+      return { success: await window.electron.auth.requestWorkBotLogin().catch(() => false) };
+    }
+
     const replacesAttempt = browserLoginSession.getSnapshot() !== null || browserLoginSession.isCancelled();
     const attemptId = ++this.loginAttemptSequence;
     writeAuthRendererLog('info', `login attempt ${attemptId} started`);

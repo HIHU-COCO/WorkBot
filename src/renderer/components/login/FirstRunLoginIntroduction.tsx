@@ -16,6 +16,7 @@ import WorkBotLoginForm from './WorkBotLoginForm';
 interface FirstRunLoginIntroductionProps {
   onContinueAsGuest?: () => Promise<void>;
   onDismiss?: () => void;
+  managedLogin?: boolean;
   forced?: boolean;
   gateReason?: AuthGateReason | null;
 }
@@ -28,17 +29,20 @@ interface FirstRunLoginIntroductionProps {
 const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
   onContinueAsGuest,
   onDismiss,
+  managedLogin = false,
   forced = false,
   gateReason = AuthGateReason.FirstRun,
 }) => {
-  const session = useBrowserLoginSession();
+  const browserSession = useBrowserLoginSession();
+  const session = managedLogin ? browserSession : null;
   const [showGuest, setShowGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [origin, setOrigin] = useState<string | null | undefined>();
   const [originFailed, setOriginFailed] = useState(false);
 
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
-    if (originFailed) return;
+    if (managedLogin) return;
     let current = true;
     void authService.workBotOrigin().then(value => {
       if (current) setOrigin(value);
@@ -46,7 +50,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
       if (current) setOriginFailed(true);
     });
     return () => { current = false; };
-  }, [originFailed]);
+  }, [managedLogin, retry]);
   const [continuing, setContinuing] = useState(false);
   const [continueFailed, setContinueFailed] = useState(false);
   const t = i18nService.t.bind(i18nService);
@@ -68,6 +72,7 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
   }, [forced, showGuest]);
 
   const start = () => {
+    if (!managedLogin) return;
     reportOnboardingAction('guide_start_experience_click', {
       source: analyticsSource,
       authGateReason,
@@ -161,29 +166,28 @@ const FirstRunLoginIntroduction: React.FC<FirstRunLoginIntroductionProps> = ({
             {t('wbWelcome')}
           </h1>
           {forcedNoticeKey && <p role="status" className="login-first-run-notice">{t(forcedNoticeKey)}</p>}
-          {originFailed ? (
+          {managedLogin ? (
+            <button type="button" className="login-first-run-primary" onClick={start}>
+              <ArrowTopRightOnSquareIcon aria-hidden="true" />{t('wbLegacyLogin')}
+            </button>
+          ) : originFailed || origin === null ? (
             <>
-              <p role="alert" className="login-first-run-description">{t('wbUnavailable')}</p>
-              <button type="button" className="login-first-run-primary" onClick={() => setOriginFailed(false)}>
+              <p role="alert" className="login-first-run-description">{t(originFailed ? 'wbUnavailable' : 'wbNoEndpoint')}</p>
+              <button type="button" className="login-first-run-primary" onClick={() => {
+                setOriginFailed(false);
+                setOrigin(undefined);
+                setRetry(value => value + 1);
+              }}>
                 {t('retry')}
               </button>
             </>
           ) : origin === undefined ? <p role="status" className="login-first-run-note">{t('loading')}</p> : (
-            <>
-              {origin ? <WorkBotLoginForm origin={origin} busy={busy} setBusy={setBusy} /> : (
-                <>
-                  <p className="login-first-run-description">{t('wbNoEndpoint')}</p>
-                  <button type="button" className="login-first-run-primary" onClick={start}>
-                    <ArrowTopRightOnSquareIcon aria-hidden="true" />{t('wbLegacyLogin')}
-                  </button>
-                </>
-              )}
-              {!forced && onContinueAsGuest && (
-                <button type="button" disabled={busy} className="login-first-run-text" onClick={close}>{t('wbGuest')}</button>
-              )}
-              {agreement}
-            </>
+            <WorkBotLoginForm origin={origin} busy={busy} setBusy={setBusy} />
           )}
+          {!forced && onContinueAsGuest && (
+            <button type="button" disabled={busy} className="login-first-run-text" onClick={close}>{t('wbGuest')}</button>
+          )}
+          {agreement}
           {!forced && onDismiss && (
             <button type="button" disabled={busy} className="login-first-run-text" onClick={close}>{t('cancel')}</button>
           )}

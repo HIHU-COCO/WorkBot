@@ -9,6 +9,7 @@ interface Deps {
   ipcMain: Pick<IpcMain, 'handle'>;
   client: WorkBotAccount | null;
   mainWindowId: () => number | undefined;
+  showLogin: () => boolean;
   attempt: AuthLoginAttempt;
   read: () => WorkBotGrant | null;
   hasOtherAccount: () => boolean;
@@ -62,6 +63,11 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   }
 
   deps.ipcMain.handle(AuthIpcChannel.WorkBotOrigin, () => client?.origin ?? null);
+  // Other windows can ask to show the form, but only the main window can submit it.
+  deps.ipcMain.handle(AuthIpcChannel.RequestWorkBotLogin, event => {
+    if (event.senderFrame !== event.sender.mainFrame || verified || deps.hasOtherAccount()) return false;
+    return deps.showLogin();
+  });
   deps.ipcMain.handle(AuthIpcChannel.WorkBotSignIn, async (event, input: WorkBotSignIn): Promise<WorkBotResult> => {
     if (!client || event.sender.id !== deps.mainWindowId() || event.senderFrame !== event.sender.mainFrame
       || deps.hasOtherAccount() || verified) return { success: false, error: Failure.Unavailable };
