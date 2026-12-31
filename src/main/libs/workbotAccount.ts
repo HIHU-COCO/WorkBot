@@ -10,6 +10,18 @@ const PROVIDER = 'workbot-portal';
 const requestTimeout = 12_000;
 const sevenDays = 7 * 24 * 60 * 60 * 1000;
 
+declare const __WORKBOT_PUBLIC_ACCOUNT_ORIGIN__: string | null;
+
+// An official install always uses the issuer selected at build time. Do not let
+// stale launcher settings redirect email credentials to another account server.
+export function getWorkBotAccountOrigin(packaged: boolean): string | null {
+  if (packaged && typeof __WORKBOT_PUBLIC_ACCOUNT_ORIGIN__ === 'string') {
+    return resolveWorkBotOrigin(__WORKBOT_PUBLIC_ACCOUNT_ORIGIN__);
+  }
+  return resolveWorkBotOrigin(process.env.WORKBOT_ACCOUNT_ORIGIN
+    ?? (packaged ? undefined : 'http://127.0.0.1:4310'));
+}
+
 export interface WorkBotGrant {
   provider: typeof PROVIDER;
   origin: string;

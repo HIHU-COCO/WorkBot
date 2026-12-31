@@ -7,6 +7,7 @@ import electron from 'vite-plugin-electron';
 import renderer from 'vite-plugin-electron-renderer';
 
 import { remoteWorkerBuilds } from './remote-workers.config';
+import { publicAccountOrigin } from './scripts/workbot-account-origin.mjs';
 import { sharedDeepseekEndpointForOrigin } from './src/shared/providers/sharedDeepseek';
 
 function sharedDeepseekEndpoint() {
@@ -112,6 +113,9 @@ function silkWasmAssetPlugin(): Plugin {
 
 export default defineConfig(({ command }) => {
   const productionMinify = command === 'build' ? 'esbuild' : false;
+  const accountOrigin = command === 'build' && process.env.WORKBOT_PUBLIC_ACCOUNT_ORIGIN
+    ? publicAccountOrigin(process.env.WORKBOT_PUBLIC_ACCOUNT_ORIGIN)
+    : null;
   return {
   define: {
     // KaTeX ESM bundle references this compile-time constant.
@@ -127,6 +131,7 @@ export default defineConfig(({ command }) => {
         vite: {
           define: {
             __LOBSTERAI_BUILD_REVISION__: JSON.stringify(buildRevision()),
+            __WORKBOT_PUBLIC_ACCOUNT_ORIGIN__: JSON.stringify(accountOrigin),
             __WORKBOT_SHARED_DEEPSEEK_ENDPOINT__: JSON.stringify(sharedDeepseekEndpoint()),
           },
           plugins: [silkWasmAssetPlugin()],

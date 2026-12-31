@@ -107,6 +107,7 @@ interface SidebarProps {
   onWidthChange?: (width: number) => void;
   updateNotice?: React.ReactNode;
   hideLogin?: boolean;
+  managedLogin?: boolean;
 }
 
 const DEFAULT_SIDEBAR_WIDTH = 260;
@@ -236,6 +237,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   onWidthChange,
   updateNotice,
   hideLogin,
+  managedLogin,
 }) => {
   const dispatch = useDispatch();
   const currentAgentId = useSelector((state: RootState) => state.agent.currentAgentId);
@@ -1113,6 +1115,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             {!hideLogin && (
               <div className="min-w-0 shrink-0">
                 <LoginButton
+                  managedLogin={managedLogin}
                   onActivate={closeRemote}
                   dismissMenu={remoteOpen}
                   loggedOutVariant="sidebarPromo"

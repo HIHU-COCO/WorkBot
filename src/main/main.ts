@@ -784,7 +784,7 @@ import { TaskUsageAnalytics } from './libs/usageAnalytics';
 import { type UsageTitleOutbox, UsageTitleSync } from './libs/usageTitleSync';
 import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
-import { isWorkBotGrant, resolveWorkBotOrigin, WorkBotAccount } from './libs/workbotAccount';
+import { getWorkBotAccountOrigin, isWorkBotGrant, WorkBotAccount } from './libs/workbotAccount';
 import { getLogFilePath, initLogger } from './logger';
 import { McpRuntime } from './mcp/mcpRuntime';
 import { createNeteaseMailDesktop } from './mcp/neteaseMail/desktop';
@@ -9214,8 +9214,7 @@ if (!gotTheLock) {
     return quota;
   };
 
-  const accountOrigin = resolveWorkBotOrigin(process.env.WORKBOT_ACCOUNT_ORIGIN
-    ?? (app.isPackaged ? undefined : 'http://127.0.0.1:4310'));
+  const accountOrigin = getWorkBotAccountOrigin(app.isPackaged);
   workBotSession = registerWorkBotAccountHandlers({
     ipcMain, attempt: authLoginAttempt, read: getWorkBotGrant,
     client: accountOrigin && !resolveEnterpriseConfigPath() ? new WorkBotAccount(accountOrigin, safeStorage) : null,

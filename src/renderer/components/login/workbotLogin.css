@@ -83,8 +83,6 @@
 .wb-login .login-first-run-secondary { color: var(--wb-ink); border-color: var(--wb-border); background: var(--wb-surface); }
 .wb-login .login-first-run-secondary svg { color: var(--wb-accent); }
 .wb-login .login-first-run-secondary:hover:enabled { background: var(--wb-hover); border-color: var(--wb-accent); }
-.wb-divider { font-size: 12px; color: var(--wb-secondary); display: flex; align-items: center; gap: 12px; }
-.wb-divider::before, .wb-divider::after { content: ''; flex: 1; height: 1px; background: var(--wb-border); }
 .wb-login :is(.login-first-run-text,.login-first-run-note,.login-first-run-description,.login-first-run-agreement,.login-first-run-step-number) { color: var(--wb-secondary); }
 .wb-login .login-first-run-agreement { line-height: 1.65; }
 .wb-login .login-first-run-agreement button { color: var(--wb-accent); }
