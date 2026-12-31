@@ -1249,6 +1249,16 @@ describe('Windows installer hardening contracts', () => {
     );
   });
 
+  test('omits the uninstall analytics variables and both consumers in public Windows builds', () => {
+    const nsis = repoFile('scripts/nsis-installer.nsh');
+    expect(nsis).toMatch(/!if "\$\{APP_ID\}" != "com\.hihucoco\.workbot"\s+!define WORKBOT_UNINSTALL_ANALYTICS\s+!include "[^"]+nsis-uninstall-analytics\.nsh"\s+!endif/);
+    for (const action of ['Prepare', 'Report']) {
+      expect(nsis).toMatch(new RegExp(
+        '!ifdef WORKBOT_UNINSTALL_ANALYTICS\\s+!insertmacro Lobster' + action + 'UninstallAnalytics\\s+!endif',
+      ));
+    }
+  });
+
   test('does not write installer logs or skills to the original client profile', () => {
     for (const name of ['nsis-installer.nsh', 'nsis-uninstall-analytics.nsh']) {
       const contents = repoFile('scripts/' + name);

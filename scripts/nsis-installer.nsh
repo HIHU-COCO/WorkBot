@@ -1,7 +1,11 @@
 !include "FileFunc.nsh"
 ; Windows makensis splits !include paths only on "\" (it enumerates the parent
 ; directory to support wildcards), so a "/" here fails with "could not find".
-!include "${__FILEDIR__}\nsis-uninstall-analytics.nsh"
+; Keep both the variables and their readers out of the public uninstaller.
+!if "${APP_ID}" != "com.hihucoco.workbot"
+  !define WORKBOT_UNINSTALL_ANALYTICS
+  !include "${__FILEDIR__}\nsis-uninstall-analytics.nsh"
+!endif
 !include "${__FILEDIR__}\nsis-uninstall-remote-identity.nsh"
 
 ; Build-time payload size metadata, generated into build-tar/ by
@@ -1922,7 +1926,7 @@ FunctionEnd
     !insertmacro EnsureInstallerAttemptId
     !insertmacro ResolveTrustedPowerShell
     !insertmacro stopLobsterAIProcesses
-    !if "${APP_ID}" != "com.hihucoco.workbot"
+    !ifdef WORKBOT_UNINSTALL_ANALYTICS
       !insertmacro LobsterPrepareUninstallAnalytics
     !endif
   !endif
@@ -2785,7 +2789,7 @@ FunctionEnd
 !macro customUnInstall
   !insertmacro LobsterCleanRemovedProfileIdentity
   !insertmacro LobsterUnregisterOpenWith
-  !if "${APP_ID}" != "com.hihucoco.workbot"
+  !ifdef WORKBOT_UNINSTALL_ANALYTICS
     !insertmacro LobsterReportUninstallAnalytics
   !endif
 !macroend
