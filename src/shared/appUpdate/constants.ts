@@ -78,9 +78,16 @@ export interface AppUpdateDownloadProgress {
   speed: number | undefined;
 }
 
+export interface WorkBotUpdateAsset {
+  sha: string;
+  sha256: string;
+  bytes: number;
+}
+
 export interface AppUpdateInfo {
   /** Public Windows builds can share an Electron package version. */
   installedBuild?: number;
+  workBotAsset?: WorkBotUpdateAsset;
   latestVersion: string;
   date: string;
   changeLog: { zh: ChangeLogEntry; en: ChangeLogEntry };
@@ -127,8 +134,8 @@ export interface AppUpdateActiveWorkloads {
   hasActiveWorkloads: boolean;
 }
 
-export const APP_UPDATE_POLL_INTERVAL_MS = 2 * 60 * 60 * 1000;
-export const APP_UPDATE_HEARTBEAT_INTERVAL_MS = 30 * 60 * 1000;
+export const APP_UPDATE_STARTUP_DELAY_MS = 5_000;
+export const APP_UPDATE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * True when the update URL points at a download landing page that the user

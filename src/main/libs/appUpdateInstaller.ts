@@ -1,4 +1,5 @@
 import { exec, execFile, spawn } from 'child_process';
+import { createHash } from 'crypto';
 import { app, session, shell } from 'electron';
 import fs from 'fs';
 import path from 'path';
@@ -7,8 +8,10 @@ import { pipeline } from 'stream/promises';
 
 import {
   APP_UPDATE_ELEVATION_DECLINED_ERROR,
+  APP_UPDATE_FILE_INVALID_ERROR,
   AppUpdateInstallStage,
   type AppUpdateSource,
+  type WorkBotUpdateAsset,
 } from '../../shared/appUpdate/constants';
 import { APP_UPDATE_DOWNLOAD_DIR_NAME } from '../appConstants';
 import { quitAppWithoutConfirmation } from './appQuitConfirmation';
@@ -18,6 +21,7 @@ import {
   WINDOWS_INSTALLER_URL_POLICY_VERSION,
   type WindowsInstallerUrlPolicyReceipt,
 } from './appUpdateUrlPolicy';
+import { fetchWorkBotInstaller } from './workbotUpdate';
 
 export interface AppUpdateDownloadProgress {
   received: number;
@@ -87,6 +91,7 @@ export async function downloadUpdate(
   url: string,
   source: AppUpdateSource,
   onProgress: (progress: AppUpdateDownloadProgress) => void,
+  workBotAsset?: WorkBotUpdateAsset,
 ): Promise<AppUpdateDownloadResult> {
   if (activeDownloadController) {
     throw new Error('A download is already in progress');
@@ -118,8 +123,9 @@ export async function downloadUpdate(
   const ext = path.extname(parsedUrl.pathname) || (process.platform === 'darwin' ? '.dmg' : '.exe');
   const updateDir = path.join(app.getPath('userData'), APP_UPDATE_DOWNLOAD_DIR_NAME);
   const ts = Date.now();
-  const downloadPath = path.join(updateDir, `lobsterai-update-${source}-${ts}${ext}.download`);
-  const finalPath = path.join(updateDir, `lobsterai-update-${source}-${ts}${ext}`);
+  const product = workBotAsset ? 'workbot' : 'lobsterai';
+  const finalPath = path.join(updateDir, `${product}-update-${source}-${ts}${ext}`);
+  const downloadPath = finalPath + '.download';
 
   console.log(`[AppUpdate] Temp path: ${downloadPath}`);
   console.log(`[AppUpdate] Final path: ${finalPath}`);
@@ -146,13 +152,19 @@ export async function downloadUpdate(
   };
 
   try {
-    const response = await session.defaultSession.fetch(url, {
-      signal: controller.signal,
-      // Electron documents Response.url as unreliable for session.fetch().
-      // Reject Windows redirects so the validated input remains the download
-      // source without relying on that field for final-URL provenance.
-      ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
-    });
+    let response: Response;
+    let finalOrigin = validatedWindowsInputUrl?.origin;
+    if (workBotAsset) {
+      resetInactivityTimer();
+      ({ response, finalOrigin } = await fetchWorkBotInstaller(url, workBotAsset, controller.signal));
+    } else {
+      response = await session.defaultSession.fetch(url, {
+        signal: controller.signal,
+        // Electron's Response.url is unreliable. Generic Windows downloads
+        // must still be direct, with no redirects.
+        ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
+      });
+    }
 
     console.log(`[AppUpdate] HTTP response: ${response.status} ${response.statusText}`);
 
@@ -165,7 +177,11 @@ export async function downloadUpdate(
     }
 
     const totalHeader = response.headers.get('content-length');
-    const total = totalHeader ? Number(totalHeader) : undefined;
+    if (workBotAsset && (response.status !== 200 || (totalHeader && Number(totalHeader) !== workBotAsset.bytes))) {
+      await response.body.cancel();
+      throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+    }
+    const total = workBotAsset?.bytes ?? (totalHeader ? Number(totalHeader) : undefined);
     console.log(`[AppUpdate] Content-Length: ${totalHeader ?? 'unknown'}`);
 
     let received = 0;
@@ -187,15 +203,21 @@ export async function downloadUpdate(
     emitProgress();
 
     await fs.promises.mkdir(updateDir, { recursive: true });
-    writeStream = fs.createWriteStream(downloadPath);
+    writeStream = fs.createWriteStream(downloadPath, { flags: 'wx' });
 
     const nodeStream = Readable.fromWeb(response.body as any);
+    const digest = workBotAsset ? createHash('sha256') : null;
 
     // Start inactivity timer
     resetInactivityTimer();
 
     nodeStream.on('data', (chunk: Buffer) => {
       received += chunk.length;
+      if (workBotAsset && received > workBotAsset.bytes) {
+        nodeStream.destroy(new Error(APP_UPDATE_FILE_INVALID_ERROR));
+        return;
+      }
+      digest?.update(chunk);
 
       // Reset inactivity timer on each chunk
       resetInactivityTimer();
@@ -222,6 +244,9 @@ export async function downloadUpdate(
 
     // Validate downloaded file
     const stat = await fs.promises.stat(downloadPath);
+    if (workBotAsset && (stat.size !== workBotAsset.bytes || digest?.digest('hex') !== workBotAsset.sha256)) {
+      throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+    }
     console.log(`[AppUpdate] Download complete: ${stat.size} bytes`);
 
     if (stat.size === 0) {
@@ -250,7 +275,7 @@ export async function downloadUpdate(
             windowsInstallerUrlPolicyReceipt: {
               policyVersion: WINDOWS_INSTALLER_URL_POLICY_VERSION,
               inputOrigin: validatedWindowsInputUrl.origin,
-              finalOrigin: validatedWindowsInputUrl.origin,
+              finalOrigin: finalOrigin ?? validatedWindowsInputUrl.origin,
             },
           }
         : {}),

@@ -5,12 +5,15 @@ on:
     paths:
       - 'apps/web/**'
       - 'scripts/*workbot-account*.mjs'
-      - 'scripts/workbot-update-build.mjs'
+      - 'scripts/workbot-update-*.mjs'
       - 'tests/workbotAccount*.test.ts'
       - 'tests/workbotUpdate*.test.ts'
       - 'src/main/libs/workbotUpdate*.ts'
       - 'src/main/libs/appUpdateCoordinator*.ts'
+      - 'src/main/libs/appUpdateInstaller*.ts'
+      - 'src/main/libs/appUpdateUrlPolicy*.ts'
       - 'src/shared/appUpdate/**'
+      - 'src/renderer/components/update/**'
       - 'src/main/libs/workbotAccount*.ts'
       - 'src/renderer/components/login/**'
       - 'vite.config.ts'
@@ -95,7 +98,8 @@ jobs:
       - run: git config --global core.longpaths true
       - run: npm ci --no-audit --no-fund
       - run: npm test -- tests/workbotSharedDeepseek.test.ts tests/workbotTeamPackaging.test.ts tests/electronBuilderAppFiles.test.ts
-      - run: npm test -- workbotAccount WorkBotLogin workbotUpdate
+      - run: npm test -- workbotAccount WorkBotLogin workbotUpdate src/renderer/components/update/
+      - run: npm test -- appUpdateInstaller appUpdateCoordinator -t WorkBot
       # Regular offline installer only. No private profile, relay or signing secrets.
       - run: npm run dist:win -- --publish never
         env:
@@ -104,12 +108,6 @@ jobs:
       - name: Verify the account origin in the packaged Electron main process
         if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node scripts/verify-workbot-account-package.mjs
-      - name: Prepare public Windows build metadata
-        id: update
-        if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        env:
-          WORKBOT_UPDATE_RUN: ${{ github.run_number }}
-        run: node scripts/workbot-update-build.mjs
       - name: Select the single public x64 installer
         shell: pwsh
         run: |
@@ -118,6 +116,12 @@ jobs:
             throw 'Expected one full WorkBot Windows x64 installer'
           }
           Copy-Item -LiteralPath $files[0].FullName -Destination WorkBot-Setup-x64.exe
+      - name: Record the exact public Windows installer
+        id: update
+        if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          WORKBOT_UPDATE_RUN: ${{ github.run_number }}
+        run: node scripts/workbot-update-build.mjs
       - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
@@ -137,6 +141,15 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: source
+          sparse-checkout: /scripts/workbot-update-*.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
       - uses: actions/download-artifact@v4
         with:
           name: windows-installer
@@ -154,6 +167,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKBOT_NOTICE: ${{ needs.windows.outputs.notice }}
+          WORKBOT_UPDATE_RUN: ${{ github.run_number }}
         run: |
           set -euo pipefail
           head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
@@ -163,29 +178,39 @@ jobs:
           fi
           tag="win-$GITHUB_SHA"
           asset=WorkBot-Setup-x64.exe
-          url="https://github.com/$GH_REPO/releases/download/$tag/$asset"
+          url="https://github.com/$GH_REPO/releases/download/$tag"
           # The browser test validates the resolved href. Vite may emit it as a template.
           grep -Fq "$GITHUB_SHA" site/assets/*.js
+          jq -e --arg sha "$GITHUB_SHA" --argjson build "$GITHUB_RUN_NUMBER" \
+            'select(.sha == $sha and .build == $build)' <<< "$WORKBOT_NOTICE" > installer/workbot-update.json
+          test "$(stat -c%s "installer/$asset")" = "$(jq -r .bytes installer/workbot-update.json)"
+          test "$(sha256sum "installer/$asset" | cut -d' ' -f1)" = "$(jq -r .sha256 installer/workbot-update.json)"
+          created=false
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" "installer/$asset" --target "$GITHUB_SHA" --latest \
+            gh release create "$tag" "installer/$asset" installer/workbot-update.json --target "$GITHUB_SHA" --latest \
               --title "WorkBot Windows x64 · ${GITHUB_SHA:0:9}" \
               --notes "Windows x64 离线安装包，未进行代码签名。安装前请确认来源并退出已有客户端。"
+            created=true
           fi
           # Reruns reuse the published binary. Never replace a user's existing download.
           test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
-          digest=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq \
-            '.assets[] | select(.name == "WorkBot-Setup-x64.exe" and .state == "uploaded") | .digest')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          curl --proto '=https' --fail --location --silent --show-error --retry 4 --retry-all-errors \
-            --max-time 300 --output "$RUNNER_TEMP/public.exe" "$url"
-          echo "${digest#sha256:}  $RUNNER_TEMP/public.exe" | sha256sum --check
+          gh api "repos/$GH_REPO/releases/tags/$tag" > release.json
+          mkdir public
+          fetch_asset() {
+            curl --proto '=https' --fail --location --silent --show-error --retry 4 --retry-all-errors \
+              --max-time 300 --max-filesize "$2" --output "public/$1" "$url/$1"
+          }
+          fetch_asset "$asset" 1073741824
+          if jq -e 'any(.assets[]; .name == "workbot-update.json")' release.json >/dev/null; then
+            fetch_asset workbot-update.json 4096
+          fi
+          WORKBOT_CREATED="$created" node source/scripts/workbot-update-publish.mjs
           echo 'ready=true' >> "$GITHUB_OUTPUT"
       - name: Sync the existing gh-pages site and request a Pages build
         if: steps.release.outputs.ready == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          WORKBOT_NOTICE: ${{ needs.windows.outputs.notice }}
         run: |
           set -euo pipefail
           head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
@@ -193,14 +218,8 @@ jobs:
           test "$(gh api "repos/$GH_REPO/pages" --jq '.source.branch')" = gh-pages
           git -C published rm -rq --ignore-unmatch -- assets
           cp -R site/. published/
-          # A second dispatch for the same SHA reuses the original installer.
-          # Keep its published build number and date to avoid a false update.
           notice=published/workbot-update.json
-          if [[ ! -f "$notice" ]] || ! jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' "$notice" >/dev/null; then
-            jq -e --arg sha "$GITHUB_SHA" --argjson build "$GITHUB_RUN_NUMBER" \
-              'select(.sha == $sha and .build == $build) | {build,sha,version,date}' <<< "$WORKBOT_NOTICE" > "$notice"
-            test -s "$notice"
-          fi
+          cp verified.json "$notice"
           git -C published add -- .nojekyll index.html mark.svg docs/index.html assets workbot-update.json
           if ! git -C published diff --cached --quiet; then
             git -C published config user.name 'github-actions[bot]'

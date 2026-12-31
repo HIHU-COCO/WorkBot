@@ -41,6 +41,7 @@ import {
   getUpdateCheckUrl,
 } from './endpoints';
 import { getKeyfromAttribution } from './keyfromAttribution';
+import { installedWorkBotBuild, isWorkBotInstaller, WORKBOT_ASSET_ORIGIN } from './workbotUpdate';
 
 type ChangeLogLang = {
   title?: string;
@@ -124,6 +125,7 @@ export class AppUpdateCoordinator {
   private readonly store: SqliteStore;
   private readonly readyFileHashTimeoutMs: number;
   private readonly workBotUpdateCheck?: () => Promise<AppUpdateInfo | null>;
+  private pendingWorkBotCheck?: Promise<AppUpdateCheckResult>;
   private readyWindowsInstallerTrust: ReadyWindowsInstallerTrust | null = null;
   private autoOpenReadyModal = false;
   private completedUpdateVersion: string | null = null;
@@ -143,8 +145,10 @@ export class AppUpdateCoordinator {
         ? options.readyFileHashTimeoutMs
         : READY_FILE_HASH_TIMEOUT_MS;
     this.workBotUpdateCheck = options?.workBotUpdateCheck;
-    // Never offer an installer cached by a previous product's update service.
-    if (!this.workBotUpdateCheck) this.restoreStoredReadyState();
+    // A WorkBot cache is usable only after a fresh release manifest confirms
+    // its identity and digest. Never restore another product's installer.
+    if (this.workBotUpdateCheck) this.clearCompletedWorkBotUpdate();
+    else this.restoreStoredReadyState();
   }
 
   getState(): AppUpdateRuntimeState {
@@ -181,15 +185,37 @@ export class AppUpdateCoordinator {
   }
 
   async checkNow(options?: { manual?: boolean; userId?: string | null }): Promise<AppUpdateCheckResult> {
+    if (!this.workBotUpdateCheck) return this.runCheck(options);
+    if (this.pendingWorkBotCheck) return this.pendingWorkBotCheck;
+    try {
+      this.pendingWorkBotCheck = this.runCheck(options);
+      return await this.pendingWorkBotCheck;
+    } finally {
+      this.pendingWorkBotCheck = undefined;
+    }
+  }
+
+  private async runCheck(options?: { manual?: boolean; userId?: string | null }): Promise<AppUpdateCheckResult> {
     this.getState(); // Discard a previous account's gray flow before considering an active download.
     const targetSource = options?.manual === true ? AppUpdateSource.Manual : AppUpdateSource.Auto;
     console.log(
       `[AppUpdate] checkNow started, manual=${options?.manual === true}, status=${this.state.status}, source=${this.state.source ?? 'none'}, readyFilePath=${this.state.readyFilePath ?? 'none'}`,
     );
+    if (this.workBotUpdateCheck && this.state.status === AppUpdateStatus.Installing) {
+      return { success: true, state: this.getState(), updateFound: true };
+    }
     if (this.isUpdateDisabled()) {
       console.log('[AppUpdate] updates are disabled by enterprise config');
+      if (this.workBotUpdateCheck && this.state.status === AppUpdateStatus.Downloading) {
+        this.beginFlow(targetSource, 'updates-disabled');
+        cancelActiveDownload();
+      }
       const state = this.resetToIdle();
       return { success: true, state, updateFound: false };
+    }
+
+    if (this.workBotUpdateCheck && this.state.status === AppUpdateStatus.Downloading) {
+      return { success: true, state: this.getState(), updateFound: this.state.info !== null };
     }
 
     if (options?.manual === true && this.state.source === AppUpdateSource.Auto) {
@@ -239,7 +265,7 @@ export class AppUpdateCoordinator {
         );
         return { success: true, state: this.getState(), updateFound: this.getState().info !== null };
       }
-      if (this.workBotUpdateCheck) {
+      if (this.workBotUpdateCheck && !info?.workBotAsset) {
         const state = this.setState({
           ...initialState(),
           status: info ? AppUpdateStatus.Available : AppUpdateStatus.Idle,
@@ -275,6 +301,9 @@ export class AppUpdateCoordinator {
       }
 
       const updateFound = true;
+      if (info.workBotAsset && !isWorkBotInstaller(info.url, info.workBotAsset)) {
+        throw new Error(APP_UPDATE_URL_UNTRUSTED_ERROR);
+      }
       const matchingReadyFile = await this.resolveMatchingReadyFile(
         previousState,
         targetSource,
@@ -302,6 +331,7 @@ export class AppUpdateCoordinator {
           source: targetSource,
           readyFilePath: matchingReadyFile.filePath,
           readyFileHash: matchingReadyFile.fileHash,
+          installIncomplete: matchingReadyFile.installAttempted,
           errorMessage: null,
         });
         return { success: true, state, updateFound };
@@ -316,6 +346,9 @@ export class AppUpdateCoordinator {
       }
       this.clearStoredReadyFile(targetSource);
       await this.pruneCachedInstallerFiles(targetSource);
+      if (!this.isFlowActive(flowId, targetSource)) {
+        return { success: true, state: this.getState(), updateFound: this.state.info !== null };
+      }
 
       if (info.gray && (!this.isFlowActive(flowId, targetSource) || !this.grayUpdates?.isCurrent(info))) {
         const state = this.isFlowActive(flowId, targetSource) ? this.resetToIdle() : this.getState();
@@ -335,6 +368,11 @@ export class AppUpdateCoordinator {
         return { success: true, state, updateFound };
       }
 
+      if (this.workBotUpdateCheck) {
+        // Manual and scheduled checks join the same background transfer.
+        void this.startDownload(info, flowId, targetSource);
+        return { success: true, state: this.getState(), updateFound };
+      }
       if (options?.manual === true) {
         const state = this.setState({
           status: AppUpdateStatus.Available,
@@ -399,6 +437,10 @@ export class AppUpdateCoordinator {
 
   async retryDownload(): Promise<AppUpdateRuntimeState> {
     this.getState();
+    if (this.workBotUpdateCheck && (this.isUpdateDisabled() || !this.state.info?.workBotAsset
+        || this.state.status === AppUpdateStatus.Checking || this.state.status === AppUpdateStatus.Ready)) {
+      return this.getState();
+    }
     if (!this.state.info) {
       return this.getState();
     }
@@ -468,7 +510,11 @@ export class AppUpdateCoordinator {
       fileHash: readyFileHash ?? '',
       source: this.state.source,
     });
-    if (!this.isTrustedWindowsReadyInstallerInfo(readyInfo ?? undefined, readyReceipt)) {
+    if (this.workBotUpdateCheck && this.isUpdateDisabled()) {
+      return { success: false, state: this.resetToIdle() };
+    }
+    if (!this.isTrustedWindowsReadyInstallerInfo(readyInfo ?? undefined, readyReceipt)
+        || (this.workBotUpdateCheck && readyInfo?.workBotAsset?.sha256 !== readyFileHash)) {
       const source = this.state.source;
       await this.cleanupReadyFile(filePath);
       if (readyInfo?.gray && this.state !== checkedState) {
@@ -490,6 +536,11 @@ export class AppUpdateCoordinator {
         state,
         error: APP_UPDATE_URL_UNTRUSTED_ERROR,
       };
+    }
+    if (this.workBotUpdateCheck) {
+      // Reserve the flow before the asynchronous hash check. A second click
+      // or a timer firing during verification must not launch a second copy.
+      this.setState({ ...this.state, status: AppUpdateStatus.Installing, installStage: AppUpdateInstallStage.Verifying });
     }
     const validFile = readyFileHash != null && await this.isReadyFileValid(filePath, readyFileHash);
     if (readyInfo?.gray && (this.state !== checkedState || !this.grayUpdates?.isCurrent(readyInfo))) {
@@ -542,7 +593,7 @@ export class AppUpdateCoordinator {
 
     try {
       await installUpdate(filePath, {
-        noDefenderExclusion: this.isDefenderExclusionDisabled(),
+        noDefenderExclusion: !!this.workBotUpdateCheck || this.isDefenderExclusionDisabled(),
         onStageChange: (stage) => {
           if (this.state.status !== AppUpdateStatus.Installing) return;
           if (this.state.installStage === stage) return;
@@ -645,6 +696,7 @@ export class AppUpdateCoordinator {
             errorMessage: null,
           });
         },
+        ...(info.workBotAsset ? [info.workBotAsset] as const : []),
       );
       const filePath = download.filePath;
       if (info.gray && !this.grayUpdates?.isCurrent(info)) {
@@ -659,6 +711,15 @@ export class AppUpdateCoordinator {
       }
 
       const fileHash = await this.computeFileHash(filePath);
+      if (this.workBotUpdateCheck && !this.isFlowActive(flowId, source)) {
+        await this.cleanupReadyFile(filePath);
+        return this.getState();
+      }
+      if (this.workBotUpdateCheck && (!info.workBotAsset || fileHash !== info.workBotAsset.sha256
+          || !this.isTrustedWindowsReadyInstallerInfo(info, download.windowsInstallerUrlPolicyReceipt))) {
+        await this.cleanupReadyFile(filePath);
+        throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+      }
       if (info.gray) {
         const allowed = await this.grayUpdates?.authorize(info, this.resolveCurrentVersion(), source);
         if (!this.isFlowActive(flowId, source)) return this.getState();
@@ -681,7 +742,7 @@ export class AppUpdateCoordinator {
       this.setStoredReadyFile(storedReadyFile);
       this.bindReadyWindowsInstallerTrust(storedReadyFile);
       await this.pruneCachedInstallerFiles(source, [filePath]);
-      if (info.gray && (!this.isFlowActive(flowId, source) || !this.grayUpdates?.isCurrent(info))) {
+      if (!this.isFlowActive(flowId, source) || (info.gray && !this.grayUpdates?.isCurrent(info))) {
         return this.getState();
       }
       this.autoOpenReadyModal = true;
@@ -976,6 +1037,9 @@ export class AppUpdateCoordinator {
   }
 
   private isCachedInstallerForSource(filename: string, source: AppUpdateSource | null): boolean {
+    if (this.workBotUpdateCheck) {
+      return /^workbot-update-(?:manual|auto)-\d+\.exe(?:\.download)?$/.test(filename);
+    }
     if (!filename.startsWith('lobsterai-update-')) {
       return false;
     }
@@ -1062,6 +1126,8 @@ export class AppUpdateCoordinator {
       previousState.source === targetSource &&
       previousState.status === AppUpdateStatus.Ready &&
       previousState.info?.latestVersion === latestVersion &&
+      (!selected.workBotAsset || (previousState.readyFileHash === selected.workBotAsset.sha256
+        && previousState.info.url === selected.url)) &&
       canReuseUpdatePackage(previousState.info, selected) &&
       previousState.readyFilePath != null &&
       previousState.readyFileHash != null
@@ -1111,9 +1177,11 @@ export class AppUpdateCoordinator {
       targetSource === AppUpdateSource.Manual
         ? [AppUpdateSource.Manual, AppUpdateSource.Auto]
         : [AppUpdateSource.Auto, AppUpdateSource.Manual];
-    for (const source of candidateSources) {
+    for (const source of this.workBotUpdateCheck ? [targetSource] : candidateSources) {
       const storedReadyFile = this.getStoredReadyFile(source);
       if (!storedReadyFile || storedReadyFile.version !== latestVersion
+          || (selected.workBotAsset && (storedReadyFile.fileHash !== selected.workBotAsset.sha256
+            || storedReadyFile.info?.url !== selected.url))
           || !canReuseUpdatePackage(storedReadyFile.info, selected)) {
         console.log(
           `[AppUpdate] stored ready file mismatch, source=${source}, storedVersion=${storedReadyFile?.version ?? 'none'}, latestVersion=${latestVersion}`,
@@ -1223,6 +1291,15 @@ export class AppUpdateCoordinator {
         finish(() => resolve(hash.digest('hex')));
       });
     });
+  }
+
+  private clearCompletedWorkBotUpdate(): void {
+    if (!installedWorkBotBuild) return;
+    const stored = this.getStoredReadyFile(AppUpdateSource.Auto);
+    if (stored?.info?.workBotAsset?.sha !== installedWorkBotBuild.sha) return;
+    if (stored.installAttempted) this.completedUpdateVersion = stored.version;
+    this.clearStoredReadyFile(AppUpdateSource.Auto);
+    void this.cleanupReadyFile(stored.filePath);
   }
 
   private restoreStoredReadyState(): void {
@@ -1385,6 +1462,12 @@ export class AppUpdateCoordinator {
     info?: AppUpdateInfo,
     receipt?: WindowsInstallerUrlPolicyReceipt,
   ): boolean {
+    if (this.workBotUpdateCheck) {
+      return !!info?.workBotAsset && isWorkBotInstaller(info.url, info.workBotAsset)
+        && receipt?.policyVersion === WINDOWS_INSTALLER_URL_POLICY_VERSION
+        && receipt.inputOrigin === 'https://github.com'
+        && (receipt.finalOrigin === receipt.inputOrigin || receipt.finalOrigin === WORKBOT_ASSET_ORIGIN);
+    }
     if (process.platform !== 'win32') {
       return true;
     }
@@ -1410,6 +1493,7 @@ export class AppUpdateCoordinator {
   }
 
   private getReadyFileStoreKey(source: AppUpdateSource | null): string {
+    if (this.workBotUpdateCheck) return 'workbot_update_ready_file';
     return `${APP_UPDATE_READY_FILE_KEY_PREFIX}:${source ?? 'unknown'}`;
   }
 

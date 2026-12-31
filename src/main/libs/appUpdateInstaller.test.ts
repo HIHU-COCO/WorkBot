@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import os from 'os';
@@ -362,6 +363,35 @@ describe('Windows update download URL enforcement', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(tmpDir, 'updates'))).toBe(false);
   });
+
+  const workBotBytes = 'WorkBot release bytes';
+  const workBotAsset = {
+    bytes: workBotBytes.length,
+    sha: 'd'.repeat(40),
+    sha256: createHash('sha256').update(workBotBytes).digest('hex'),
+  };
+  const workBotUrl = 'https://github.com/HIHU-COCO/WorkBot/releases/download/win-' + workBotAsset.sha + '/WorkBot-Setup-x64.exe';
+
+  test('WorkBot validates the release before making a downloaded file installable', async () => {
+    const cdn = 'https://release-assets.githubusercontent.com/github-production-release-asset/1517677071/asset';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.redirect(cdn))
+      .mockResolvedValueOnce(new Response(workBotBytes));
+    const result = await downloadUpdate(workBotUrl, 'auto', () => {}, workBotAsset);
+    expect(result.windowsInstallerUrlPolicyReceipt).toMatchObject({
+      inputOrigin: 'https://github.com', finalOrigin: new URL(cdn).origin,
+    });
+    expect(path.basename(result.filePath)).toMatch(/^workbot-update-auto-\d+\.exe$/);
+    expect(fs.readFileSync(result.filePath, 'utf8')).toBe(workBotBytes);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  test.each([workBotBytes.slice(1), workBotBytes + '!', workBotBytes.toUpperCase()])(
+    'WorkBot rejects truncated, oversized and modified installers (%s)', async bytes => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(bytes));
+      await expect(downloadUpdate(workBotUrl, 'auto', () => {}, workBotAsset)).rejects.toThrow('update-file-invalid');
+      expect(fs.readdirSync(path.join(tmpDir, 'updates'))).toEqual([]);
+    },
+  );
 
   test('downloads directly without relying on Electron response.url', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});

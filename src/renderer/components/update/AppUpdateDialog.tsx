@@ -121,10 +121,11 @@ const AppUpdateDialog: React.FC<AppUpdateDialogProps> = ({
       data-dialog-tone={tone}
       data-has-notes={hasReleaseNotes ? 'true' : 'false'}
       role="dialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-labelledby={titleId}
       aria-busy={ariaBusy || undefined}
-      className="app-update-dialog relative mx-auto flex w-full flex-col overflow-hidden rounded-[22px] border border-border animate-fade-in-up motion-reduce:animate-none"
+      className="app-update-dialog relative mx-auto flex w-full flex-col overflow-hidden rounded-[22px] border border-border animate-fade-in-up motion-reduce:animate-none focus-visible:outline-2 focus-visible:outline-primary/30"
     >
       {canDismiss && onDismiss && (
         <button
@@ -234,10 +235,10 @@ const AppUpdateDialog: React.FC<AppUpdateDialogProps> = ({
       )}
 
       {(footerStatus || footerActions) && (
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-border px-8 py-4">
-          <div className="min-w-0 flex-1">{footerStatus}</div>
+        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-border px-8 py-4 max-[580px]:flex-wrap">
+          {footerStatus && <div className="min-w-0 flex-1 max-[580px]:basis-full">{footerStatus}</div>}
           {footerActions && (
-            <div className="flex shrink-0 items-center gap-2">{footerActions}</div>
+            <div className="ml-auto flex shrink-0 items-center gap-2">{footerActions}</div>
           )}
         </footer>
       )}

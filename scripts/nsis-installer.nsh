@@ -498,18 +498,13 @@ FunctionEnd
   ShowInstDetails nevershow
 !macroend
 
-; -- Stop every process that might hold file handles in the install dir --
+; -- Stop only processes running from this WorkBot installation --
 ;
-; 1. LobsterAI.exe -- the main app AND the OpenClaw gateway (ELECTRON_RUN_AS_NODE)
-; 2. node.exe whose binary lives inside the LobsterAI install tree
-;    (Web Search bridge server, MCP servers spawned with detached:true)
-; 3. any other process whose executable lives under the install root --
-;    python-win skill/MCP servers, bundled git/ssh helpers -- matched by
-;    path prefix (field failure 2026-09-01: a survivor under the tree made
-;    the old-install replacement fail on a held handle). The invoking
-;    installer/uninstaller pid is excluded because the stock fallback can
-;    run the old uninstaller in place from $INSTDIR, and a drive-root
-;    install (root length <= 3) skips the sweep entirely.
+; Match executable paths under $INSTDIR, including bundled node, Python and
+; git helpers. Matching process names or path fragments could close an
+; unrelated application. Exclude the invoking installer/uninstaller because
+; the stock fallback can run the old uninstaller in place from $INSTDIR.
+; A drive-root install (root length <= 3) skips the sweep entirely.
 ;
 ; Stop-Process -Force is equivalent to taskkill /F -- the processes have no
 ; chance to run before-quit cleanup. The kill is re-issued on every poll
@@ -521,7 +516,7 @@ FunctionEnd
 ; 30 rounds x 500ms keeps the worst-case gate under ~20s wall time; the
 ; healthy path still converges on the first or second round.
 ;
-; With RequestExecutionLevel user (asInvoker), an existing LobsterAI process
+; With RequestExecutionLevel user (asInvoker), an existing WorkBot process
 ; running elevated (e.g. launched as administrator or carried over from a
 ; pre-asInvoker install) refuses unelevated Stop-Process with Win32
 ; ERROR_ACCESS_DENIED (5). When every remaining process hits error 5 across two
@@ -564,8 +559,6 @@ FunctionEnd
     $$deniedRounds = 0;\
     for ($$i = 0; $$i -lt 30; $$i++) {\
       $$procs = @();\
-      $$procs += Get-Process -Name LobsterAI -ErrorAction SilentlyContinue;\
-      $$procs += Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like \"*LobsterAI*\" };\
       if ($$sweep) { $$procs += Get-Process -ErrorAction SilentlyContinue | Where-Object { $$fp = $$null; try { $$fp = $$_.Path } catch { }; $$fp -and $$fp.StartsWith($$root, [System.StringComparison]::OrdinalIgnoreCase) -and $$_.Id.ToString() -ne $$selfPid } };\
       if ($$procs.Count -eq 0) { exit 0 };\
       $$seen = @{};\
@@ -594,8 +587,7 @@ FunctionEnd
           $$rootB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$$root));\
           $$safePid = ($$selfPid -replace \"[^0-9]\", \"\");\
           $$sq = [char]39;\
-          $$dq = [char]34;\
-          $$elevScript = \"`$$root = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($$sq$$rootB64$$sq)); `$$selfPid = $$sq$$safePid$$sq; `$$sweep = `$$root -and `$$root.Length -gt 3; for (`$$j = 0; `$$j -lt 30; `$$j++) { `$$q = @(); `$$q += Get-Process -Name LobsterAI -ErrorAction SilentlyContinue; `$$q += Get-Process node -ErrorAction SilentlyContinue | Where-Object { `$$_.Path -like $$dq*LobsterAI*$$dq }; if (`$$sweep) { `$$q += Get-Process -ErrorAction SilentlyContinue | Where-Object { `$$fp = `$$null; try { `$$fp = `$$_.Path } catch { }; `$$fp -and `$$fp.StartsWith(`$$root, [System.StringComparison]::OrdinalIgnoreCase) -and `$$_.Id.ToString() -ne `$$selfPid } }; if (`$$q.Count -eq 0) { exit 0 }; `$$q | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }; exit 3\";\
+          $$elevScript = \"`$$root = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($$sq$$rootB64$$sq)); `$$selfPid = $$sq$$safePid$$sq; `$$sweep = `$$root -and `$$root.Length -gt 3; for (`$$j = 0; `$$j -lt 30; `$$j++) { `$$q = @(); if (`$$sweep) { `$$q += Get-Process -ErrorAction SilentlyContinue | Where-Object { `$$fp = `$$null; try { `$$fp = `$$_.Path } catch { }; `$$fp -and `$$fp.StartsWith(`$$root, [System.StringComparison]::OrdinalIgnoreCase) -and `$$_.Id.ToString() -ne `$$selfPid } }; if (`$$q.Count -eq 0) { exit 0 }; `$$q | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 500 }; exit 3\";\
           $$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($$elevScript));\
           try {\
             $$psi = New-Object System.Diagnostics.ProcessStartInfo;\
@@ -658,8 +650,6 @@ FunctionEnd
     $$selfPid = $$env:LOBSTERAI_STOP_SELF_PID;\
     $$sweep = $$root -and $$root.Length -gt 3;\
     $$procs = @();\
-    $$procs += Get-Process -Name LobsterAI -ErrorAction SilentlyContinue;\
-    $$procs += Get-Process node -ErrorAction SilentlyContinue | Where-Object { $$_.Path -like \"*LobsterAI*\" };\
     if ($$sweep) { $$procs += Get-Process -ErrorAction SilentlyContinue | Where-Object { $$fp = $$null; try { $$fp = $$_.Path } catch { }; $$fp -and $$fp.StartsWith($$root, [System.StringComparison]::OrdinalIgnoreCase) -and $$_.Id.ToString() -ne $$selfPid } };\
     $$seen = @{};\
     $$unique = @();\

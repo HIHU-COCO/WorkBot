@@ -1,7 +1,13 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { type AppUpdateRuntimeState, AppUpdateStatus } from '../../../shared/appUpdate/constants';
-import { isAppUpdateReadyToInstall, shouldShowAppUpdateNotice } from './appUpdateNoticeState';
+import {
+  getUpdateInstallWarning,
+  isAppUpdateReadyToInstall,
+  nextWorkBotUpdatePrompt,
+  shouldShowAppUpdateNotice,
+  UpdateInstallWarning,
+} from './appUpdateNoticeState';
 
 const createState = (
   status: AppUpdateRuntimeState['status'],
@@ -20,6 +26,37 @@ const createState = (
   readyFileHash: null,
   errorMessage: null,
   ...overrides,
+});
+
+describe('WorkBot update confirmation', () => {
+  test('prompts once per ready version, including a restored installer on the next launch', () => {
+    const state = createState(AppUpdateStatus.Ready, { readyFilePath: 'workbot.exe' });
+    expect(nextWorkBotUpdatePrompt(state, null)).toBeNull();
+    state.info!.workBotAsset = { sha: 'a'.repeat(40), sha256: 'b'.repeat(64), bytes: 100 };
+    const version = nextWorkBotUpdatePrompt(state, null);
+    expect(version).toBe(state.info!.latestVersion);
+    expect(nextWorkBotUpdatePrompt(state, version)).toBeNull();
+    expect(nextWorkBotUpdatePrompt({ ...state, installIncomplete: true }, null)).toBe(version);
+    expect(nextWorkBotUpdatePrompt({ ...state, readyFilePath: null }, null)).toBeNull();
+    expect(nextWorkBotUpdatePrompt({ ...state, errorMessage: 'install failed' }, null)).toBeNull();
+    for (const status of [AppUpdateStatus.Checking, AppUpdateStatus.Downloading, AppUpdateStatus.Error]) {
+      expect(nextWorkBotUpdatePrompt({ ...state, status }, null)).toBeNull();
+    }
+    state.info!.latestVersion += '.2';
+    expect(nextWorkBotUpdatePrompt(state, version)).toBe(state.info!.latestVersion);
+  });
+
+  test('only skips the extra workload warning if both sources report idle', async () => {
+    const idle = vi.fn(async () => ({ hasActiveWorkloads: false }));
+    expect(await getUpdateInstallWarning(true, idle)).toBe(UpdateInstallWarning.Running);
+    expect(idle).not.toHaveBeenCalled();
+    expect(await getUpdateInstallWarning(false, idle)).toBeNull();
+    expect(await getUpdateInstallWarning(false, async () => ({ hasActiveWorkloads: true })))
+      .toBe(UpdateInstallWarning.Running);
+    expect(await getUpdateInstallWarning(false)).toBe(UpdateInstallWarning.Unknown);
+    expect(await getUpdateInstallWarning(false, vi.fn().mockRejectedValue(new Error('IPC unavailable'))))
+      .toBe(UpdateInstallWarning.Unknown);
+  });
 });
 
 describe('shouldShowAppUpdateNotice', () => {

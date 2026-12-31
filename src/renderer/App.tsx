@@ -6,8 +6,6 @@ import { AgentUiEvent } from '../shared/agent/constants';
 import { ExpertUiEvent } from '../shared/agent/presets';
 import { AppIpcChannel, type OpenSettingsRequest, OpenSettingsTab } from '../shared/app/constants';
 import {
-  APP_UPDATE_HEARTBEAT_INTERVAL_MS,
-  APP_UPDATE_POLL_INTERVAL_MS,
   type AppUpdateInfo,
   type AppUpdateRuntimeState,
   AppUpdateStatus,
@@ -92,7 +90,13 @@ import {
   shouldBlockAppInteractionForUpdate,
 } from './components/update/appUpdateInteractionState';
 import AppUpdateModal from './components/update/AppUpdateModal';
-import { shouldShowAppUpdateNotice } from './components/update/appUpdateNoticeState';
+import {
+  getUpdateInstallWarning,
+  nextWorkBotUpdatePrompt,
+  shouldShowAppUpdateNotice,
+  UpdateInstallWarning,
+} from './components/update/appUpdateNoticeState';
+import { startAppUpdatePolling } from './components/update/appUpdatePolling';
 import { resolveWhatsNewInfo } from './components/update/appUpdateStageModel';
 import AppUpdateWhatsNewDialog from './components/update/AppUpdateWhatsNewDialog';
 import { useToastQueue } from './components/useToastQueue';
@@ -216,8 +220,6 @@ const INIT_AUTO_RETRY_MAX = 2;
 const INIT_CONFIG_REPAIR_DELAY_MS = 15_000;
 const INIT_CONFIG_REPAIR_MAX = 4;
 const INIT_REQUIRED_GATE_MAX_ATTEMPTS = 2;
-/** Defer startup update check (which may hash cached installers) past first paint and engine boot. */
-const APP_UPDATE_STARTUP_DELAY_MS = 5_000;
 
 export const InitPassMode = {
   Startup: 'startup',
@@ -298,7 +300,9 @@ const App: React.FC = () => {
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [currentAppVersion, setCurrentAppVersion] = useState<string | null>(null);
   const [whatsNewInfo, setWhatsNewInfo] = useState<AppUpdateInfo | null>(null);
-  const [showUpdateInstallConfirm, setShowUpdateInstallConfirm] = useState(false);
+  const lastUpdatePrompt = useRef<string | null>(null);
+  const [installWarning, setInstallWarning] = useState<UpdateInstallWarning | null>(null);
+  const showUpdateInstallConfirm = installWarning !== null;
   const [isUserInitiatedUpdateFlowActive, setIsUserInitiatedUpdateFlowActive] = useState(false);
   const [privacyAgreed, setPrivacyAgreed] = useState<boolean | null>(null);
   const [isNewUserOnboardingDismissed, setIsNewUserOnboardingDismissed] = useState(false);
@@ -1197,7 +1201,7 @@ const App: React.FC = () => {
           setAppUpdateState(state);
           // A previous install attempt quit the app without completing
           // (e.g. the installer never launched) — re-prompt the user.
-          if (state.status === AppUpdateStatus.Ready && state.installIncomplete) {
+          if (state.status === AppUpdateStatus.Ready && state.installIncomplete && !state.info?.workBotAsset) {
             setShowUpdateModal(true);
           }
         }
@@ -1226,8 +1230,7 @@ const App: React.FC = () => {
     const unsubscribe = window.electron.appUpdate.onStateChanged((state) => {
       setAppUpdateState(state);
 
-      // Downloads finish silently into the sidebar card; the interaction lock
-      // only spans the install the user explicitly confirmed.
+      // Only lock interaction during the install the user explicitly confirmed.
       if (!isAppUpdateInteractionBlockingStatus(state.status)) {
         stopUserInitiatedUpdateFlow(`state=${state.status}`);
       }
@@ -1293,9 +1296,26 @@ const App: React.FC = () => {
       console.error('Failed to check app update:', error);
       return false;
     }
-  }, [authUser]);
+  }, [authUser?.yid]);
 
   const updateInfo = appUpdateState.info;
+  const installTarget = updateInfo?.workBotAsset?.sha256 ?? updateInfo?.latestVersion;
+  const currentInstallTarget = useRef(installTarget);
+
+  useLayoutEffect(() => {
+    // A poll can replace the download while the workload check or warning is open.
+    currentInstallTarget.current = installTarget;
+    setInstallWarning(null);
+  }, [installTarget]);
+
+  useEffect(() => {
+    if (!isInitialized || !enterpriseConfigLoaded || enterpriseConfig?.disableUpdate
+      || isPermissionModalOpen || showUpdateInstallConfirm) return;
+    const version = nextWorkBotUpdatePrompt(appUpdateState, lastUpdatePrompt.current);
+    if (!version) return;
+    lastUpdatePrompt.current = version;
+    setShowUpdateModal(true);
+  }, [appUpdateState, enterpriseConfig?.disableUpdate, enterpriseConfigLoaded, isInitialized, isPermissionModalOpen, showUpdateInstallConfirm]);
 
   const handleOpenUpdateModal = useCallback(() => {
     if (!updateInfo) return;
@@ -1312,7 +1332,7 @@ const App: React.FC = () => {
   const installReadyUpdate = useCallback(async () => {
     if (!updateInfo) return;
 
-    setShowUpdateInstallConfirm(false);
+    setInstallWarning(null);
     setShowUpdateModal(false);
     startUserInitiatedUpdateFlow(
       `install-ready version=${updateInfo.latestVersion}`,
@@ -1342,23 +1362,19 @@ const App: React.FC = () => {
   // scheduled task. The renderer only knows the sessions it has loaded, so the
   // main process is also asked about IM-driven sessions and cron runs.
   const requestInstallReadyUpdate = useCallback(async () => {
-    let hasActiveWorkloads = selectHasRunningCoworkSessions(store.getState());
-    if (!hasActiveWorkloads) {
-      try {
-        const result = await window.electron.appUpdate.getActiveWorkloads?.();
-        hasActiveWorkloads = result?.hasActiveWorkloads === true;
-      } catch (error) {
-        console.warn('[AppUpdate] failed to query active workloads before install:', error);
-      }
-    }
-    if (hasActiveWorkloads) {
-      logAppUpdateRendererLifecycle('install needs confirmation: tasks are still running');
-      setShowUpdateModal(false);
-      setShowUpdateInstallConfirm(true);
+    setShowUpdateModal(false);
+    const warning = await getUpdateInstallWarning(
+      selectHasRunningCoworkSessions(store.getState()),
+      window.electron.appUpdate.getActiveWorkloads,
+    );
+    if (currentInstallTarget.current !== installTarget) return;
+    if (warning) {
+      logAppUpdateRendererLifecycle(`install needs confirmation: workloads=${warning}`);
+      setInstallWarning(warning);
       return;
     }
     await installReadyUpdate();
-  }, [installReadyUpdate]);
+  }, [installReadyUpdate, installTarget]);
 
   const handleConfirmUpdate = useCallback(async () => {
     if (!updateInfo) return;
@@ -1368,7 +1384,7 @@ const App: React.FC = () => {
       return;
     }
 
-    if (isManualDownloadUrl(updateInfo.url)) {
+    if (!updateInfo.workBotAsset && isManualDownloadUrl(updateInfo.url)) {
       setShowUpdateModal(false);
       try {
         const result = await window.electron.shell.openExternal(updateInfo.url);
@@ -2021,69 +2037,20 @@ const App: React.FC = () => {
   }, [mainView, showSettings, currentSessionId]);
 
   useEffect(() => {
-    if (!isInitialized) return;
-
-    // Enterprise mode: completely skip update detection
-    if (enterpriseConfig?.disableUpdate) return;
-
-    let cancelled = false;
-    let lastCheckTime = 0;
-
-    const maybeCheck = async (reason: 'startup' | 'heartbeat' | 'visibility' | 'online') => {
-      if (cancelled) return;
-      const now = Date.now();
-      if (lastCheckTime > 0 && now - lastCheckTime < APP_UPDATE_POLL_INTERVAL_MS) return;
-      // 离线时不发起注定失败的检查（休眠唤醒后网络栈尚未恢复的窗口会返回
-      // ERR_NETWORK_IO_SUSPENDED），等 'online' 事件再补查。
-      if (!navigator.onLine) {
-        console.log(`[App] auto update check skipped while offline, reason=${reason}`);
-        return;
-      }
-      lastCheckTime = now;
-      console.log(`[App] auto update check triggered, reason=${reason}, at=${new Date(now).toISOString()}`);
-      const ok = await runUpdateCheck();
-      // 失败的检查不占用 2 小时轮询窗口：释放门槛让 30 分钟心跳、
-      // 窗口重新可见或网络恢复时能尽快重试。
-      if (!ok && !cancelled && lastCheckTime === now) {
-        lastCheckTime = 0;
-      }
-    };
-
-    // 启动后错峰检查更新，避免缓存安装包的 SHA-256 校验与首屏和引擎冷启动争抢 CPU/磁盘
-    const startupTimer = window.setTimeout(() => {
-      if (!cancelled) {
-        void maybeCheck('startup');
-      }
-    }, APP_UPDATE_STARTUP_DELAY_MS);
-
-    // 心跳：每 30 分钟检测是否距上次检查已超过 2 小时
-    const timer = window.setInterval(() => {
-      void maybeCheck('heartbeat');
-    }, APP_UPDATE_HEARTBEAT_INTERVAL_MS);
-
-    // 窗口恢复可见时检测（覆盖休眠唤醒场景）
+    if (!isInitialized || !enterpriseConfigLoaded || enterpriseConfig?.disableUpdate) return;
+    const polling = startAppUpdatePolling(runUpdateCheck, () => navigator.onLine);
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void maybeCheck('visibility');
-      }
+      if (document.visibilityState === 'visible') polling.resume();
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    // 网络恢复时补一次检查（唤醒场景下网络恢复晚于窗口可见，
-    // 离线跳过的那次检查在这里补上）
-    const handleOnline = () => {
-      void maybeCheck('online');
-    };
-    window.addEventListener('online', handleOnline);
+    window.addEventListener('online', polling.resume);
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(startupTimer);
-      window.clearInterval(timer);
+      polling.stop();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('online', polling.resume);
     };
-  }, [isInitialized, runUpdateCheck, enterpriseConfig]);
+  }, [isInitialized, runUpdateCheck, enterpriseConfigLoaded, enterpriseConfig?.disableUpdate]);
 
   // 根据场景选择使用哪个权限组件。最小化时保持组件挂载（仅视觉隐藏），
   // 避免重新展开后丢失用户已选择/已输入的内容；key 按 requestId 隔离不同请求的状态。
@@ -2352,7 +2319,8 @@ const App: React.FC = () => {
         )}
         {showUpdateInstallConfirm && (
           <AppUpdateInstallConfirmDialog
-            onCancel={() => setShowUpdateInstallConfirm(false)}
+            workloadUnknown={installWarning === UpdateInstallWarning.Unknown}
+            onCancel={() => setInstallWarning(null)}
             onConfirm={() => void installReadyUpdate()}
           />
         )}
@@ -2537,7 +2505,8 @@ const App: React.FC = () => {
       )}
       {showUpdateInstallConfirm && (
         <AppUpdateInstallConfirmDialog
-          onCancel={() => setShowUpdateInstallConfirm(false)}
+          workloadUnknown={installWarning === UpdateInstallWarning.Unknown}
+          onCancel={() => setInstallWarning(null)}
           onConfirm={() => void installReadyUpdate()}
         />
       )}

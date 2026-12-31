@@ -131,7 +131,7 @@ describe('AppUpdateCoordinator', () => {
 
   afterEach(() => {
     Object.defineProperty(process, 'platform', { value: originalPlatform });
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 3 });
   });
 
   test('WorkBot checks never restore legacy installers, contact legacy services or download the website', async () => {
@@ -165,6 +165,109 @@ describe('AppUpdateCoordinator', () => {
     });
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(mocks.downloadUpdate).not.toHaveBeenCalled();
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
+  });
+
+  function workBotFixture() {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const store = createStoreStub();
+    const data = 'workbot-test-installer';
+    const asset = {
+      sha: 'a'.repeat(40), bytes: data.length, sha256: crypto.createHash('sha256').update(data).digest('hex'),
+    };
+    const info: AppUpdateInfo = {
+      installedBuild: 81, latestVersion: '2026.12.31.82', date: '2026-12-31',
+      url: 'https://github.com/HIHU-COCO/WorkBot/releases/download/win-' + asset.sha + '/WorkBot-Setup-x64.exe',
+      workBotAsset: asset,
+      changeLog: { zh: { title: '', content: [] }, en: { title: '', content: [] } },
+    };
+    const check = vi.fn(async () => info);
+    const create = () => new AppUpdateCoordinator(store, undefined, { workBotUpdateCheck: check });
+    let sequence = 0;
+    const download = () => {
+      fs.mkdirSync(updatesDir, { recursive: true });
+      const filePath = path.join(updatesDir, 'workbot-update-auto-' + ++sequence + '.exe');
+      fs.writeFileSync(filePath, data);
+      return {
+        filePath, windowsInstallerUrlPolicyReceipt: {
+          policyVersion: WINDOWS_INSTALLER_URL_POLICY_VERSION, inputOrigin: 'https://github.com',
+          finalOrigin: 'https://release-assets.githubusercontent.com',
+        },
+      };
+    };
+    mocks.downloadUpdate.mockImplementation(download);
+    return { check, store, create, download, asset, info };
+  }
+
+  test('WorkBot joins background transfers, saves a verified installer and waits for one explicit install', async () => {
+    const f = workBotFixture();
+    const coordinator = f.create();
+    const pending = Promise.withResolvers<ReturnType<typeof f.download>>();
+    mocks.downloadUpdate.mockReturnValueOnce(pending.promise);
+    const simultaneous = await Promise.all([coordinator.checkNow(), coordinator.checkNow({ manual: true })]);
+    expect(simultaneous.map(result => result.state.status)).toEqual([AppUpdateStatus.Downloading, AppUpdateStatus.Downloading]);
+    expect(f.check).toHaveBeenCalledTimes(1);
+    expect((await coordinator.checkNow({ manual: true })).state.status).toBe(AppUpdateStatus.Downloading);
+    expect(mocks.cancelActiveDownload).not.toHaveBeenCalled();
+    expect(mocks.downloadUpdate).toHaveBeenCalledTimes(1);
+    pending.resolve(f.download());
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Ready));
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
+    const restarted = f.create();
+    expect(restarted.getState().status).toBe(AppUpdateStatus.Idle);
+    expect((await restarted.checkNow({ manual: true })).state.status).toBe(AppUpdateStatus.Ready);
+    expect((await restarted.checkNow()).state.status).toBe(AppUpdateStatus.Ready);
+    expect(mocks.downloadUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
+    const attempt = restarted.installReadyUpdate();
+    expect((await restarted.installReadyUpdate()).success).toBe(false);
+    expect((await attempt).success).toBe(true);
+    expect(mocks.installUpdate).toHaveBeenCalledExactlyOnceWith(
+      restarted.getState().readyFilePath, expect.objectContaining({ noDefenderExclusion: true }));
+  });
+
+  test('WorkBot manual check starts a background download and install re-checks the bytes', async () => {
+    const f = workBotFixture();
+    const coordinator = f.create();
+    expect((await coordinator.checkNow({ manual: true })).state.status).toBe(AppUpdateStatus.Downloading);
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Ready));
+    fs.writeFileSync(coordinator.getState().readyFilePath!, 'replaced');
+    expect((await coordinator.installReadyUpdate()).success).toBe(false);
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
+    expect((await coordinator.retryDownload()).status).toBe(AppUpdateStatus.Downloading);
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Ready));
+    expect(mocks.downloadUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  test('WorkBot never reuses an altered cache even if its stored hash also changed', async () => {
+    const f = workBotFixture();
+    const coordinator = f.create();
+    await coordinator.checkNow();
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Ready));
+    const cached = f.store.get<{ filePath: string; fileHash: string }>('workbot_update_ready_file')!;
+    fs.writeFileSync(cached.filePath, 'tampered');
+    cached.fileHash = crypto.createHash('sha256').update('tampered').digest('hex');
+    const restarted = f.create();
+    expect((await restarted.checkNow()).state.status).toBe(AppUpdateStatus.Downloading);
+    await vi.waitFor(() => expect(restarted.getState().status).toBe(AppUpdateStatus.Ready));
+    expect(restarted.getState().readyFilePath).not.toEqual(cached.filePath);
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
+  });
+
+  test('WorkBot rejects a downloaded package with an unexpected origin or hash', async () => {
+    const f = workBotFixture();
+    const coordinator = f.create();
+    mocks.downloadUpdate.mockImplementationOnce(() => {
+      const download = f.download();
+      download.windowsInstallerUrlPolicyReceipt.finalOrigin = 'https://example.com';
+      return download;
+    });
+    await coordinator.checkNow();
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Error));
+    f.asset.sha256 = '0'.repeat(64);
+    await coordinator.retryDownload();
+    await vi.waitFor(() => expect(coordinator.getState().status).toBe(AppUpdateStatus.Error));
+    expect(fs.readdirSync(updatesDir)).toEqual([]);
     expect(mocks.installUpdate).not.toHaveBeenCalled();
   });
 

@@ -896,7 +896,7 @@ const copyTextToClipboard = async (text: string): Promise<boolean> => {
 const getUpdateCheckStatusFromRuntimeStatus = (
   state: AppUpdateRuntimeState,
 ): 'idle' | 'checking' | 'upToDate' | 'error' | 'downloading' | 'ready' => {
-  if (state.source !== AppUpdateSource.Manual) {
+  if (state.source !== AppUpdateSource.Manual && !state.info?.workBotAsset) {
     return 'idle';
   }
   switch (state.status) {
@@ -1369,6 +1369,8 @@ const Settings: React.FC<SettingsProps> = ({
   const [testModeUnlocked, setTestModeUnlocked] = useState(false);
   const [updateCheckStatus, setUpdateCheckStatus] = useState<'idle' | 'checking' | 'upToDate' | 'error' | 'downloading' | 'ready'>('idle');
   const [appUpdateState, setAppUpdateState] = useState<AppUpdateRuntimeState | null>(null);
+  const installedBuild = appUpdateState?.info?.installedBuild;
+  const displayVersion = appVersion && installedBuild ? `${appVersion}.${installedBuild}` : appVersion;
   const showOpenSourceEntries = enterpriseConfig?.ui?.[OPEN_SOURCE_ENTERPRISE_UI_KEY] !== 'hide';
 
   useEffect(() => {
@@ -1400,7 +1402,7 @@ const Settings: React.FC<SettingsProps> = ({
     const unsubscribe = window.electron.appUpdate.onStateChanged((state) => {
       if (
         updateCheckTimerRef.current != null &&
-        state.source === AppUpdateSource.Manual &&
+        (state.source === AppUpdateSource.Manual || state.info?.workBotAsset) &&
         state.status !== AppUpdateStatus.Idle
       ) {
         window.clearTimeout(updateCheckTimerRef.current);
@@ -1419,7 +1421,11 @@ const Settings: React.FC<SettingsProps> = ({
   const authUser = useSelector((state: RootState) => state.auth.user);
 
   const handleCheckUpdate = useCallback(async () => {
-    if (updateCheckStatus === 'checking' || !appVersion) return;
+    if (updateCheckStatus === 'checking' || updateCheckStatus === 'downloading' || !appVersion) return;
+    if (appUpdateState?.status === AppUpdateStatus.Ready && appUpdateState.info?.workBotAsset) {
+      onUpdateFound?.(appUpdateState.info);
+      return;
+    }
     setUpdateCheckStatus('checking');
     try {
       const result = await window.electron.appUpdate.checkNow({ manual: true, userId: authUser?.yid });
@@ -1467,7 +1473,7 @@ const Settings: React.FC<SettingsProps> = ({
         updateCheckTimerRef.current = null;
       }, 3000);
     }
-  }, [appVersion, authUser, updateCheckStatus, onUpdateFound]);
+  }, [appVersion, appUpdateState, authUser, updateCheckStatus, onUpdateFound]);
 
   const updateButtonLabel = (() => {
     if (
@@ -5172,23 +5178,25 @@ const Settings: React.FC<SettingsProps> = ({
               }}
             />
             <h3 className="text-lg font-semibold text-foreground">{APP_NAME}</h3>
-            <span className="text-xs text-secondary mt-1">v{appVersion}</span>
+            <span translate="no" className="text-xs text-secondary mt-1">v{displayVersion}</span>
 
             {/* Info Card */}
             <div className="w-full mt-8 divide-y divide-border rounded-xl border border-border overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
                 <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutVersion')}</span>
                 <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-                  <span className={`${SETTINGS_DESCRIPTION_TEXT} text-secondary`}>{appVersion}</span>
+                  <span translate="no" className={`${SETTINGS_DESCRIPTION_TEXT} text-secondary`}>{displayVersion}</span>
                   {!enterpriseConfig?.disableUpdate && (
                   <button
                     type="button"
+                    aria-live="polite"
+                    aria-busy={updateCheckStatus === 'checking' || updateCheckStatus === 'downloading'}
                     disabled={updateCheckStatus === 'checking' || updateCheckStatus === 'downloading'}
                     onClick={(e) => {
                       e.stopPropagation();
                       void handleCheckUpdate();
                     }}
-                    className="text-xs px-2 py-0.5 rounded-md border border-border text-secondary hover:text-foreground hover:bg-surface-raised transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="text-xs px-2 py-0.5 rounded-md border border-border text-secondary hover:text-foreground hover:bg-surface-raised transition-colors focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {updateButtonLabel}
                   </button>

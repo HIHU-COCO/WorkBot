@@ -23,9 +23,8 @@ export const WINDOWS_INSTALLER_URL_POLICY_VERSION = 2 as const;
 export interface WindowsInstallerUrlPolicyReceipt {
   policyVersion: typeof WINDOWS_INSTALLER_URL_POLICY_VERSION;
   /**
-   * Transport provenance for a request that disallows HTTP redirects.
-   * `finalOrigin` is retained for persisted-record compatibility and must equal
-   * `inputOrigin`; neither value proves publisher authenticity.
+   * Generic downloads must retain the input origin. Only the WorkBot release
+   * path permits one validated GitHub asset redirect and checks its digest.
    */
   inputOrigin: string;
   finalOrigin: string;

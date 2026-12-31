@@ -49,6 +49,23 @@ const renderModal = (
 );
 
 describe('AppUpdateModal', () => {
+  test('the verified WorkBot installer offers update now and later for a distinct build', () => {
+    const state = createState(AppUpdateStatus.Ready);
+    state.info = {
+      ...state.info!,
+      installedBuild: 122,
+      latestVersion: '2026.12.25.123',
+      workBotAsset: { sha: 'a'.repeat(40), sha256: 'b'.repeat(64), bytes: 100 },
+    };
+    const html = renderModal(state, '2026.12.25');
+    expect(html).toContain('v2026.12.25.122');
+    expect(html).toContain('v2026.12.25.123');
+    expect(html).toContain('立即更新');
+    expect(html).toContain('稍后更新');
+    expect(html).toContain('保留你的账号、聊天记录和设置');
+    expect(html).not.toContain('重启完成更新');
+  });
+
   test('distinguishes WorkBot builds sharing a package version in the manual download dialog', () => {
     const state = createState(AppUpdateStatus.Available);
     state.info = { ...state.info!, url: WORKBOT_HOME_URL, installedBuild: 122, latestVersion: '2026.12.25.123' };

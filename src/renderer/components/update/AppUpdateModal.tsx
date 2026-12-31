@@ -42,7 +42,8 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
   const updateInfo = updateState.info;
   if (!updateInfo) return null;
 
-  const isManualUrl = isManualDownloadUrl(updateInfo.url);
+  const isWorkBotUpdate = Boolean(updateInfo.workBotAsset);
+  const isManualUrl = !isWorkBotUpdate && isManualDownloadUrl(updateInfo.url);
   const isInstalling = updateState.status === AppUpdateStatus.Installing;
   const canDismiss = !isInstalling;
   const canInstall = updateState.status === AppUpdateStatus.Ready && updateState.readyFilePath != null;
@@ -73,8 +74,12 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
             : i18nService.t('updateAvailableTitle');
   const title = i18nService.t('updateDialogTitle').replace('{version}', updateInfo.latestVersion);
 
-  const callout = (updateState.installIncomplete && canInstall) || updateState.errorMessage ? (
+  const showRestartNotice = isWorkBotUpdate && canInstall && !hasFailure && !updateState.installIncomplete;
+  const callout = showRestartNotice || (updateState.installIncomplete && canInstall) || updateState.errorMessage ? (
     <>
+      {showRestartNotice && (
+        <p className="pb-2 text-sm leading-relaxed text-secondary">{i18nService.t('updateWorkBotReady')}</p>
+      )}
       {updateState.installIncomplete && canInstall && (
         <p className="rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-amber-700 dark:text-amber-300">
           {i18nService.t('updateInstallIncomplete')}
@@ -134,17 +139,17 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
     if (!isInstallError) {
       footerStatus = (
         <AppUpdateDialogStatus tone={AppUpdateDialogStatusTone.Success}>
-          {i18nService.t('updateReadyStatus')}
+          {i18nService.t(isWorkBotUpdate ? 'updateWorkBotVerified' : 'updateReadyStatus')}
         </AppUpdateDialogStatus>
       );
     }
     footerActions = (
       <>
         <button type="button" onClick={onCancel} className={APP_UPDATE_SECONDARY_BUTTON_CLASS_NAME}>
-          {i18nService.t('updateReadyLater')}
+          {i18nService.t(isWorkBotUpdate ? 'updateWorkBotLater' : 'updateReadyLater')}
         </button>
         <button type="button" onClick={onConfirm} className={APP_UPDATE_PRIMARY_BUTTON_CLASS_NAME}>
-          {i18nService.t(isInstallError ? 'updateRetry' : 'updateRestartNow')}
+          {i18nService.t(isWorkBotUpdate ? 'updateAvailableConfirm' : isInstallError ? 'updateRetry' : 'updateRestartNow')}
         </button>
       </>
     );
@@ -179,6 +184,7 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
 
   return (
     <Modal
+      containFocus={isWorkBotUpdate}
       onClose={canDismiss ? onCancel : () => {}}
       onEscape={canDismiss ? onCancel : undefined}
       overlayClassName="app-update-frosted-overlay fixed inset-0 z-50 flex items-center justify-center px-5 pb-8 pt-11 animate-fade-in motion-reduce:animate-none"
