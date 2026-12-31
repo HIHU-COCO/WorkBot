@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { Api } from '../contract.ts';
 import { actions, type Model } from './actions.ts';
 import { createMediaHandler, mediaPath } from './media.ts';
+import { createMobile } from './mobile.ts';
 import { createSharedDeepseekHandler } from './sharedDeepseek.ts';
 import { loadSharedDeepseekConfig, sharedChatPath, type SharedDeepseekConfig } from './sharedDeepseekConfig.ts';
 import { dataDir, RequestError, Store } from './store.ts';
@@ -41,6 +42,10 @@ export function createSite(store: Store, options: {
   mediaToken?: string;
 } = {}) {
   const action = actions(store, options.model);
+  const mobile = createMobile(async token => {
+    const id = store.owner(token);
+    return id && !store.account(id).admin ? id : null;
+  });
   const media = createMediaHandler(store, options.mediaToken);
   const shared = options.sharedDeepseek;
   const chat = shared && createSharedDeepseekHandler(shared.model, fetch, {
@@ -55,6 +60,11 @@ export function createSite(store: Store, options: {
     if (!origins.some(origin => new URL(origin).host === req.headers.host))
       throw new RequestError('origin', 403);
     const path = new URL(req.url || '/', origins[0]).pathname;
+    if (path.startsWith('/mobile/') || path.startsWith('/api/mobile/')) {
+      if (req.url !== path) throw new RequestError('missing', 404);
+      const origin = origins.find(value => new URL(value).host === req.headers.host)!;
+      return mobile(req, res, path, origin);
+    }
     if (path === mediaPath || path.startsWith(mediaPath + '/')) return media(req, res);
     const head = req.method === 'HEAD';
     if (req.method !== post && req.method !== 'GET' && !head)

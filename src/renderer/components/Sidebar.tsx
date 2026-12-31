@@ -1,6 +1,7 @@
 import { ExclamationTriangleIcon, PuzzlePieceIcon } from '@heroicons/react/24/outline';
 import { AgentId } from '@shared/agent';
 import { ENABLE_EXPERT_PLAZA_UI, ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '@shared/featureFlags';
+import { isWorkBotUserId } from '@shared/workbotMedia';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -248,6 +249,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isBatchMode, setIsBatchMode] = useState(false);
   const remoteControlButton = useRef<HTMLButtonElement>(null);
+  const workBotPhone = useSelector((state: RootState) => isWorkBotUserId(state.auth.user?.userId));
   const accountGeneration = useSelector((state: RootState) => state.auth.accountGeneration);
   const closeRemote = useCallback(() => onRemoteControlOpenChange(false), [onRemoteControlOpenChange]);
   useEffect(() => { onBatchModeChange(isBatchMode); }, [isBatchMode, onBatchModeChange]);
@@ -1126,7 +1128,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                   isOpen={remoteOpen}
                   showNewBadge={showRemoteControlDot}
                   title={i18nService.t(remoteControlTooltipKeys.titleKey)}
-                  guideHint={remoteControlTooltipKeys.hintKey
+                  guideHint={workBotPhone ? i18nService.t('wbPhoneScan') : remoteControlTooltipKeys.hintKey
                     ? i18nService.t(remoteControlTooltipKeys.hintKey)
                     : undefined}
                   className={sidebarBottomIconButtonClassName}
@@ -1166,7 +1168,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
         </>
       )}
-      {remoteOpen && <RemoteControlPopover anchorRef={remoteControlButton} onClose={closeRemote}
+      {remoteOpen && <RemoteControlPopover workBotPhone={workBotPhone} anchorRef={remoteControlButton} onClose={closeRemote}
         onLogin={onShowLogin} loginAllowed={!hideLogin}
         onOpenDeviceManagement={hideDeviceManagement ? undefined : () => onShowSettings({ initialTab: SettingsTabId.RemoteDevices })} />}
       {/* Batch Delete Confirmation Modal */}

@@ -2419,6 +2419,7 @@ interface IElectronAPI {
     setPreference: (agentId: string, presetId: ModelPresetId | null, thinkingLevel?: ModelThinkingLevel) => Promise<{ success: boolean; error?: string }>;
     selectSession: (sessionId: string, presetId: ModelPresetId, thinkingLevel?: ModelThinkingLevel) => Promise<{ success: boolean; data?: CoworkSession; error?: string }>;
   };
+  workbotPhone: import('../../shared/workbotPhone/constants').PhoneControl;
   workbotMedia: import('../../shared/workbotMedia').WorkBotMediaApi;
   auth: {
     login: (loginUrl?: string) => Promise<AuthLoginResult>;

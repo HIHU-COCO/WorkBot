@@ -288,6 +288,7 @@ import type { ShellOpenFailureReason as ShellOpenFailureReasonType } from '../sh
 import { type ShellGetBrowserAppsInput, ShellIpc, ShellOpenFailureReason } from '../shared/shell/constants';
 import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
+import { type PhoneAction,WorkBotPhoneChannel } from '../shared/workbotPhone/constants';
 import { AccountStoreKey, mediaScopeForIdentity, readAccountIdentity, remoteOwnerForIdentity } from './accountIdentity';
 import { AgentManager } from './agentManager';
 import { APP_DATA_DIR_NAME, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME, IS_PUBLIC_WINDOWS } from './appConstants';
@@ -789,6 +790,7 @@ import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
 import { getWorkBotAccountOrigin, isWorkBotGrant, WorkBotAccount } from './libs/workbotAccount';
 import { runWorkBotChatMedia, workBotChatJobDetails } from './libs/workbotChatMedia';
+import { WorkBotPhone } from './libs/workbotPhone';
 import { blockLegacyService } from './libs/workbotPublicPrivacy';
 import { checkWorkBotUpdate, installedWorkBotBuild } from './libs/workbotUpdate';
 import { getLogFilePath, initLogger } from './logger';
@@ -9277,7 +9279,9 @@ if (!gotTheLock) {
   };
 
   const accountOrigin = getWorkBotAccountOrigin(app.isPackaged);
+  let phone: WorkBotPhone | undefined;
   workBotSession = registerWorkBotAccountHandlers({
+    onRetire: () => phone?.close(),
     ipcMain, attempt: authLoginAttempt, read: getWorkBotGrant,
     client: accountOrigin && !resolveEnterpriseConfigPath() ? new WorkBotAccount(accountOrigin, safeStorage) : null,
     mainWindowId: () => mainWindow?.webContents.id,
@@ -12358,6 +12362,38 @@ if (!gotTheLock) {
     return remoteSessionCommands!.submit(options, true, input => startCoworkSession(input, senderId));
   };
   const submitContinue = (options: Parameters<typeof continueCoworkSession>[0], senderId?: number) => remoteSessionCommands!.submit(options, false, input => continueCoworkSession(input, senderId));
+  let phoneWake: number | undefined;
+  const phoneReady = () => !isQuitting && accountRuntimeReady && remoteCredentialsAllowed
+    && !isAuthGateBlocked() && !resolveEnterpriseConfigPath() && canAccessCoworkIpcStore();
+  phone = new WorkBotPhone({
+    session: () => phoneReady() ? workBotSession?.phoneSession() ?? null : null,
+    read: id => phoneReady() && canViewCoworkSession(id) ? getCoworkStore().getSession(id, 64) : null,
+    async submit(prompt, _turn, sessionId) {
+      const submissionId = crypto.randomUUID();
+      if (!phoneReady() || !workBotSession?.phoneSession() || !remoteSessionCommands) return;
+      if (sessionId && !canViewCoworkSession(sessionId)) return;
+      const result = sessionId
+        ? await submitContinue({ sessionId, prompt, submissionId })
+        : await submitStart({ prompt, submissionId });
+      const id = result?.session?.id;
+      if (!result?.success || !id || !phoneReady() || !canViewCoworkSession(id)) return;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(CoworkIpcChannel.SessionsChanged, { sessionIds: [id] });
+      }
+      return id;
+    },
+    awake(enabled) {
+      if (phoneWake !== undefined && powerSaveBlocker.isStarted(phoneWake)) powerSaveBlocker.stop(phoneWake);
+      phoneWake = enabled ? powerSaveBlocker.start(PowerSaveBlockerType.PreventAppSuspension) : undefined;
+    },
+  });
+  ipcMain.handle(WorkBotPhoneChannel, (event, action: PhoneAction, check?: string) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
+      throw new Error('Unexpected mobile pairing sender');
+    }
+    return phone!.control(action, check);
+  });
+  app.once('before-quit', () => phone?.close());
   ipcMain.handle(CoworkIpcChannel.SessionStart, (event, options) => submitStart(options, event.sender.id));
   ipcMain.handle(CoworkIpcChannel.SessionContinue, (event, options) => submitContinue({ ...options, editRequest: undefined }, event.sender.id));
 

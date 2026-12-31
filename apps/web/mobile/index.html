@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1625" media="(prefers-color-scheme: dark)">
+<title>WorkBot 手机端</title>
+<link rel="stylesheet" href="mobile.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<script src="mobile.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><img alt="" width="34" height="34" src="icon.png">WorkBot</div>
+    <span id="presence" role="status">正在连接…</span>
+    <button id="menu" class="icon" aria-label="账号与连接" aria-haspopup="dialog" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.5 18a7 6 0 0 1 13 0"/><circle cx="12" cy="9" r="3"/></svg>
+    </button>
+  </header>
+  <aside id="notice" role="alert" hidden></aside>
+  <section id="entry" hidden>
+    <div class="pair-art" aria-hidden="true">
+      <svg viewBox="0 0 260 112">
+        <rect class="screen" x="32" y="10" width="139" height="85" rx="10"/><path class="foot" d="M22 95h159q0 8-9 8H31q-9 0-9-8Z"/>
+        <rect class="screen" x="182" y="16" width="49" height="88" rx="10"/>
+        <path d="M201 24h11m-12 72h13" class="line"/>
+        <path d="M142 58h48" class="link"/>
+        <circle cx="168" cy="58" r="14" class="accent"/>
+        <path d="m162 58 4 4 8-9" class="tick"/>
+        <path d="M196 51h20M196 59h15M196 67h9" class="line"/>
+      </svg>
+      <img src="icon.png" width="56" height="56" alt="">
+    </div>
+    <form id="login" hidden>
+      <h1>连接你的电脑</h1>
+      <p>使用电脑端的 WorkBot 账号登录。</p>
+      <label for="email">邮箱</label>
+      <input type="email" id="email" spellcheck="false" name="email" autocomplete="username" autocapitalize="none" inputmode="email" placeholder="请输入邮箱" required maxlength="254">
+      <label for="password">密码</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" placeholder="请输入密码" required maxlength="128">
+      <button class="primary" type="submit">登录并继续</button>
+    </form>
+    <form id="join" hidden>
+      <h1>输入配对码</h1>
+      <p>在电脑端左下角打开「连接手机」，开启「允许手机连接此电脑」。</p>
+      <label for="code">电脑上显示的 8 位数字</label>
+      <input id="code" name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required placeholder="00000000">
+      <button class="primary" type="submit">连接电脑</button>
+    </form>
+    <div id="waiting" hidden>
+      <h1>请在电脑上确认</h1>
+      <p>两边的确认码一致时，在电脑上选择「允许连接」。</p>
+      <strong id="check"></strong>
+      <button id="cancel" class="secondary">取消配对</button>
+    </div>
+    <footer class="web-only"><a href="WorkBot.apk" download>下载安卓应用</a><button id="install">添加到主屏幕</button></footer>
+  </section>
+  <section id="work" hidden>
+    <nav><button id="list" aria-label="任务列表" class="icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h16"/></svg>
+    </button><h1 id="title">新建任务</h1><button id="new" aria-label="新建任务" class="icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button></nav>
+    <div id="thread">
+      <div id="start">
+        <img src="icon.png" width="70" height="70" alt="">
+        <h2>让电脑帮你做点什么？</h2>
+        <p>任务由已连接的电脑执行，请保持 WorkBot 运行。</p>
+        <div id="examples">
+          <button>整理本周工作，起草一份周报</button>
+          <button>帮我拟一份项目会议议程</button>
+          <button>列出下周待办事项的优先级</button>
+        </div>
+      </div>
+      <div id="messages" role="log" aria-label="任务对话"></div>
+    </div>
+    <div id="progress" role="status"></div>
+    <form id="composer">
+      <textarea id="prompt" name="prompt" autocomplete="off" aria-label="发送给电脑的任务" rows="2" maxlength="2400" placeholder="给电脑发送任务…" required></textarea>
+      <button aria-label="发送" type="submit" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+    </form>
+  </section>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <nav><h2 id="sheetTitle"></h2><button id="dismiss" aria-label="关闭" class="icon">×</button></nav>
+  <div id="actions"></div>
+</dialog>
+</body>
+</html>

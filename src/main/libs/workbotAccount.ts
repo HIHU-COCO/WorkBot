@@ -163,6 +163,13 @@ export class WorkBotAccount {
     throw new Error(Failure.Session);
   }
 
+  async requestPhone(grant: WorkBotGrant, body: object, signal: AbortSignal) {
+    return this.request(this.origin + '/api/mobile/desktop', {
+      method: 'POST', signal, redirect: 'error', credentials: 'omit', body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant) },
+    });
+  }
+
   async requestVoice(grant: WorkBotGrant, kind: 'asr' | 'tts', body: string | Uint8Array<ArrayBuffer>, signal: AbortSignal) {
     signal.throwIfAborted();
     const path = kind === 'asr' ? '/api/workbot/voice/asr' : '/api/workbot/voice/tts';

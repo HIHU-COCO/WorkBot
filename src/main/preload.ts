@@ -282,6 +282,7 @@ import type {
 import { SubscriptionTrialIpc } from '../shared/subscriptionTrial/constants';
 import { type TerminalBridge, TerminalIpc } from '../shared/terminal/constants';
 import { WorkBotMediaIpc } from '../shared/workbotMedia/constants';
+import { type PhoneControl,WorkBotPhoneChannel } from '../shared/workbotPhone/constants';
 import { createMessageSpeechBridge } from './conversation/messageSpeechPreload';
 import { createLanguageToolsBridge } from './desktopCompanion/languageToolsPreload';
 import { createImageEditingBridge } from './imageEditingPreload';
@@ -1993,6 +1994,7 @@ contextBridge.exposeInMainWorld('electron', {
     setPreference: (agentId: string, presetId: ModelPresetId | null, thinkingLevel?: ModelThinkingLevel) => ipcRenderer.invoke(ModelPresetIpc.SetPreference, agentId, presetId, thinkingLevel),
     selectSession: (sessionId: string, presetId: ModelPresetId, thinkingLevel?: ModelThinkingLevel) => ipcRenderer.invoke(ModelPresetIpc.SelectSession, sessionId, presetId, thinkingLevel),
   },
+  workbotPhone: ((action, check) => ipcRenderer.invoke(WorkBotPhoneChannel, action, check)) satisfies PhoneControl,
   workbotMedia: {
     list: () => ipcRenderer.invoke(WorkBotMediaIpc.List),
     create: (input: import('../shared/workbotMedia').WorkBotMediaInput) => ipcRenderer.invoke(WorkBotMediaIpc.Create, input),
