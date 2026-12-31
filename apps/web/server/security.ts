@@ -1,4 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import type { IncomingMessage } from 'node:http';
 
 import { RequestError } from './store.ts';
 
@@ -26,7 +27,19 @@ export async function verify(password: string, encoded?: string) {
   if (!encoded || !timingSafeEqual(Buffer.from(actual), Buffer.from(encoded)))
     throw new RequestError('credentials', 401);
 }
-export function limiter() {
+
+// Browser cookies are never a desktop credential. Check distinct headers because
+// Node otherwise silently discards a second Authorization header.
+export function desktopCredential(req: IncomingMessage) {
+  const { authorization = [], 'x-workbot-session': sessions = [] } = req.headersDistinct;
+  if (authorization.length + sessions.length !== 1) return null;
+  if (sessions.length && /^[\w-]{43}$/.test(sessions[0])) return { session: sessions[0] };
+  if (authorization.length && /^Bearer [\w.~+/-]+=*$/i.test(authorization[0]))
+    return { authorization: authorization[0] };
+  return null;
+}
+
+export function limiter(message = 'busy') {
   const hits = new Map<string, { count: number; until: number }>();
   return (key: string, cap: number) => {
     const now = Date.now();
@@ -36,6 +49,6 @@ export function limiter() {
       bucket = { count: 0, until: now + 60000 };
       hits.set(key, bucket);
     }
-    if (++bucket.count > cap) throw new RequestError('busy', 429);
+    if (++bucket.count > cap) throw new RequestError(message, 429);
   };
 }

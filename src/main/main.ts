@@ -429,6 +429,7 @@ import { registerSubscriptionTrialIpcHandlers } from './ipcHandlers/subscription
 import { registerTerminalHandlers } from './ipcHandlers/terminal/handlers';
 import { registerWordPanelHandlers } from './ipcHandlers/wordPanel';
 import { registerWorkBotAccountHandlers } from './ipcHandlers/workbotAccount/handlers';
+import { registerWorkBotMediaHandlers } from './ipcHandlers/workbotMedia/handlers';
 import { LibraryFileAccessError, LibraryFileAccessPolicy } from './library/libraryFileAccess';
 import { LibraryIndexService } from './library/libraryIndexService';
 import { registerLibraryIpcHandlers } from './library/libraryIpc';
@@ -9272,6 +9273,11 @@ if (!gotTheLock) {
         desktopCompanionManager?.handleLoginSucceeded();
       }
     },
+  });
+
+  registerWorkBotMediaHandlers({
+    ipcMain, dialog, mainWindow: () => mainWindow, session: workBotSession.mediaSession,
+    downloadsPath: () => app.getPath('downloads'),
   });
 
   ipcMain.handle(AuthIpcChannel.Login, async (_event, { loginUrl }: { loginUrl?: string } = {}) => {

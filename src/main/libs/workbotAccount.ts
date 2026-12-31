@@ -6,6 +6,8 @@ import {
   type WorkBotSignIn,
 } from '../../shared/auth/workbotAccount';
 import { sharedDeepseekEndpointForOrigin } from '../../shared/providers/sharedDeepseek';
+import type { WorkBotMediaIpc } from '../../shared/workbotMedia/constants';
+import { mediaRequest } from './workbotMedia';
 
 const PROVIDER = 'workbot-portal';
 const requestTimeout = 12_000;
@@ -176,6 +178,18 @@ export class WorkBotAccount {
     return this.request(endpoint, {
       method: 'POST', redirect: 'error', credentials: 'omit', body, signal,
       headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant) },
+    });
+  }
+
+  async requestMedia(grant: WorkBotGrant, channel: WorkBotMediaIpc, input: unknown, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const { path, body } = mediaRequest(channel, input);
+    return this.request(this.origin + path, {
+      method: body ? 'POST' : 'GET', body, signal, redirect: 'error', credentials: 'omit',
+      headers: {
+        'X-WorkBot-Session': this.open(grant),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
     });
   }
 

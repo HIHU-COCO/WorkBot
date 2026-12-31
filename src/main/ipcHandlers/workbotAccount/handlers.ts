@@ -2,6 +2,7 @@ import type { IpcMain } from 'electron';
 
 import { AuthIpcChannel, AuthSessionStatus } from '../../../shared/auth/constants';
 import { WorkBotAuthError as Failure, type WorkBotProfile, type WorkBotResult, type WorkBotSignIn } from '../../../shared/auth/workbotAccount';
+import type { WorkBotMediaIpc } from '../../../shared/workbotMedia/constants';
 import type { AuthLoginAttempt } from '../../libs/authLoginAttempt';
 import { type WorkBotAccount, workBotError, type WorkBotGrant } from '../../libs/workbotAccount';
 
@@ -24,9 +25,12 @@ interface Deps {
 export function registerWorkBotAccountHandlers(deps: Deps) {
   const { client, attempt, read } = deps;
   let verified: string | null = null;
+  let mediaLifetime: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const retire = () => {
     verified = null;
+    mediaLifetime?.abort();
+    mediaLifetime = undefined;
     clearTimeout(timer);
   };
   const active = (grant: WorkBotGrant) => !!verified && verified === grant.sealed && grant.expires > Date.now();
@@ -99,6 +103,25 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   });
   return {
     active, refresh, retire,
+    mediaSession() {
+      const grant = read();
+      if (!client || !grant || !active(grant)) return null;
+      const { signal } = mediaLifetime ??= new AbortController();
+      const current = () => !signal.aborted && active(grant) && read()?.sealed === grant.sealed;
+      return {
+        current,
+        async request(channel: WorkBotMediaIpc, input: unknown) {
+          if (!current()) throw new Error(Failure.Session);
+          const response = await client.requestMedia(grant, channel, input,
+            AbortSignal.any([signal, AbortSignal.timeout(60_000)]));
+          if (response.status === 401 && current()) {
+            retire();
+            deps.onExpired();
+          }
+          return response;
+        },
+      };
+    },
     sharedEndpoint() {
       const grant = read();
       return grant && active(grant) && client ? client.sharedEndpoint(grant) : null;

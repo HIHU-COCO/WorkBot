@@ -108,6 +108,7 @@ function renderPrompt(options: {
   readOnlyContextFooter?: React.ReactNode;
   contextUsageControl?: React.ReactNode;
   narrow?: boolean;
+  userId?: string;
   mediaSelection?: MediaSelection;
 } = {}) {
   const base = applicationStore.getState();
@@ -117,6 +118,7 @@ function renderPrompt(options: {
     ...base,
     auth: {
       ...base.auth,
+      user: options.userId ? { userId: options.userId, yid: 'test', nickname: 'Test', avatarUrl: null } : null,
       isLoggedIn: true,
       isLoading: false,
       ownerAccountKey,
@@ -258,6 +260,14 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(cardIndex).toBeGreaterThan(-1);
     expect(trayIndex).toBeGreaterThan(cardIndex);
     expect(html).not.toContain('data-custom-media-pill');
+  });
+
+  test('only the WorkBot account redirects companion media creation to the main window', () => {
+    const action = i18nService.t('desktopCompanionResultOpenMain');
+    const ownAccount = renderPrompt({ narrow: true, userId: 'workbot-1234567890abcdef1234-2' });
+    expect(ownAccount).toContain(action);
+    expect(ownAccount).not.toContain('role="dialog"');
+    expect(renderPrompt({ narrow: true, userId: '123' })).not.toContain(action);
   });
 
   test('renders centered disclaimer below the active-session composer without folder, agent, or telemetry bar', () => {

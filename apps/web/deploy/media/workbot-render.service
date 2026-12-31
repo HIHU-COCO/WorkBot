@@ -1,0 +1,28 @@
+[Unit]
+Description=WorkBot local ComfyUI inference
+After=network.target
+
+[Service]
+Type=simple
+User=workbot-media
+Group=workbot-media
+WorkingDirectory=/opt/workbot-media/inference
+Environment=HF_HUB_OFFLINE=1
+Environment=TRANSFORMERS_OFFLINE=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=OMP_NUM_THREADS=4
+ExecStart=/opt/workbot-media/runtime/bin/python main.py --listen 127.0.0.1 --port 14322 --disable-auto-launch --disable-all-custom-nodes --disable-api-nodes --disable-metadata --extra-model-paths-config /opt/workbot-media/model_paths.yaml --user-directory /var/lib/workbot-media/user --input-directory /var/lib/workbot-media/input --output-directory /var/lib/workbot-media/frames --temp-directory /var/lib/workbot-media/scratch --reserve-vram 1.5 --preview-method none --use-pytorch-cross-attention
+UMask=0007
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/workbot-media
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=768
+
+[Install]
+WantedBy=multi-user.target

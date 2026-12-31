@@ -2,7 +2,7 @@ import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Model } from './actions.ts';
-import { limiter } from './security.ts';
+import { desktopCredential, limiter } from './security.ts';
 import { digest, RequestError, type Store } from './store.ts';
 
 const profileUrl = 'https://lobsterai-server.youdao.com/api/user/profile';
@@ -164,11 +164,8 @@ export function createSharedDeepseekHandler(
   const active = new Map<string, number>();
   let inFlight = 0;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    // Node can silently discard duplicate Authorization headers in req.headers.
-    const { authorization = [], 'x-workbot-session': sessions = [] } = req.headersDistinct;
-    if (authorization.length + sessions.length !== 1 ||
-      (sessions.length ? !/^[\w-]{43}$/.test(sessions[0]) : !/^Bearer [\w.~+/-]+=*$/i.test(authorization[0])))
-      throw new RequestError('unauthorized', 401);
+    const credential = desktopCredential(req);
+    if (!credential) throw new RequestError('unauthorized', 401);
     if (inFlight >= 32) throw new RequestError('busy', 429);
     limit('global', 300);
     inFlight++;
@@ -177,9 +174,9 @@ export function createSharedDeepseekHandler(
     res.once('close', cancel);
     try {
       const body = await readChat(req);
-      const owner = sessions.length
-        ? workBotOwner(store, sessions[0])
-        : await authenticate(fetcher, authorization[0], controller.signal);
+      const owner = credential.session !== undefined
+        ? workBotOwner(store, credential.session)
+        : await authenticate(fetcher, credential.authorization, controller.signal);
       limit(owner, 30);
       const count = active.get(owner) || 0;
       if (count >= 2) throw new RequestError('busy', 429);

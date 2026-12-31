@@ -15,6 +15,7 @@ import {
   normalizeBrowserAnnotationBatches,
 } from '@shared/cowork/browserAnnotations';
 import { ProviderName } from '@shared/providers';
+import { isWorkBotUserId, type MediaKind } from '@shared/workbotMedia';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -266,6 +267,8 @@ import { buildSelectedKitContextPrompt } from './selectedKitContextPrompt';
 import { buildSelectedSkillRoutingPrompt } from './selectedSkillRoutingPrompt';
 import SelectedTextSnippetBadge from './SelectedTextSnippetBadge';
 import { matchesSendShortcut } from './sendShortcut';
+import WorkBotMediaMenu from './studio/WorkBotMediaMenu';
+import WorkBotMediaStudio from './studio/WorkBotMediaStudio';
 import { usePersistAgentModelSelection } from './usePersistAgentModelSelection';
 import { useCoworkVoiceInput } from './voiceInput/useCoworkVoiceInput';
 import { useVoiceInputShortcut } from './voiceInput/useVoiceInputShortcut';
@@ -706,6 +709,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const [mentionPickerPosition, setMentionPickerPosition] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
     const [textareaScrollTop, setTextareaScrollTop] = useState(0);
     const [showAddMenu, setShowAddMenu] = useState(false);
+    const [studio, setStudio] = useState<{ kind: MediaKind; generation: number } | null>(null);
     const [showSkillsPopover, setShowSkillsPopover] = useState(false);
     // The expert, kit and media submenus; the skills submenu keeps its own flag.
     const [foldedTool, setFoldedTool] = useState<PromptFoldedTool | null>(null);
@@ -3451,6 +3455,12 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     </div>
   ) : null;
 
+  const isStudioAccount = isLoggedIn && isWorkBotUserId(auth.user?.userId);
+  const mediaMenu = {
+    open: foldedTool === PromptFoldedTool.Media,
+    side: submenuSide,
+    onOpenChange: isStudioAccount && narrow ? handleCloseSkillsPopover : handleMediaMenuItemChange,
+  };
   const addMenuAction = !remoteManaged ? (
     <div className="relative">
       <button
@@ -3513,11 +3523,21 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             <span className="min-w-0 flex-1 truncate">{i18nService.t('useSkill')}</span>
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-secondary" />
           </button>
-          <MediaModelPicker
-            draftKey={draftKey}
-            disabled={disabled || voiceInputLocksEditing}
-            menuItem={{ open: foldedTool === PromptFoldedTool.Media, side: submenuSide, onOpenChange: handleMediaMenuItemChange }}
-          />
+          {isStudioAccount ? (
+            <WorkBotMediaMenu menuItem={mediaMenu} disabled={disabled || voiceInputLocksEditing}
+              onOpenMain={narrow ? () => {
+                setShowAddMenu(false);
+                void window.electron.desktopCompanion.openMain(null);
+              } : undefined}
+              onSelect={kind => {
+                handleCloseSkillsPopover();
+                setShowAddMenu(false);
+                addMenuButtonRef.current?.focus();
+                setStudio({ kind, generation: auth.accountGeneration });
+              }} />
+          ) : (
+            <MediaModelPicker draftKey={draftKey} disabled={disabled || voiceInputLocksEditing} menuItem={mediaMenu} />
+          )}
           {!sessionId && dshAgentPresetSettings.enabled && (
             <DshAgentPresetMenuItem
               value={dshAgentPreset}
@@ -4706,6 +4726,9 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         )}
       </div>
       {readOnlyContextRow}
+      {!remoteManaged && isStudioAccount && studio?.generation === auth.accountGeneration && (
+        <WorkBotMediaStudio kind={studio.kind} onClose={() => setStudio(null)} />
+      )}
       {showChatLoginExperiencePrompt && (
         <ChatLoginExperienceModal
           loginPending={chatLoginExperiencePending}
