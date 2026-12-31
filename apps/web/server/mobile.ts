@@ -16,7 +16,7 @@ type Task = {
 const assets: Record<string, string> = {
   'index.html': 'text/html; charset=utf-8', 'mobile.js': 'text/javascript; charset=utf-8',
   'mobile.css': 'text/css; charset=utf-8', 'icon.png': 'image/png',
-  'manifest.webmanifest': 'application/manifest+json', 'WorkBot.apk': 'application/vnd.android.package-archive',
+  'WorkBot.apk': 'application/vnd.android.package-archive',
 };
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;

@@ -11,14 +11,14 @@ class LobsterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppConfiguration.initialize(this)
-        if (InstallationConsent.create(this).accepted) startConsentedServices()
+        if (BuildConfig.WORKBOT_ORIGIN.isEmpty() && InstallationConsent.create(this).accepted) startConsentedServices()
     }
 
     private var servicesStarted = false
 
     @Synchronized
     fun startConsentedServices() {
-        if (!InstallationConsent.create(this).accepted) return
+        if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty() || !InstallationConsent.create(this).accepted) return
         AndroidAttribution.start(this)
         AppAnalytics.start(this)
         if (servicesStarted) return

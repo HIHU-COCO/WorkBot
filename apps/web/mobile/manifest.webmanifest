@@ -1,5 +1,0 @@
-{
-  "name":"WorkBot 手机端","short_name":"WorkBot","start_url":"./","scope":"./",
-  "display":"standalone","background_color":"#ffffff","theme_color":"#ffffff",
-  "icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]
-}
