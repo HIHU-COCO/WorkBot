@@ -65,7 +65,7 @@ jobs:
         run: |
           npm run build:pages
           npm run test:pages
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: public-site
@@ -122,7 +122,7 @@ jobs:
         env:
           WORKBOT_UPDATE_RUN: ${{ github.run_number }}
         run: node scripts/workbot-update-build.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: windows-installer
@@ -172,7 +172,7 @@ jobs:
           }
           Copy-Item -LiteralPath $files[0].FullName -Destination WorkBot-Setup-x64.exe
           node scripts/workbot-update-build.mjs --portal
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: portal-windows-installer
