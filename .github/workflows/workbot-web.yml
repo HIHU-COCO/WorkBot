@@ -5,7 +5,12 @@ on:
     paths:
       - 'apps/web/**'
       - 'scripts/*workbot-account*.mjs'
+      - 'scripts/workbot-update-build.mjs'
       - 'tests/workbotAccount*.test.ts'
+      - 'tests/workbotUpdate*.test.ts'
+      - 'src/main/libs/workbotUpdate*.ts'
+      - 'src/main/libs/appUpdateCoordinator*.ts'
+      - 'src/shared/appUpdate/**'
       - 'src/main/libs/workbotAccount*.ts'
       - 'src/renderer/components/login/**'
       - 'vite.config.ts'
@@ -69,6 +74,8 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 65
+    outputs:
+      notice: ${{ steps.update.outputs.notice }}
     env:
       WORKBOT_PUBLIC_ACCOUNT_ORIGIN: ${{ vars.WORKBOT_PUBLIC_ACCOUNT_ORIGIN }}
     steps:
@@ -88,14 +95,21 @@ jobs:
       - run: git config --global core.longpaths true
       - run: npm ci --no-audit --no-fund
       - run: npm test -- tests/workbotSharedDeepseek.test.ts tests/workbotTeamPackaging.test.ts tests/electronBuilderAppFiles.test.ts
-      - run: npm test -- workbotAccount WorkBotLogin
+      - run: npm test -- workbotAccount WorkBotLogin workbotUpdate
       # Regular offline installer only. No private profile, relay or signing secrets.
       - run: npm run dist:win -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WORKBOT_UPDATE_RUN: ${{ github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.run_number || '' }}
       - name: Verify the account origin in the packaged Electron main process
         if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: node scripts/verify-workbot-account-package.mjs
+      - name: Prepare public Windows build metadata
+        id: update
+        if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          WORKBOT_UPDATE_RUN: ${{ github.run_number }}
+        run: node scripts/workbot-update-build.mjs
       - name: Select the single public x64 installer
         shell: pwsh
         run: |
@@ -171,6 +185,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          WORKBOT_NOTICE: ${{ needs.windows.outputs.notice }}
         run: |
           set -euo pipefail
           head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
@@ -178,7 +193,15 @@ jobs:
           test "$(gh api "repos/$GH_REPO/pages" --jq '.source.branch')" = gh-pages
           git -C published rm -rq --ignore-unmatch -- assets
           cp -R site/. published/
-          git -C published add -- .nojekyll index.html mark.svg docs/index.html assets
+          # A second dispatch for the same SHA reuses the original installer.
+          # Keep its published build number and date to avoid a false update.
+          notice=published/workbot-update.json
+          if [[ ! -f "$notice" ]] || ! jq -e --arg sha "$GITHUB_SHA" '.sha == $sha' "$notice" >/dev/null; then
+            jq -e --arg sha "$GITHUB_SHA" --argjson build "$GITHUB_RUN_NUMBER" \
+              'select(.sha == $sha and .build == $build) | {build,sha,version,date}' <<< "$WORKBOT_NOTICE" > "$notice"
+            test -s "$notice"
+          fi
+          git -C published add -- .nojekyll index.html mark.svg docs/index.html assets workbot-update.json
           if ! git -C published diff --cached --quiet; then
             git -C published config user.name 'github-actions[bot]'
             git -C published config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -188,7 +211,8 @@ jobs:
           # A push made with GITHUB_TOKEN does not itself trigger a Pages build.
           gh api --method POST "repos/$GH_REPO/pages/builds" --silent
           for attempt in {1..24}; do
-            if curl -fsSL "https://hihu-coco.github.io/WorkBot/?build=$GITHUB_SHA" | cmp -s site/index.html -; then
+            if curl -fsSL "https://hihu-coco.github.io/WorkBot/?build=$GITHUB_SHA" | cmp -s site/index.html - &&
+               curl -fsSL "https://hihu-coco.github.io/WorkBot/workbot-update.json?build=$GITHUB_SHA" | cmp -s "$notice" -; then
               exit 0
             fi
             sleep 10

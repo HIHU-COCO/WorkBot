@@ -1,3 +1,5 @@
+import { WORKBOT_HOME_URL } from '../workbot/links';
+
 export const AppUpdateStatus = {
   Idle: 'idle',
   Checking: 'checking',
@@ -77,6 +79,8 @@ export interface AppUpdateDownloadProgress {
 }
 
 export interface AppUpdateInfo {
+  /** Public Windows builds can share an Electron package version. */
+  installedBuild?: number;
   latestVersion: string;
   date: string;
   changeLog: { zh: ChangeLogEntry; en: ChangeLogEntry };
@@ -132,5 +136,5 @@ export const APP_UPDATE_HEARTBEAT_INTERVAL_MS = 30 * 60 * 1000;
  * download and run itself.
  */
 export function isManualDownloadUrl(url: string): boolean {
-  return url.includes('#') || url.endsWith('/download-list');
+  return url === WORKBOT_HOME_URL || url.includes('#') || url.endsWith('/download-list');
 }

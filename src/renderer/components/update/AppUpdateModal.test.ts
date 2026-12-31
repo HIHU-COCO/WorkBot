@@ -8,6 +8,7 @@ import {
   type AppUpdateRuntimeState,
   AppUpdateStatus,
 } from '../../../shared/appUpdate/constants';
+import { WORKBOT_HOME_URL } from '../../../shared/workbot/links';
 import AppUpdateModal from './AppUpdateModal';
 
 const createState = (
@@ -48,6 +49,15 @@ const renderModal = (
 );
 
 describe('AppUpdateModal', () => {
+  test('distinguishes WorkBot builds sharing a package version in the manual download dialog', () => {
+    const state = createState(AppUpdateStatus.Available);
+    state.info = { ...state.info!, url: WORKBOT_HOME_URL, installedBuild: 122, latestVersion: '2026.12.25.123' };
+    const html = renderModal(state, '2026.12.25');
+    expect(html).toContain('v2026.12.25.122');
+    expect(html).toContain('v2026.12.25.123');
+    expect(html).not.toContain('重启完成更新');
+  });
+
   test('renders a single-column dialog with header meta, highlight, notes, and a sticky footer when ready', () => {
     const html = renderModal(createState(AppUpdateStatus.Ready));
 

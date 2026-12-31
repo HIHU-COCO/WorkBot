@@ -14,6 +14,7 @@ import {
   AppUpdateSource,
   AppUpdateStatus,
 } from '../../shared/appUpdate/constants';
+import { WORKBOT_HOME_URL } from '../../shared/workbot/links';
 import type { SqliteStore } from '../sqliteStore';
 import { AppUpdateGrayClient, AppUpdateGrayPlatform } from './appUpdateGrayClient';
 import { WINDOWS_INSTALLER_URL_POLICY_VERSION } from './appUpdateUrlPolicy';
@@ -131,6 +132,40 @@ describe('AppUpdateCoordinator', () => {
   afterEach(() => {
     Object.defineProperty(process, 'platform', { value: originalPlatform });
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  test('WorkBot checks never restore legacy installers, contact legacy services or download the website', async () => {
+    const store = createStoreStub();
+    seedReadyFile(store, updatesDir, AppUpdateSource.Auto);
+    const info: AppUpdateInfo = {
+      latestVersion: '2026.12.25.82', url: WORKBOT_HOME_URL, date: '2026-12-31',
+      changeLog: { zh: { title: '', content: [] }, en: { title: '', content: [] } },
+    };
+    const check = vi.fn(async (): Promise<AppUpdateInfo | null> => info);
+    const coordinator = new AppUpdateCoordinator(store, undefined, { workBotUpdateCheck: check });
+    expect(coordinator.getState().status).toBe(AppUpdateStatus.Idle);
+    store.set('enterprise_config', { disableUpdate: true });
+    expect((await coordinator.checkNow()).updateFound).toBe(false);
+    expect(check).not.toHaveBeenCalled();
+    store.set('enterprise_config', { disableUpdate: false });
+    for (const source of [AppUpdateSource.Auto, AppUpdateSource.Manual]) {
+      expect(await coordinator.checkNow({ manual: source === AppUpdateSource.Manual, userId: 'private' })).toMatchObject({
+        success: true, updateFound: true, state: { source, status: AppUpdateStatus.Available, info, readyFilePath: null },
+      });
+      expect(check).toHaveBeenLastCalledWith();
+    }
+    await coordinator.retryDownload();
+    check.mockRejectedValueOnce(new Error('offline'));
+    expect(await coordinator.checkNow()).toMatchObject({
+      success: false, state: { status: AppUpdateStatus.Available, info },
+    });
+    check.mockResolvedValueOnce(null);
+    expect(await coordinator.checkNow()).toMatchObject({
+      success: true, updateFound: false, state: { status: AppUpdateStatus.Idle, info: null },
+    });
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.downloadUpdate).not.toHaveBeenCalled();
+    expect(mocks.installUpdate).not.toHaveBeenCalled();
   });
 
   function grayFixture() {
