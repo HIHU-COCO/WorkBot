@@ -28,8 +28,10 @@ import {
   notifyRemoteEnabledWithCloudSync,
   resolveEnableRemoteErrorKey,
 } from './remoteCloudSyncFlow';
+import { WorkBotPhonePanel } from './WorkBotPhonePanel';
 
 interface RemoteControlPopoverProps {
+  workBotPhone?: boolean;
   anchorRef: React.RefObject<HTMLButtonElement>;
   onClose: () => void;
   onLogin: () => void;
@@ -76,7 +78,7 @@ class MobileEntryQrBoundary extends React.Component<{ children: React.ReactNode;
   }
 }
 
-export function RemoteControlPopover({ anchorRef, onClose, onLogin, loginAllowed, onOpenDeviceManagement }: RemoteControlPopoverProps): React.ReactElement {
+export function RemoteControlPopover({ workBotPhone, anchorRef, onClose, onLogin, loginAllowed, onOpenDeviceManagement }: RemoteControlPopoverProps): React.ReactElement {
   const { state, busy, error } = useSyncExternalStore(
     remoteSettingsService.subscribe, remoteSettingsService.getSnapshot, remoteSettingsService.getSnapshot,
   );
@@ -362,7 +364,7 @@ export function RemoteControlPopover({ anchorRef, onClose, onLogin, loginAllowed
         <h2 id={`${id}-title`} className="truncate text-[15px] font-semibold leading-6 text-foreground">
           {t('remoteTitle')}
         </h2>
-        {status && (
+        {!workBotPhone && status && (
           <p role="status" className="mt-0.5 flex items-center gap-1.5 text-xs leading-4 text-secondary">
             <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT_CLASS[status.tone]}`} />
             <span className="truncate">{t(status.key)}</span>
@@ -395,7 +397,12 @@ export function RemoteControlPopover({ anchorRef, onClose, onLogin, loginAllowed
       className="remote-control-popover non-draggable fixed z-[110] w-80 max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] overflow-y-auto overscroll-contain rounded-[18px] border border-border bg-surface text-foreground"
       onClick={event => event.stopPropagation()}
     >
-      {inlineConfirm ? (
+      {workBotPhone ? (
+        <>
+          <div className="remote-control-popover-hero px-5 pt-4">{renderHeader()}</div>
+          <WorkBotPhonePanel onLogin={onLogin} />
+        </>
+      ) : inlineConfirm ? (
         <>
           <div className="border-b border-border px-5 py-3.5">
             {renderHeader()}

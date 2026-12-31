@@ -858,9 +858,68 @@ class MainActivity : AdaptiveOrientationActivity() {
 
     private var consentedStartup = false
 
+    private val workBotLink: WorkBotConnection by viewModels()
+
+    private fun openWorkBot() {
+        languageStore = AppLanguageStore.create(this)
+        appearanceStore = AppAppearanceStore.create(this)
+        composerInputMode = ComposerInputModeStore.create(this)
+        enableEdgeToEdge()
+        workBotLink.attach(applicationContext)
+        intent.data = null
+        setContent {
+            languageStore.language
+            LobsterTheme(appearance = appearanceStore) {
+                WorkBotWorkspace(workBotLink) { open, task ->
+                    if (task == null) HomeScreen(open, true, null, null, {})
+                    else WorkBotConversation(open, task)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun WorkBotConversation(open: () -> Unit, task: PhoneTask) {
+        NavigationGlassScaffold(constrainReadingWidth = true,
+            topBar = {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp).homeClickable(onClick = open), contentAlignment = Alignment.Center) {
+                        DrawerMenuIcon("打开菜单", badge = null)
+                    }
+                    Text(task.summary.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            bottomBar = { WorkBotComposer(workBotLink) },
+        ) { padding ->
+            androidx.compose.runtime.key(task.id) {
+                val state = androidx.compose.foundation.lazy.rememberLazyListState()
+                LaunchedEffect(task.messages) {
+                    if (task.messages.isNotEmpty() && (!state.canScrollForward ||
+                        (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= task.messages.size - 3)) {
+                        state.scrollToItem(task.messages.lastIndex)
+                    }
+                }
+                Box(Modifier.padding(bottom = padding.calculateBottomPadding())) {
+                    ConversationMessageList(task.id, state, padding.calculateTopPadding(), task.messages.isNotEmpty()) {
+                        if (task.messages.isEmpty()) item { Text("暂无文字回复，完整记录可在电脑上查看。") }
+                        items(task.messages, key = { it.id }) { message ->
+                            RemoteConversationMessage(message, task.id, showFooter = false,
+                                responseIsActive = task.running && message.role == "assistant" && message == task.messages.last(),
+                                activityAvailable = false, desktopActions = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.LobsterTheme)
         super.onCreate(savedInstanceState)
+        if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty()) {
+            openWorkBot()
+            return
+        }
         if (!InstallationConsent.create(this).accepted) {
             startActivity(Intent(this, ConsentActivity::class.java).putExtra("destination", intent))
             finish()
@@ -1009,6 +1068,11 @@ class MainActivity : AdaptiveOrientationActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty()) {
+            if (intent.action == Intent.ACTION_VIEW) workBotLink.refresh()
+            intent.data = null
+            return
+        }
         if (!consentedStartup) return
         if (!receiveBrowserLogin(intent)) handleUmengIntegrationTestIntent(intent, "onNewIntent")
     }
@@ -1626,7 +1690,7 @@ class MainActivity : AdaptiveOrientationActivity() {
             onDragStarted = { focusManager.clearFocus(); keyboardController?.hide(); cancelVoiceInput() },
             drawerContent = {
                 androidx.compose.runtime.key(user?.ownerId) {
-                    DrawerContent { captureSearch, destination ->
+                    DrawerContent(drawerState.isOpenAndSettled && readForeground) { captureSearch, destination ->
                         if (drawerState.isOpenAndSettled && !drawerNavigationPending) {
                             drawerNavigationPending = true
                             focusManager.clearFocus()
@@ -1939,7 +2003,7 @@ class MainActivity : AdaptiveOrientationActivity() {
     }
 
     @Composable
-    private fun DrawerContent(navigate: (Boolean, () -> Unit) -> Unit) {
+    private fun DrawerContent(isActive: Boolean, navigate: (Boolean, () -> Unit) -> Unit) {
         fun navigateFromDrawer(captureSearch: Boolean = false, action: () -> Unit) = navigate(captureSearch) {
             val previousEntry = analyticsNavigationEntry
             analyticsNavigationEntry = "drawer"
@@ -2280,7 +2344,7 @@ class MainActivity : AdaptiveOrientationActivity() {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, promotions: MobilePromotions, pendingUpdate: String?, dismissUpdate: () -> Unit) {
+    private fun HomeScreen(openDrawer: () -> Unit, isActive: Boolean, promotions: MobilePromotions?, pendingUpdate: String?, dismissUpdate: () -> Unit) {
         var editing by remember { mutableStateOf(false) }
         val homeDensity = LocalDensity.current
         val homeImeInsets = WindowInsets.ime
@@ -2326,7 +2390,7 @@ class MainActivity : AdaptiveOrientationActivity() {
                         DrawerMenuIcon(t("打开菜单"), badge = badge)
                     }
                 }
-                    if (showsRecommendations) MobileTopBanner(promotions) { openPromotion(promotions, it) }
+                    if (showsRecommendations && promotions != null) MobileTopBanner(promotions) { openPromotion(promotions, it) }
                     if (!awaitingCloudInitialTarget && availability?.placeholder != null) {
                         val cloud = workspace?.canSelectCloud == true
                         val other = remoteSnapshot?.items.orEmpty().any { it.id != device?.id && it.availableForHomeTask }
@@ -2344,7 +2408,10 @@ class MainActivity : AdaptiveOrientationActivity() {
                     }
                 }
             },
-            bottomBar = { Composer(requestAgentPicker, onEditingChanged = { editing = it }) },
+            bottomBar = {
+                if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty()) WorkBotComposer(workBotLink) { editing = it }
+                else Composer(requestAgentPicker, onEditingChanged = { editing = it })
+            },
         ) { padding ->
             HomeWorkspaceLayout(modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
                 navigationInset = padding.calculateTopPadding(), showsRecommendations = showsRecommendations,
@@ -2381,7 +2448,8 @@ class MainActivity : AdaptiveOrientationActivity() {
                     return@HomeCaseSheet
                 }
                 cancelVoiceInput(exitVoiceMode = true)
-                composerDraft = t(item.prompt)
+                if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty()) workBotLink.drafts[""] = t(item.prompt).take(2400)
+                else composerDraft = t(item.prompt)
                 selectedRecommendation = null
                 homeVoiceEditFocusRequest++
             }, close = { selectedRecommendation = null })

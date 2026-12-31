@@ -1,4 +1,5 @@
 import { ArchiveBoxIcon, ArrowPathIcon, ArrowPathRoundedSquareIcon, ChatBubbleLeftIcon, CheckCircleIcon, CpuChipIcon, CubeIcon, EnvelopeIcon, ExclamationTriangleIcon, GlobeAltIcon, InformationCircleIcon, MagnifyingGlassIcon, QuestionMarkCircleIcon, ShieldCheckIcon, SignalIcon, SunIcon, TrashIcon, WrenchScrewdriverIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { isWorkBotUserId } from '@shared/workbotMedia';
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 
@@ -91,6 +92,7 @@ import RemoteControlIcon from './icons/RemoteControlIcon';
 import IMSettings from './im/IMSettings';
 import { RemoteDeviceHelp } from './remote/RemoteDeviceHelp';
 import { RemoteDeviceSettings } from './remote/RemoteDeviceSettings';
+import { WorkBotPhonePanel } from './remote/WorkBotPhonePanel';
 import {
   AboutEngineAcknowledgement,
   AboutOpenSourceAction,
@@ -4511,6 +4513,7 @@ const Settings: React.FC<SettingsProps> = ({
   const renderTabContent = () => {
     switch(activeTab) {
       case SettingsTabId.RemoteDevices:
+        if (isWorkBotUserId(authUser?.userId)) return <WorkBotPhonePanel onLogin={onShowLogin} />;
         return <RemoteDeviceSettings onLogin={onShowLogin} loginAllowed={enterpriseConfig?.ui?.login !== 'hide'} />;
       case SettingsTabId.Experimental:
         return (

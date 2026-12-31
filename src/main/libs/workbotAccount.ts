@@ -163,6 +163,19 @@ export class WorkBotAccount {
     throw new Error(Failure.Session);
   }
 
+  async requestPhone(grant: WorkBotGrant, body: object, signal: AbortSignal) {
+    const { action, ticket, requestId, ...data } = body as Record<string, unknown>;
+    const route = action === 'open' ? '/devices/register' : action === 'ticket' ? '/connection-tickets'
+      : action === 'close' ? '/grants/revoke' : action === 'approve' ? '/access-requests/' + encodeURIComponent(String(requestId)) + '/decision'
+      : action === 'capabilities' ? '/capabilities' : '/desktop/sync';
+    const get = action === 'capabilities';
+    return this.request(this.origin + '/api/remote/v1' + route, {
+      method: get ? 'GET' : 'POST', signal, redirect: 'error', credentials: 'omit', body: get ? undefined : JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant),
+        ...(typeof ticket === 'string' ? { 'X-Remote-Device-Credential': ticket } : {}) },
+    });
+  }
+
   async requestVoice(grant: WorkBotGrant, kind: 'asr' | 'tts', body: string | Uint8Array<ArrayBuffer>, signal: AbortSignal) {
     signal.throwIfAborted();
     const path = kind === 'asr' ? '/api/workbot/voice/asr' : '/api/workbot/voice/tts';

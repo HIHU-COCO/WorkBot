@@ -17,6 +17,7 @@ interface Deps {
   save: (grant: WorkBotGrant, user: WorkBotProfile) => void;
   onVerified: (sender?: number) => void;
   onExpired: () => void;
+  onRetire?: () => void;
   stopBrowser: () => Promise<void>;
 }
 
@@ -29,6 +30,7 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   let mediaLifetime: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const retire = () => {
+    deps.onRetire?.();
     voiceLifetime?.abort();
     voiceLifetime = undefined;
     verified = null;
@@ -106,6 +108,18 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   });
   return {
     active, refresh, retire, configured: client !== null,
+    phoneSession() {
+      const grant = read();
+      if (!client || !grant || !active(grant)) return null;
+      const current = () => active(grant) && read()?.sealed === grant.sealed;
+      return {
+        base: client.origin, current,
+        async request(body: object) {
+          if (!current()) throw new Error(Failure.Session);
+          return client.requestPhone(grant, body, AbortSignal.timeout(10000));
+        },
+      };
+    },
     mediaSession() {
       const grant = read();
       if (!client || !grant || !active(grant)) return null;

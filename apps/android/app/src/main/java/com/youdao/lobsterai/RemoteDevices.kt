@@ -2781,32 +2781,7 @@ internal class RemoteDevicesClient(context: Context) : AgentSettingsClient {
             val array = page.optJSONArray("items") ?: error("电脑列表响应缺少 items")
             for (index in 0 until array.length()) {
                 val item = array.getJSONObject(index)
-                val grant = item.optJSONObject("grant")
-                val permissions = grant?.optJSONArray("permissions")
-                val capabilities = item.optJSONArray("capabilities")
-                items += RemoteDesktop(
-                    id = item.requiredString("deviceId"),
-                    name = item.optString("name"),
-                    hostName = item.nullableString("hostName"),
-                    instanceLabel = item.nullableString("instanceLabel"),
-                    connectionStatus = item.optString("connectionStatus", "unknown"),
-                    blockReason = item.nullableString("connectionBlockReason"),
-                    remoteEnabled = item.optBoolean("remoteEnabled"),
-                    grantActive = grant?.optString("status") == "active",
-                    hasReadAccess = grant?.optString("status") == "active" &&
-                        (0 until (permissions?.length() ?: 0)).any { permissions?.optString(it) == "sessions:read" },
-                    hasControlAccess = grant?.optString("status") == "active" &&
-                        (0 until (permissions?.length() ?: 0)).any { permissions?.optString(it) == "sessions:control" },
-                    grantId = grant?.nullableString("grantId"),
-                    protocolVersion = item.optInt("protocolVersion"),
-                    capabilities = (0 until (capabilities?.length() ?: 0)).mapNotNull {
-                        capabilities?.optString(it)?.takeIf(String::isNotBlank)
-                    }.toSet(),
-                    syncStatus = item.optString("syncStatus"),
-                    lastSeenAt = item.nullableString("lastSeenAt"),
-                    platform = item.nullableString("platform"),
-                    appVersion = item.nullableString("appVersion"),
-                )
+                items += readRemoteDesktop(item)
             }
             val quota = page.optJSONObject("quota")
             onlineSlots = quota?.optInt("onlineSlotsUsed")?.takeIf { quota.has("onlineSlotsUsed") && !quota.isNull("onlineSlotsUsed") }
@@ -3222,10 +3197,10 @@ internal class RemoteDevicesClient(context: Context) : AgentSettingsClient {
     }
 }
 
-private data class RemoteMobileIdentity(val installationId: String, val deviceKey: String)
+internal data class RemoteMobileIdentity(val installationId: String, val deviceKey: String)
 
 /** Account-scoped mobile identity encrypted with Android Keystore before registration. */
-private class RemoteMobileIdentityStore(context: Context) {
+internal class RemoteMobileIdentityStore(context: Context) {
     private val prefs = context.getSharedPreferences("remote_mobile_identity_v2_${AppConfiguration.environment.name}", Context.MODE_PRIVATE)
 
     fun getOrCreate(owner: String): RemoteMobileIdentity {
@@ -3303,3 +3278,33 @@ internal val sessionPermissionLabels = mapOf(
     "workspace-write" to "工作区内修改",
     "danger-full-access" to "完全权限",
 )
+
+internal fun readRemoteDesktop(item: JSONObject): RemoteDesktop {
+    fun JSONObject.optional(key: String) = if (isNull(key)) null else optString(key).takeIf(String::isNotBlank)
+    val grant = item.optJSONObject("grant")
+    val permissions = grant?.optJSONArray("permissions")
+    val capabilities = item.optJSONArray("capabilities")
+    return RemoteDesktop(
+        id = item.getString("deviceId"),
+        name = item.optString("name"),
+        hostName = item.optional("hostName"),
+        instanceLabel = item.optional("instanceLabel"),
+        connectionStatus = item.optString("connectionStatus", "unknown"),
+        blockReason = item.optional("connectionBlockReason"),
+        remoteEnabled = item.optBoolean("remoteEnabled"),
+        grantActive = grant?.optString("status") == "active",
+        hasReadAccess = grant?.optString("status") == "active" &&
+            (0 until (permissions?.length() ?: 0)).any { permissions?.optString(it) == "sessions:read" },
+        hasControlAccess = grant?.optString("status") == "active" &&
+            (0 until (permissions?.length() ?: 0)).any { permissions?.optString(it) == "sessions:control" },
+        grantId = grant?.optional("grantId"),
+        protocolVersion = item.optInt("protocolVersion"),
+        capabilities = (0 until (capabilities?.length() ?: 0)).mapNotNull {
+            capabilities?.optString(it)?.takeIf(String::isNotBlank)
+        }.toSet(),
+        syncStatus = item.optString("syncStatus"),
+        lastSeenAt = item.optional("lastSeenAt"),
+        platform = item.optional("platform"),
+        appVersion = item.optional("appVersion"),
+    )
+}

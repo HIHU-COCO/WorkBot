@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.22.3" },
+  "engines": {
+    "node": ">=24.22.3"
+  },
   "scripts": {
     "build": "tsc --noEmit && vite build",
     "build:pages": "tsc --noEmit && vite build --mode pages && node pages-output.mjs",
@@ -18,12 +20,14 @@
     "@heroicons/react": "2.2.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-markdown": "10.1.0"
+    "react-markdown": "10.1.0",
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "@types/react": "18.3.31",
     "@types/react-dom": "18.3.7",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "4.7.0",
     "playwright-core": "1.65.1",
     "typescript": "5.9.3",
