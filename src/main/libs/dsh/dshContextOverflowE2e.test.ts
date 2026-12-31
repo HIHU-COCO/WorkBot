@@ -1577,6 +1577,76 @@ describe.skipIf(!HAS_DSH_RUNTIME)('Real DSH Runtime E2E: context overflow & Lobs
     expect(JSON.stringify(calls[1].messages)).toContain('Your previous response reached its output limit');
   }, 40_000);
 
+  test('retries a reasoning-only shared DeepSeek cutoff without thinking and restores the next turn', async () => {
+    const coworkSessionId = 'cw-shared-deepseek-retry';
+    const model = 'workbot-shared-deepseek-v4.1-flash';
+    await syncOutputModels(model, 8192);
+    let requests = 0;
+    const sid = await createBoundSession({
+      coworkSessionId, provider: OpenClawProviderId.LobsteraiServer, model, reasoningEffort: 'high',
+      responder: (call, res) => {
+        const truncated = ++requests === 1;
+        sendSse(res, {
+          model: call.model, promptTokens: 500, finishReason: truncated ? 'length' : 'stop',
+          text: truncated ? '' : 'Done', reasoning: truncated ? 'Working' : undefined,
+        });
+      },
+    });
+    for (const [index, prompt] of ['Complete the task', 'Next task'].entries()) {
+      const result = await runPromptTurn(manager!, sid, prompt, 'shared-deepseek-' + index, index + 1);
+      expect(result.turnEndReason).toMatchObject({ kind: 'completed' });
+    }
+    const calls = callsByCoworkSession.get(coworkSessionId)!;
+    expect(calls.map(call => call.lobsteraiOptions?.thinking?.level)).toEqual(['high', 'off', 'high']);
+  }, 40_000);
+
+  test('shared DeepSeek recovers an empty step and a truncated tool call without losing completed sections', async () => {
+    const coworkSessionId = 'cw-shared-docx-parts';
+    const model = 'workbot-shared-deepseek-v4.1-flash';
+    await syncOutputModels(model, 8192);
+    const part = (index: number) => path.join(workspaceDir, `part-${index}.txt`);
+    let step = 0;
+    const sid = await createBoundSession({
+      coworkSessionId, provider: OpenClawProviderId.LobsteraiServer, model, reasoningEffort: 'high',
+      responder: (call, res) => {
+        const base = { model: call.model, text: '', promptTokens: 110_000 };
+        step++;
+        if (step === 1 || step === 3) {
+          sendSse(res, {
+            ...base, completionTokens: 8192, finishReason: 'length',
+            ...(step === 3 ? {
+              reasoning: 'Preparing another section',
+              toolCall: { id: 'cutoff', name: 'write', arguments: '{"file_path":"discard.txt","content":"incomplete' },
+            } : {}),
+          });
+        } else if (step === 2 || step === 4) {
+          const index = step / 2;
+          sendSse(res, {
+            ...base, finishReason: 'tool_calls',
+            toolCall: {
+              id: 'save_' + index, name: 'write',
+              arguments: JSON.stringify({ file_path: part(index), content: 'Section ' + index }),
+            },
+          });
+        } else sendSse(res, { ...base, text: 'Sections saved.' });
+      },
+    });
+    const result = await runPromptTurn(manager!, sid, 'Draft a Word report in sections', coworkSessionId);
+    expect(result.turnEndReason).toMatchObject({ kind: 'completed' });
+    expect(result.toolCallCount).toBe(2);
+    expect(fs.existsSync(path.join(workspaceDir, 'discard.txt'))).toBe(false);
+    for (const index of [1, 2]) expect(fs.readFileSync(part(index), 'utf8')).toBe('Section ' + index);
+    const calls = callsByCoworkSession.get(coworkSessionId)!;
+    expect(calls.map(c => c.lobsteraiOptions?.thinking?.level)).toEqual(['high', 'off', 'high', 'off', 'high']);
+    expect(JSON.stringify(calls[0].messages)).toContain('For .docx references, use word_read');
+    for (const [i, call] of calls.entries()) {
+      const messages = JSON.stringify(call.messages);
+      expect(messages).toContain('one section per tool call');
+      expect(messages.includes('No tool from the cut-off step ran')).toBe(i === 1 || i === 3);
+      expect(messages).not.toContain('discard.txt');
+    }
+  }, 40_000);
+
   test.each(['finish', 'cancel', 'no-progress'] as const)('continues a truncated response in the same turn: %s', async (outcome) => {
     const coworkSessionId = 'cw-output-continuation-' + outcome;
     const model = 'qwen4-max';

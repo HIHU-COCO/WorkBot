@@ -8,6 +8,11 @@ const HELPERS_URL = pathToFileURL(
 ).href;
 
 type ModelBridgeHelpers = {
+  prepareSharedDeepseekRequest: (options: Record<string, unknown>, provider?: string, model?: string) => {
+    reasoningEffort?: string;
+    system?: string;
+    messages: unknown[];
+  };
   prepareLobsterRouteHeaders: (profile: unknown, request: unknown, headers: Headers) => boolean;
   canonicalizeProviderId: (rawId: unknown) => string;
   normalizeProtocol: (rawApi: unknown) => string;
@@ -139,6 +144,43 @@ async function loadHelpers(): Promise<ModelBridgeHelpers> {
 }
 
 describe('model-bridge-helpers', () => {
+  test('reserves the shared DeepSeek retry for visible output after a reasoning-only cutoff', async () => {
+    const { prepareSharedDeepseekRequest } = await loadHelpers();
+    const model = 'workbot-shared-deepseek-v4.1-flash';
+    const provider = 'lobsterai-server';
+    const retry = {
+      role: 'user', source: { kind: 'lobsterai-output-continuation', withoutText: true },
+      content: Object.freeze([{ type: 'text', text: 'Continue.' }]),
+    };
+    const query = Object.freeze({ provider, model, reasoningEffort: 'max', messages: [retry] });
+    const prepared = prepareSharedDeepseekRequest(query);
+    expect(prepared.reasoningEffort).toBe('off');
+    expect(JSON.stringify(prepared.messages)).toContain('Continue.');
+    expect(JSON.stringify(prepared.messages)).toContain('No tool from the cut-off step ran');
+    expect(prepareSharedDeepseekRequest({ messages: [retry] }, provider, model).reasoningEffort).toBe('off');
+    expect(prepareSharedDeepseekRequest({
+      ...query, messages: [retry, { role: 'user', source: { kind: 'runtime-context' } }],
+    }).reasoningEffort).toBe('off');
+    for (const overrides of [
+      { messages: [] }, { messages: [retry, { role: 'assistant' }] },
+      { messages: [retry, { role: 'user', source: { kind: 'external' } }] },
+      { messages: [{ role: 'user', content: 'Your previous response reached its output limit.' }] },
+      { messages: [{ role: 'user', source: { ...retry.source, withoutText: false } }] },
+      { provider: 'custom-proxy' }, { model: 'deepseek-v4.1-flash' }, { purpose: 'compaction' },
+    ]) {
+      const options = { ...query, ...overrides };
+      expect(prepareSharedDeepseekRequest(options)).toBe(options);
+    }
+    const agent = { ...query, tools: [{ name: 'write' }], system: 'Keep these instructions.', messages: [] };
+    expect(prepareSharedDeepseekRequest(agent).system).toMatch(/^Keep these instructions\.[\s\S]*one section per tool call/);
+    for (const overrides of [{ purpose: 'compaction' }, { provider: 'custom' }, { model: 'deepseek-flash' }]) {
+      const options = { ...agent, ...overrides };
+      expect(prepareSharedDeepseekRequest(options)).toBe(options);
+    }
+    expect(retry.content).toHaveLength(1);
+    expect(query.reasoningEffort).toBe('max');
+  });
+
   test('identifies native OpenAI endpoints by exact hostname only', async () => {
     const { isNativeOpenAIEndpoint } = await loadHelpers();
 
