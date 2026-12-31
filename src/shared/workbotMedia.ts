@@ -4,6 +4,9 @@ export function isWorkBotUserId(value: unknown): boolean {
 }
 
 export const MediaKind = { Image: 'image', Video: 'video' } as const;
+export const WORKBOT_IMAGE_MODEL_ID = 'workbot-sdxl';
+export const WORKBOT_VIDEO_MODEL_ID = 'workbot-wan-2.1';
+export const WORKBOT_MEDIA_POLICY_VERSION = 'workbot-media-v1';
 export type MediaKind = typeof MediaKind[keyof typeof MediaKind];
 export const MediaRatio = { Square: 'square', Landscape: 'landscape', Portrait: 'portrait' } as const;
 export type MediaRatio = typeof MediaRatio[keyof typeof MediaRatio];

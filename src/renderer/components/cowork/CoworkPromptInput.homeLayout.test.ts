@@ -262,12 +262,22 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(html).not.toContain('data-custom-media-pill');
   });
 
-  test('only the WorkBot account redirects companion media creation to the main window', () => {
-    const action = i18nService.t('desktopCompanionResultOpenMain');
+  test('the companion can choose WorkBot media models without starting a task or opening history', () => {
     const ownAccount = renderPrompt({ narrow: true, userId: 'workbot-1234567890abcdef1234-2' });
-    expect(ownAccount).toContain(action);
+    expect(ownAccount).toContain(i18nService.t('mediaGenerationMenuItem'));
+    expect(ownAccount).not.toContain(i18nService.t('desktopCompanionResultOpenMain'));
+    expect(ownAccount).not.toContain(i18nService.t('studioHistory'));
     expect(ownAccount).not.toContain('role="dialog"');
-    expect(renderPrompt({ narrow: true, userId: '123' })).not.toContain(action);
+  });
+
+  test('a custom WorkBot model uses the same pill and reset as other models', () => {
+    const html = renderPrompt({ userId: 'workbot-1234567890abcdef1234-2', mediaSelection: {
+      mode: 'auto', imagePreference: 'selected', imageModelId: 'workbot-sdxl',
+      videoPreference: 'selected', videoModelId: 'workbot-wan-2.1',
+    } });
+    expect(html).toContain('data-custom-media-pill');
+    expect(html).toContain('SDXL / Wan 2.1');
+    expect(html).toContain(i18nService.t('mediaCustomModelResetTooltip'));
   });
 
   test('renders centered disclaimer below the active-session composer without folder, agent, or telemetry bar', () => {

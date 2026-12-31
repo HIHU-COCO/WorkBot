@@ -2,6 +2,7 @@ import {
   ArrowTurnDownRightIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ClockIcon,
   ExclamationTriangleIcon,
   InformationCircleIcon,
   PauseCircleIcon,
@@ -15,7 +16,7 @@ import {
   normalizeBrowserAnnotationBatches,
 } from '@shared/cowork/browserAnnotations';
 import { ProviderName } from '@shared/providers';
-import { isWorkBotUserId, type MediaKind } from '@shared/workbotMedia';
+import { isWorkBotUserId } from '@shared/workbotMedia';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -267,7 +268,7 @@ import { buildSelectedKitContextPrompt } from './selectedKitContextPrompt';
 import { buildSelectedSkillRoutingPrompt } from './selectedSkillRoutingPrompt';
 import SelectedTextSnippetBadge from './SelectedTextSnippetBadge';
 import { matchesSendShortcut } from './sendShortcut';
-import WorkBotMediaMenu from './studio/WorkBotMediaMenu';
+import WorkBotMediaMenu, { workBotMediaModels } from './studio/WorkBotMediaMenu';
 import WorkBotMediaStudio from './studio/WorkBotMediaStudio';
 import { usePersistAgentModelSelection } from './usePersistAgentModelSelection';
 import { useCoworkVoiceInput } from './voiceInput/useCoworkVoiceInput';
@@ -709,7 +710,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     const [mentionPickerPosition, setMentionPickerPosition] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
     const [textareaScrollTop, setTextareaScrollTop] = useState(0);
     const [showAddMenu, setShowAddMenu] = useState(false);
-    const [studio, setStudio] = useState<{ kind: MediaKind; generation: number } | null>(null);
+    const [mediaHistoryGeneration, setMediaHistoryGeneration] = useState<number | null>(null);
     const [showSkillsPopover, setShowSkillsPopover] = useState(false);
     // The expert, kit and media submenus; the skills submenu keeps its own flag.
     const [foldedTool, setFoldedTool] = useState<PromptFoldedTool | null>(null);
@@ -1290,12 +1291,13 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     }
   }, [workingDirectory]);
 
+  const isStudioAccount = isLoggedIn && isWorkBotUserId(auth.user?.userId);
   const customMediaModelBadge = useMemo(() => (
     resolveCustomMediaModelBadge(
       queuedMediaSelection,
-      authOwnerAccountKey === mediaModelsOwnerAccountKey ? cachedMediaModels : undefined,
+      isStudioAccount ? workBotMediaModels : authOwnerAccountKey === mediaModelsOwnerAccountKey ? cachedMediaModels : undefined,
     )
-  ), [authOwnerAccountKey, cachedMediaModels, mediaModelsOwnerAccountKey, queuedMediaSelection]);
+  ), [authOwnerAccountKey, cachedMediaModels, isStudioAccount, mediaModelsOwnerAccountKey, queuedMediaSelection]);
   const hasCustomMediaModelPill = !narrow && !remoteManaged && Boolean(customMediaModelBadge);
   const largeToolbarCompactThreshold = hasCustomMediaModelPill
     ? LARGE_TOOLBAR_COMPACT_WITH_MEDIA_PILL_WIDTH
@@ -3455,11 +3457,10 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
     </div>
   ) : null;
 
-  const isStudioAccount = isLoggedIn && isWorkBotUserId(auth.user?.userId);
   const mediaMenu = {
     open: foldedTool === PromptFoldedTool.Media,
     side: submenuSide,
-    onOpenChange: isStudioAccount && narrow ? handleCloseSkillsPopover : handleMediaMenuItemChange,
+    onOpenChange: handleMediaMenuItemChange,
   };
   const addMenuAction = !remoteManaged ? (
     <div className="relative">
@@ -3483,7 +3484,7 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         <div
           ref={addMenuRef}
           hidden={!showAddMenu}
-          className="absolute bottom-full left-0 z-50 mb-2 w-48 origin-bottom-left animate-scale-in rounded-xl border border-border bg-surface py-1 shadow-popover"
+          className={`absolute bottom-full left-0 z-50 mb-2 ${isStudioAccount && i18nService.getLanguage() === 'en' ? 'w-52' : 'w-48'} origin-bottom-left animate-scale-in rounded-xl border border-border bg-surface py-1 shadow-popover`}
           role="menu"
           onMouseEnter={cancelCloseSkillsPopover}
           onMouseLeave={scheduleCloseSkillsPopover}
@@ -3524,16 +3525,11 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             <ChevronRightIcon className="h-4 w-4 shrink-0 text-secondary" />
           </button>
           {isStudioAccount ? (
-            <WorkBotMediaMenu menuItem={mediaMenu} disabled={disabled || voiceInputLocksEditing}
-              onOpenMain={narrow ? () => {
-                setShowAddMenu(false);
-                void window.electron.desktopCompanion.openMain(null);
-              } : undefined}
-              onSelect={kind => {
+            <WorkBotMediaMenu key={`${authAccountGeneration}:${draftKey}`} draftKey={draftKey}
+              menuItem={mediaMenu} disabled={disabled || voiceInputLocksEditing} onDone={() => {
                 handleCloseSkillsPopover();
                 setShowAddMenu(false);
-                addMenuButtonRef.current?.focus();
-                setStudio({ kind, generation: auth.accountGeneration });
+                textareaRef.current?.focus();
               }} />
           ) : (
             <MediaModelPicker draftKey={draftKey} disabled={disabled || voiceInputLocksEditing} menuItem={mediaMenu} />
@@ -3590,6 +3586,23 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
             <PlanModeIcon className="h-5 w-5 shrink-0 text-secondary" />
             <span className="min-w-0 flex-1 truncate">{i18nService.t('coworkPlanMode')}</span>
           </button>
+          {isStudioAccount && !narrow && (
+            <>
+              <div className="mx-3 my-1 h-px bg-border" role="separator" />
+              <button type="button" onMouseEnter={handleCloseSkillsPopover} onFocus={handleCloseSkillsPopover}
+                onClick={() => {
+                  handleCloseSkillsPopover();
+                  setShowAddMenu(false);
+                  addMenuButtonRef.current?.focus();
+                  setMediaHistoryGeneration(authAccountGeneration);
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-surface-raised"
+                role="menuitem" aria-haspopup="dialog">
+                <ClockIcon className="h-5 w-5 shrink-0 text-secondary" aria-hidden="true" />
+                <span className="min-w-0 truncate">{i18nService.t('studioHistory')}</span>
+              </button>
+            </>
+          )}
 
           <SkillsPopover
             isOpen={showSkillsPopover}
@@ -4726,8 +4739,8 @@ const CoworkPromptInput = React.forwardRef<CoworkPromptInputRef, CoworkPromptInp
         )}
       </div>
       {readOnlyContextRow}
-      {!remoteManaged && isStudioAccount && studio?.generation === auth.accountGeneration && (
-        <WorkBotMediaStudio kind={studio.kind} onClose={() => setStudio(null)} />
+      {!remoteManaged && isStudioAccount && mediaHistoryGeneration === authAccountGeneration && (
+        <WorkBotMediaStudio onClose={() => setMediaHistoryGeneration(null)} />
       )}
       {showChatLoginExperiencePrompt && (
         <ChatLoginExperienceModal

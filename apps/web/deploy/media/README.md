@@ -1,10 +1,18 @@
 # Local image and video generation
 
-WorkBot email users open **+ → 图片/视频生成** in the main desktop window. The
-desktop uses the existing account origin and sends its session in the main
-process. The web service authenticates it and proxies only the four job
-operations. Never expose the inference API or give clients the worker token.
-No chat subscription, external translation service or model key is required.
+WorkBot email users ask for an image or a short video in the normal chat
+composer. **+ → 图片/视频生成** selects or disables models for each account.
+The default models are SDXL for images and Wan 2.1 for short silent videos.
+The desktop saves finished files in the conversation workspace and returns
+the local file link to chat. **+ → 生成记录** shows recent jobs and lets
+the user cancel, preview or save another copy.
+
+The configured chat provider interprets the message and calls the desktop
+tool. The image and video models run on the local GPU host. The main process
+authorizes the request using the existing account origin. The web service
+authenticates it and proxies only the four job operations. Never expose the
+inference API or give clients the worker token. The user does not need a
+separate media subscription or model key.
 
 ## Single GPU host
 
@@ -72,9 +80,11 @@ network and trusted HTTPS on the account service.
 ## Operations and verification
 
 Anonymous list must return 401. Sign in with a test email account and
-check each generation mode, reopening the dialog during a job. Verify that
-PNG and silent H.264 MP4 files preview and save and another account cannot
-read the same file. Run a real render after model or driver changes.
+ask for an image and then a video in the same conversation without opening
+the model menu. Confirm the links point to new local files in the workspace.
+Verify that PNG and silent H.264 MP4 files preview and save from history and
+another account cannot read the same file. Check that switching models
+keeps the draft intact. Run a real render after model or driver changes.
 Availability flags check engine reachability and model files only.
 
 One consumer serves at most 12 outstanding jobs with two per user. One

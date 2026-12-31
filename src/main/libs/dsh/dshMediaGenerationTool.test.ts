@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { MediaDeliveryStatus, MediaTaskStatus } from '../../../shared/media/constants';
 import { MediaPreferenceMode, MediaSelectionMode } from '../../../shared/media/defaultPolicy';
 import { SkinToolAction, SkinToolName, SkinWorkflowKind } from '../../../shared/skin/constants';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../../../shared/workbotMedia';
 import { MediaGenerationAction, MediaGenerationTool } from '../../mediaGenerationPolicy';
 import { buildDshMediaTurnInstruction, createDshMediaGenerationProvider } from './dshMediaGenerationTool';
 
@@ -12,6 +13,24 @@ const name = MediaGenerationTool.Image;
 const context = { agentId: 'artist', coworkSessionId: 'conversation', callId: 'call-1' };
 
 describe('LobsterAI media generation in dsh', () => {
+  test('advertises only the enabled WorkBot chat tools and keeps local references out of the instruction', () => {
+    const selection = {
+      mode: MediaSelectionMode.Auto, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
+      imageModelId: WORKBOT_IMAGE_MODEL_ID, videoModelId: WORKBOT_VIDEO_MODEL_ID,
+    };
+    const both = buildDshMediaTurnInstruction(selection);
+    expect(both).toContain(MediaGenerationTool.Image);
+    expect(both).toContain(MediaGenerationTool.Video);
+    expect(both).toContain('direct user request');
+    expect(both).not.toContain('watermark');
+    const imageOnly = buildDshMediaTurnInstruction({ ...selection, videoPreference: MediaPreferenceMode.Off });
+    expect(imageOnly).not.toContain(MediaGenerationTool.Video);
+    expect(imageOnly).toContain(WORKBOT_IMAGE_MODEL_ID);
+    const disabled = buildDshMediaTurnInstruction({ ...selection, mode: MediaSelectionMode.None });
+    expect(disabled).not.toContain(MediaGenerationTool.Image);
+    expect(disabled).not.toContain(MediaGenerationTool.Video);
+  });
+
   test('uses the bound conversation and native call ID, preserving the desktop response', async () => {
     const response = { content: [{ type: 'text', text: 'Task 1' }], details: { taskId: '1', status: 'pending' } };
     const submit = vi.fn().mockResolvedValue(response);

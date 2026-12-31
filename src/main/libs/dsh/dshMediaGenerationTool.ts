@@ -5,6 +5,7 @@ import { buildManagedSessionKey } from '../../../shared/cowork/managedSessionKey
 import { ImageProcessingOperation, LOBSTERAI_WATERMARK_TARGET, MediaDeliveryStatus, MediaTaskStatus, REMOVE_WATERMARK_OPERATION, TERMINAL_MEDIA_TASK_STATUSES } from '../../../shared/media/constants';
 import { MediaPreferenceMode, type MediaSelection, MediaSelectionMode } from '../../../shared/media/defaultPolicy';
 import { SkinToolName, SkinWorkflowKind } from '../../../shared/skin/constants';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../../../shared/workbotMedia';
 import { t } from '../../i18n';
 import type { MediaGenerationRequest, MediaGenerationResponse } from '../../mcp/mcpRuntime';
 import { MediaGenerationAction, MediaGenerationTool } from '../../mediaGenerationPolicy';
@@ -109,6 +110,20 @@ export function buildDshMediaTurnInstruction(
     && (selection.mode === MediaSelectionMode.Image || selection.mode === MediaSelectionMode.Auto);
   const useVideo = video && selection.videoPreference !== MediaPreferenceMode.Off
     && (selection.mode === MediaSelectionMode.Video || selection.mode === MediaSelectionMode.Auto);
+  if (selection.policyVersion === WORKBOT_MEDIA_POLICY_VERSION) {
+    return [
+      'This turn uses WorkBot text-to-media tools. A model preference alone is not a request to generate.',
+      'Only generate on a direct user request. For a clear request, call the appropriate tool now with action "generate", the prompt and model. Do not ask the user to open a panel or configure a key.',
+      useImage && image === WORKBOT_IMAGE_MODEL_ID
+        ? `For a new image use ${MediaGenerationTool.Image} with model "${image}". Set aspectRatio to 1:1, 3:2 or 2:3.`
+        : 'Image generation is disabled. Do not use an image tool.',
+      useVideo && video === WORKBOT_VIDEO_MODEL_ID
+        ? `For a short silent video use ${MediaGenerationTool.Video} with model "${video}". It produces about 3 seconds. Set aspectRatio to 16:9 or 9:16.`
+        : 'Video generation is disabled. Do not use a video tool.',
+      'These are local generation models. No paid quote or reference editing is supported. Do not send file paths, attachments, URLs or unrelated conversation content as the prompt.',
+      'Wait for the tool result. Include the exact returned Markdown file link in your answer. Never recreate a pending job or use an external provider as fallback.',
+    ].join(' ');
+  }
   const instructions = [
     'For a LobsterAI or unspecified watermark, use erase with eraseTarget lobsterai_watermark. A match is free, even with image generation off. On template mismatch the desktop handles the model edit in the same call. For a known third-party mark such as WorkBuddy, use erase_watermark directly. Use the saved image if a link has expired. Track any returned task ID.',
     useImage ? `For an explicit request to generate or edit an image, use ${MediaGenerationTool.Image} with the selected WorkBot model ${JSON.stringify(image)}.`

@@ -14,6 +14,7 @@ import {
   MediaType,
   migrateMediaPreferences,
 } from '../shared/media/defaultPolicy';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../shared/workbotMedia';
 import { MediaDefaultPolicyManager } from './mediaDefaultPolicyManager';
 
 const owner = 'personal:71';
@@ -38,6 +39,110 @@ const fixture = () => {
   };
   return { values, context, deps, manager: new MediaDefaultPolicyManager(deps) };
 };
+
+describe('WorkBot email media preferences', () => {
+  const account = 'personal:workbot-0123456789abcdef1234-71';
+  const other = 'personal:workbot-0123456789abcdef1234-72';
+  const disabled = { mode: MediaPreferenceMode.Off };
+  const selected = (modelId: string) => ({ mode: MediaPreferenceMode.Selected, modelId, modelName: 'untrusted' });
+  const workbot = () => {
+    const f = fixture();
+    f.context.scope.ownerAccountKey = account;
+    const deps = { ...f.deps, workbot: () => true, entitled: vi.fn(() => false), server: vi.fn(f.deps.server) };
+    return { ...f, deps, manager: new MediaDefaultPolicyManager(deps) };
+  };
+
+  test('enables both native models in ordinary chat without querying subscription or policy services', async () => {
+    const { manager, deps } = workbot();
+    const turn = await manager.turn({ isPlan: false });
+    expect(turn).toMatchObject({
+      mode: MediaSelectionMode.Auto, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
+      imageModelId: WORKBOT_IMAGE_MODEL_ID, imageSource: MediaSelectionSource.Default,
+      videoModelId: WORKBOT_VIDEO_MODEL_ID, videoSource: MediaSelectionSource.Default,
+      imageDefault: { modelName: 'SDXL', params: { n: 1 } },
+      videoDefault: { modelName: 'Wan 2.1' },
+    });
+    expect(turn.videoDefault?.confirmation).toBeUndefined();
+    expect((await manager.prepareImTurn(vi.fn())).mediaSelection).toEqual(turn);
+    expect(await manager.turn({ isPlan: true, selection: turn })).toEqual({ mode: MediaSelectionMode.None });
+    expect(deps.fetch).not.toHaveBeenCalled();
+    expect(deps.server).not.toHaveBeenCalled();
+    expect(deps.entitled).not.toHaveBeenCalled();
+  });
+
+  test('persists each choice independently, including both off, across restarts and account changes', async () => {
+    const { manager, deps, context } = workbot();
+    const picked = await manager.update(account, MediaType.Image, selected(WORKBOT_IMAGE_MODEL_ID));
+    expect(picked.preferences.image).toMatchObject({ modelName: 'SDXL' });
+    const images = await manager.update(account, MediaType.Video, disabled);
+    expect(images.selection).toMatchObject({
+      mode: MediaSelectionMode.Image, imageSource: MediaSelectionSource.User, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
+    });
+    await manager.update(account, MediaType.Image, disabled);
+    const restarted = new MediaDefaultPolicyManager(deps);
+    const off = await restarted.turn({ isPlan: false, selection: picked.selection });
+    expect(off).toMatchObject({
+      mode: MediaSelectionMode.None, policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
+      imagePreference: MediaPreferenceMode.Off, videoPreference: MediaPreferenceMode.Off,
+    });
+    expect(off.imageModelId).toBeUndefined();
+    expect(off.videoModelId).toBeUndefined();
+    const videos = await restarted.update(account, MediaType.Video, selected(WORKBOT_VIDEO_MODEL_ID));
+    expect(videos.selection).toMatchObject({
+      mode: MediaSelectionMode.Video, videoSource: MediaSelectionSource.User, modelName: 'Wan 2.1',
+    });
+    context.scope = { ownerAccountKey: other, accountGeneration: 2 };
+    expect((await restarted.state(other)).selection.mode).toBe(MediaSelectionMode.Auto);
+    await expect(restarted.update(account, MediaType.Video, disabled)).rejects.toThrow('Media account changed');
+    expect(deps.fetch).not.toHaveBeenCalled();
+  });
+
+  test('never consumes legacy choices, mirrors picks to another issuer, or exposes stale model IDs', async () => {
+    const { manager, values, deps } = workbot();
+    const foreign = 'private-enterprise-model';
+    const legacy = { image: { modelId: foreign, modelName: 'private' } };
+    const legacyKey = MediaDefaultsProtocol.LegacyKey;
+    values.set(legacyKey, legacy);
+    values.set(legacyKey + ':' + account, legacy);
+    values.set(legacyKey + ':enterprise:71:9', legacy);
+    manager.migrateLegacyPreferences([...values.keys()]);
+    expect(deps.set).not.toHaveBeenCalled();
+    expect(deps.remove).not.toHaveBeenCalled();
+    expect((await manager.state(account)).selection.imageModelId).toBe(WORKBOT_IMAGE_MODEL_ID);
+    values.set(mediaPreferenceKey(account), {
+      ...migrateMediaPreferences(null, null), image: selected(foreign), video: disabled,
+    });
+    const state = await manager.state(account);
+    expect(JSON.stringify(state)).not.toContain(foreign);
+    expect(state.selection.mode).toBe(MediaSelectionMode.Image);
+    const turn = await manager.turn({
+      isPlan: false, selection: { mode: MediaSelectionMode.Video, modelId: foreign, videoModelId: foreign },
+    });
+    expect(turn).toEqual(state.selection);
+    await expect(manager.update(account, MediaType.Video, selected(foreign))).rejects.toThrow('Invalid WorkBot media model');
+    await expect(manager.update(account, MediaType.Image, selected(WORKBOT_VIDEO_MODEL_ID))).rejects.toThrow();
+    await manager.update(account, MediaType.Video, { mode: MediaPreferenceMode.Inherit });
+    expect(values.get(legacyKey)).toBe(legacy);
+    expect(values.get(legacyKey + ':' + account)).toBe(legacy);
+    expect(deps.get.mock.calls.every(([key]) => key === mediaPreferenceKey(account))).toBe(true);
+  });
+
+  test('honors single-turn off and explicit skills without re-enabling another provider', async () => {
+    const { manager, deps } = workbot();
+    const off = await manager.turn({ isPlan: false, selection: { mode: MediaSelectionMode.None } });
+    expect(off).toEqual({ mode: MediaSelectionMode.None, policyVersion: WORKBOT_MEDIA_POLICY_VERSION });
+    const skills = ['seedream', 'seedance'];
+    const hidden = await manager.turn({ isPlan: false, explicitSkillIds: skills });
+    expect(hidden).toMatchObject({ mode: MediaSelectionMode.None, policyVersion: WORKBOT_MEDIA_POLICY_VERSION });
+    const inherited = await manager.turn({ isPlan: false, explicitSkillIds: skills, inheritedSkillIds: skills });
+    expect(inherited.mode).toBe(MediaSelectionMode.Auto);
+    await manager.update(account, MediaType.Video, selected(WORKBOT_VIDEO_MODEL_ID));
+    const mixed = await manager.turn({ isPlan: false, explicitSkillIds: skills });
+    expect(mixed.mode).toBe(MediaSelectionMode.Video);
+    expect(mixed.videoModelId).toBe(WORKBOT_VIDEO_MODEL_ID);
+    expect(deps.fetch).not.toHaveBeenCalled();
+  });
+});
 
 describe('MediaDefaultPolicyManager', () => {
   test('avoids legacy lookups after migration, including the check after the policy request', async () => {

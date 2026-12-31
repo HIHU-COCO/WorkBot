@@ -787,6 +787,7 @@ import { type UsageTitleOutbox, UsageTitleSync } from './libs/usageTitleSync';
 import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
 import { getWorkBotAccountOrigin, isWorkBotGrant, WorkBotAccount } from './libs/workbotAccount';
+import { runWorkBotChatMedia, workBotChatJobDetails } from './libs/workbotChatMedia';
 import { getLogFilePath, initLogger } from './logger';
 import { McpRuntime } from './mcp/mcpRuntime';
 import { createNeteaseMailDesktop } from './mcp/neteaseMail/desktop';
@@ -7512,6 +7513,7 @@ if (!gotTheLock) {
    * Shared account policy for desktop media generation.
    */
   const mediaDefaults = new MediaDefaultPolicyManager({
+    workbot: () => Boolean(getWorkBotGrant()),
     get: key => getStore().get(key),
     set: (key, value) => getStore().set(key, value),
     remove: key => getStore().delete(key),
@@ -7591,6 +7593,32 @@ if (!gotTheLock) {
       || !isMediaAccountScopeCurrent(requestAccountScope, getCurrentMediaAccountScope())
     ) {
       return staleAccountResult();
+    }
+    // Email accounts never use the subscription, quote, or image editing endpoints.
+    // Bind requests to the live desktop turn, including after a logout or a stop.
+    if (getWorkBotGrant()) {
+      const session = workBotSession?.mediaSession();
+      const turn = sessionId ? dshBootstrap?.runtimeAdapter.getActiveTurnSignal(sessionId) : undefined;
+      if (!session || nativeRun || !sessionId || !ownerSessionId || !turn || !canViewCoworkSession(sessionId)) {
+        return staleAccountResult();
+      }
+      const cwd = getCoworkStore().getSession(sessionId, 0)?.cwd;
+      if (!cwd) return { isError: true, content: [{ type: 'text', text: 'Choose a workspace before generating media.' }] };
+      const selection = resolveMediaSelectionForSession(ownerSessionId);
+      const current = () => isRequestAccountCurrent() && session.current() && canViewCoworkSession(sessionId)
+        && dshBootstrap?.runtimeAdapter.getActiveTurnSignal(sessionId) === turn;
+      const signal = request.signal ? AbortSignal.any([turn, request.signal]) : turn;
+      const toolCallId = request.context.toolCallId;
+      const response = await runWorkBotChatMedia({
+        request, sessionId, cwd, selection, session, current, signal, turnId: turnUserMessageId,
+        onJob: job => {
+          if (!current() || signal.aborted) return;
+          emitMediaStatusPollUpdate({ sessionId, toolCallId, details: workBotChatJobDetails(job) });
+        },
+      });
+      if (!current()) return staleAccountResult();
+      if (response.details) emitMediaStatusPollUpdate({ sessionId, toolCallId, details: response.details });
+      return response;
     }
     if (isFixedWatermarkErase(tool, args)) {
       try {
@@ -8520,7 +8548,7 @@ if (!gotTheLock) {
   };
 
   getMcpRuntime().setMediaGenerationHandler(request => {
-    if ((request.tool !== MediaGenerationTool.Image && request.tool !== MediaGenerationTool.Video)
+    if (getWorkBotGrant() || (request.tool !== MediaGenerationTool.Image && request.tool !== MediaGenerationTool.Video)
       || isFixedWatermarkErase(request.tool, request.args)) {
       return handleMediaGenerationCallback(request);
     }
@@ -8886,6 +8914,7 @@ if (!gotTheLock) {
   };
 
   const recoverMediaTasks = async () => {
+    if (getWorkBotGrant()) return;
     const scope = getCurrentMediaAccountScope();
     if (!scope) return;
     const serverBaseUrl = getServerApiBaseUrl();

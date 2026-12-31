@@ -17,6 +17,18 @@ const invalid = () => new RequestError('invalid', 400);
 const unauthorized = () => new RequestError('auth', 401);
 const unavailable = () => new RequestError('unavailable', 503);
 
+// Never pass the incoming request URL to fetch. Keep the authority and path
+// structure fixed, even if another route is added to the web server later.
+function workerEndpoint(target: ReturnType<typeof route>): string {
+  const endpoint = new URL(jobsPath, worker);
+  if (target.op === Operation.Cancel || target.op === Operation.File) {
+    if (!target.id || !uuid.test(target.id)) throw invalid();
+    const action = target.op === Operation.Cancel ? 'cancel' : 'file';
+    endpoint.pathname = jobsPath + '/' + encodeURIComponent(target.id) + '/' + action;
+  }
+  return endpoint.href;
+}
+
 function route(req: IncomingMessage) {
   if (req.url === jobsPath) {
     if (req.method === 'GET') return { op: Operation.List };
@@ -168,7 +180,7 @@ export function createMediaHandler(store: Store, token?: string, fetcher = fetch
     try {
       const body = req.method === 'POST' ? await requestBody(req, target.op === Operation.Cancel) : undefined;
       if (ownerFor(session) !== owner) throw unauthorized();
-      const response = await fetcher(worker + req.url, {
+      const response = await fetcher(workerEndpoint(target), {
         method: req.method, body, redirect: 'error', credentials: 'omit',
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]),
         headers: {

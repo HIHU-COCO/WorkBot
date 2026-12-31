@@ -110,10 +110,10 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
       const current = () => !signal.aborted && active(grant) && read()?.sealed === grant.sealed;
       return {
         current,
-        async request(channel: WorkBotMediaIpc, input: unknown) {
+        async request(channel: WorkBotMediaIpc, input: unknown, turn?: AbortSignal) {
           if (!current()) throw new Error(Failure.Session);
           const response = await client.requestMedia(grant, channel, input,
-            AbortSignal.any([signal, AbortSignal.timeout(60_000)]));
+            AbortSignal.any([signal, AbortSignal.timeout(60_000), ...(turn ? [turn] : [])]));
           if (response.status === 401 && current()) {
             retire();
             deps.onExpired();

@@ -1,11 +1,7 @@
-import {
-  MediaKind, MediaRatio, MediaStatus, WorkBotMediaError, type WorkBotMediaInput,
-  type WorkBotMediaJob, type WorkBotMediaList, type WorkBotMediaResult,
-} from '@shared/workbotMedia';
+import { MediaStatus, WorkBotMediaError, type WorkBotMediaJob, type WorkBotMediaResult } from '@shared/workbotMedia';
 import { useEffect, useRef, useState } from 'react';
 
 const pollInterval = 3000;
-type Draft = Pick<WorkBotMediaInput, 'ratio' | 'prompt'>;
 
 export const studioStatus = {
   [MediaStatus.Queued]: 'studioQueued',
@@ -17,7 +13,7 @@ export const studioStatus = {
 
 export const studioError = {
   [WorkBotMediaError.Auth]: 'studioSignIn',
-  [WorkBotMediaError.Invalid]: 'studioInvalid',
+  [WorkBotMediaError.Invalid]: 'studioMissing',
   [WorkBotMediaError.Missing]: 'studioMissing',
   [WorkBotMediaError.Busy]: 'studioBusy',
   [WorkBotMediaError.Rate]: 'wbRetryLater',
@@ -37,22 +33,15 @@ export async function studioRequest<T>(makeRequest: () => Promise<WorkBotMediaRe
   }
 }
 
-export function useStudioJobs(kind: MediaKind) {
-  const [catalog, setCatalog] = useState<WorkBotMediaList>();
+export function useStudioJobs() {
+  const [jobs, setJobs] = useState<WorkBotMediaJob[]>();
   const [selectedId, setSelectedId] = useState<string>();
-  const [draft, setDraft] = useState<Draft>();
-  const [loadError, setLoadError] = useState<string>();
-  const [actionError, setActionError] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [cancelError, setCancelError] = useState<string>();
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
-  const locked = useRef(false);
-  const lastRequest = useRef<WorkBotMediaInput>();
-  const jobs = catalog?.jobs.filter(job => job.kind === kind) ?? [];
-  const selected = jobs.find(job => job.id === selectedId) ?? jobs[0];
-  const enabled = kind === MediaKind.Image ? catalog?.images : catalog?.videos;
-  const prompt = draft?.prompt ?? selected?.prompt ?? '';
-  const ratio = draft?.ratio ?? selected?.ratio ?? (kind === MediaKind.Image ? MediaRatio.Square : MediaRatio.Landscape);
-  const pending = jobs.some(isPending);
+  const polling = useRef(false);
+  const selected = jobs?.find(job => job.id === selectedId) ?? jobs?.[0];
 
   useEffect(() => {
     if (busy) return;
@@ -60,68 +49,36 @@ export function useStudioJobs(kind: MediaKind) {
     let timer: ReturnType<typeof setTimeout>;
     const load = async () => {
       const result = await studioRequest(() => window.electron.workbotMedia.list());
-      if (!current || locked.current) return;
+      if (!current) return;
       if (result.ok) {
-        setCatalog(result);
-        setLoadError(undefined);
+        setJobs(result.jobs);
+        polling.current = result.jobs.some(isPending);
+        setError(undefined);
       } else {
-        setLoadError(studioError[result.error]);
+        setError(studioError[result.error]);
         if (result.error === WorkBotMediaError.Auth) {
-          setCatalog(undefined);
+          setJobs(undefined);
           return;
         }
       }
-      if (result.ok ? result.jobs.some(job => job.kind === kind && isPending(job)) : pending) {
-        timer = setTimeout(load, pollInterval);
-      }
+      if (polling.current) timer = setTimeout(load, pollInterval);
     };
     void load();
     return () => { current = false; clearTimeout(timer); };
-  }, [kind, revision, busy, pending]);
+  }, [revision, busy]);
 
-  const update = (changes: Partial<Draft>) => {
-    setActionError(undefined);
-    setDraft({ prompt, ratio, ...changes });
-  };
-
-  const select = (job: WorkBotMediaJob) => {
-    setSelectedId(job.id);
-    update({ prompt: job.prompt, ratio: job.ratio });
-  };
-
-  const canCreate = !!enabled && !busy && !pending && !!prompt.trim();
-  const submit = async (cancelId?: string) => {
-    if (locked.current || (!cancelId && !canCreate)) return;
-    locked.current = true;
+  const cancel = async (id: string) => {
+    if (busy) return;
     setBusy(true);
-    setActionError(undefined);
-    try {
-      const result = await studioRequest(() => {
-        if (cancelId) return window.electron.workbotMedia.cancel(cancelId);
-        // Retry an ambiguous IPC result with the same request ID, never a second job.
-        const prior = lastRequest.current;
-        if (!prior || prior.prompt !== prompt.trim() || prior.ratio !== ratio) {
-          lastRequest.current = { kind, ratio, prompt: prompt.trim(), requestId: crypto.randomUUID() };
-        }
-        return window.electron.workbotMedia.create(lastRequest.current!);
-      });
-      if (!result.ok) {
-        setActionError(studioError[result.error]);
-        return;
-      }
-      lastRequest.current = undefined;
-      const { job } = result;
-      setCatalog(previous => previous && { ...previous, jobs: [job, ...previous.jobs.filter(item => item.id !== job.id)] });
-      setSelectedId(job.id);
-    } finally {
-      locked.current = false;
-      setBusy(false);
-      setRevision(value => value + 1);
-    }
+    setCancelError(undefined);
+    const result = await studioRequest(() => window.electron.workbotMedia.cancel(id));
+    if (result.ok) setJobs(previous => previous?.map(job => job.id === id ? result.job : job));
+    else setCancelError(studioError[result.error]);
+    setBusy(false);
   };
+
   return {
-    jobs, selected, select, prompt, ratio, update, busy, canCreate, submit,
-    loading: !catalog && !loadError, disabled: enabled === false, loadError, actionError,
-    reload: () => { setLoadError(undefined); setRevision(value => value + 1); },
+    jobs: jobs ?? [], selected, select: setSelectedId, loading: !jobs && !error, busy, error: error ?? cancelError, cancel,
+    reload: () => { setError(undefined); setCancelError(undefined); setRevision(value => value + 1); },
   };
 }

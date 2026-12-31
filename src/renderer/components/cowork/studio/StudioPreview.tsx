@@ -78,28 +78,27 @@ function Result({ job }: { job: WorkBotMediaJob }) {
   );
 }
 
-export default function StudioPreview({ kind, job, busy, onCancel }: {
-  kind: MediaKind;
-  job?: WorkBotMediaJob;
+export default function StudioPreview({ job, busy, onCancel }: {
+  job: WorkBotMediaJob;
   busy: boolean;
   onCancel: (id: string) => void;
 }) {
-  const running = job?.status === MediaStatus.Running;
-  const pending = !!job && isPending(job);
-  const Icon = running ? ArrowPathIcon : pending ? ClockIcon : job?.status === MediaStatus.Failed
-    ? ExclamationCircleIcon : kind === MediaKind.Image ? PhotoIcon : FilmIcon;
+  const running = job.status === MediaStatus.Running;
+  const pending = isPending(job);
+  const Icon = running ? ArrowPathIcon : pending ? ClockIcon : job.status === MediaStatus.Failed
+    ? ExclamationCircleIcon : job.kind === MediaKind.Image ? PhotoIcon : FilmIcon;
   return (
-    <div className="flex min-h-56 min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-surface-raised">
-      {job?.status === MediaStatus.Succeeded ? <Result key={job.id} job={job} /> : (
+    <div className="flex min-h-56 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface-raised">
+      {job.status === MediaStatus.Succeeded ? <Result key={job.id} job={job} /> : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-8 text-center text-secondary">
           <div className="grid h-14 w-14 place-items-center rounded-2xl border border-border bg-surface shadow-sm">
             <Icon aria-hidden="true" className={`h-7 w-7 ${running ? 'motion-safe:animate-spin' : ''}`} />
           </div>
           <div role="status" className="text-sm font-medium">
-            {t(job ? studioStatus[job.status] : 'studioPreview')}
+            {t(studioStatus[job.status])}
             {pending && <p className="mt-1 text-xs font-normal">{t('studioBackground')}</p>}
           </div>
-          {pending && job && (
+          {pending && (
             <>
               {job.progress !== undefined && (
                 <div className="flex w-4/5 items-center gap-2 text-xs tabular-nums">

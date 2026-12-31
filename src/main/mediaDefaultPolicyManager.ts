@@ -1,6 +1,7 @@
 import {
   type MediaDefaultPolicy,
   MediaDefaultsProtocol,
+  type MediaPreference,
   mediaPreferenceKey,
   MediaPreferenceMode,
   type MediaPreferences,
@@ -14,7 +15,33 @@ import {
   parseMediaPreference,
   resolveMediaPreferences,
 } from '../shared/media/defaultPolicy';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../shared/workbotMedia';
 import { isMediaAccountScopeCurrent, isMediaAccountScopeSnapshotCurrent, type MediaAccountScope } from './mediaAccountIsolation';
+
+const workbotPolicy = {
+  schemaVersion: MediaDefaultsProtocol.SchemaVersion,
+  policyVersion: WORKBOT_MEDIA_POLICY_VERSION,
+  eligible: true,
+  ttlSeconds: 3600,
+  defaults: {
+    image: { enabled: true, modelId: WORKBOT_IMAGE_MODEL_ID, modelName: 'SDXL',
+      params: { size: '1024x1024', n: 1 }, maxOutputsPerTurn: 1 },
+    video: { enabled: true, modelId: WORKBOT_VIDEO_MODEL_ID, modelName: 'Wan 2.1',
+      params: { resolution: '640x368', durationSeconds: 3 }, maxOutputsPerTurn: 1 },
+  },
+} satisfies MediaDefaultPolicy;
+
+function workbotPreference(type: MediaType, preference: MediaPreference): MediaPreference {
+  if (preference.mode !== MediaPreferenceMode.Selected) return preference;
+  const { modelId, modelName } = workbotPolicy.defaults[type];
+  if (preference.modelId !== modelId) return { mode: MediaPreferenceMode.Inherit };
+  return { mode: MediaPreferenceMode.Selected, modelId, modelName };
+}
+
+function workbotSelection(preferences: MediaPreferences): MediaSelection {
+  // The host also needs the issuer when both types are disabled or manually selected.
+  return { ...resolveMediaPreferences(preferences, workbotPolicy), policyVersion: WORKBOT_MEDIA_POLICY_VERSION };
+}
 
 interface Dependencies {
   get: (key: string) => unknown;
@@ -22,6 +49,7 @@ interface Dependencies {
   remove: (key: string) => void;
   scope: () => MediaAccountScope | null;
   entitled: () => boolean;
+  workbot?: () => boolean;
   server: () => string;
   fetch: (url: string, options: RequestInit) => Promise<Response>;
   now?: () => number;
@@ -37,9 +65,17 @@ export class MediaDefaultPolicyManager {
     if (!isMediaAccountScopeCurrent(scope, this.deps.scope())) throw new Error('Media account changed');
   }
 
-  private read(owner: string): MediaPreferences {
+  private read(owner: string, workbot = false): MediaPreferences {
     const key = mediaPreferenceKey(owner);
     const stored = this.deps.get(key);
+    if (workbot) {
+      // Legacy picks belong to a different issuer and may contain enterprise IDs.
+      const preferences = migrateMediaPreferences(stored, undefined);
+      for (const type of Object.values(MediaType)) {
+        preferences[type] = workbotPreference(type, preferences[type]);
+      }
+      return preferences;
+    }
     if (stored != null) return migrateMediaPreferences(stored, undefined);
     const scopedLegacy = this.deps.get(`${MediaDefaultsProtocol.LegacyKey}:${owner}`);
     const legacy = scopedLegacy ?? this.deps.get(MediaDefaultsProtocol.LegacyKey);
@@ -54,6 +90,7 @@ export class MediaDefaultPolicyManager {
   }
 
   migrateLegacyPreferences(keys: string[]): void {
+    if (this.deps.workbot?.()) return;
     const prefix = MediaDefaultsProtocol.LegacyKey + ':';
     const owners = new Set(keys.filter(key => key.startsWith(prefix) && key.length > prefix.length)
       .map(key => key.slice(prefix.length)));
@@ -101,6 +138,11 @@ export class MediaDefaultPolicyManager {
   async state(owner: string): Promise<MediaPreferenceState> {
     const scope = this.deps.scope();
     if (!scope || scope.ownerAccountKey !== owner) throw new Error('Media account changed');
+    if (this.deps.workbot?.()) {
+      const preferences = this.read(owner, true);
+      return { ownerAccountKey: owner, preferences, selection: workbotSelection(preferences),
+        policyVersion: WORKBOT_MEDIA_POLICY_VERSION };
+    }
     // Read before network access: a storage error must never look like a fresh account.
     this.read(owner);
     const policy = await this.policy(scope);
@@ -118,10 +160,14 @@ export class MediaDefaultPolicyManager {
     const scope = this.deps.scope();
     if (!scope || scope.ownerAccountKey !== owner) throw new Error('Media account changed');
     if (type !== MediaType.Image && type !== MediaType.Video) throw new Error('Invalid media type');
-    const preference = parseMediaPreference(value);
-    const previous = this.read(owner);
+    const workbot = this.deps.workbot?.() === true;
+    const parsed = parseMediaPreference(value);
+    const preference = workbot ? workbotPreference(type, parsed) : parsed;
+    if (preference.mode !== parsed.mode) throw new Error('Invalid WorkBot media model');
+    const previous = this.read(owner, workbot);
     const preferences = { ...previous, revision: previous.revision + 1, [type]: preference };
     this.deps.set(mediaPreferenceKey(owner), preferences);
+    if (workbot) return this.state(owner);
     // A downgraded client must not mistake system defaults for an explicit selection.
     const legacy: Record<string, unknown> = {};
     for (const kind of Object.values(MediaType)) {
@@ -145,11 +191,18 @@ export class MediaDefaultPolicyManager {
   }
 
   async turn(input: { selection?: MediaSelection; isPlan: boolean; explicitSkillIds?: string[]; inheritedSkillIds?: string[] }): Promise<MediaSelection> {
-    if (input.isPlan || !this.deps.entitled()) return { mode: MediaSelectionMode.None };
+    const workbot = this.deps.workbot?.() === true;
+    if (input.isPlan || (!workbot && !this.deps.entitled())) return { mode: MediaSelectionMode.None };
     const scope = this.deps.scope();
     if (!scope) return { mode: MediaSelectionMode.None };
+    const off: MediaSelection = workbot
+      ? { mode: MediaSelectionMode.None, policyVersion: WORKBOT_MEDIA_POLICY_VERSION }
+      : { mode: MediaSelectionMode.None };
     let selection: MediaSelection;
-    if (input.selection && input.selection.preferencesRevision === undefined) {
+    if (workbot && input.selection?.mode === MediaSelectionMode.None && input.selection.preferencesRevision === undefined) {
+      return off;
+    }
+    if (!workbot && input.selection && input.selection.preferencesRevision === undefined) {
       // Preserve explicit per-turn choices from existing callers (including an off sentinel).
       selection = { ...input.selection, imageDefault: undefined, videoDefault: undefined };
     } else {
@@ -158,19 +211,20 @@ export class MediaDefaultPolicyManager {
       } catch (error) {
         this.assertScope(scope);
         console.warn('[MediaDefaults] Preferences unavailable; media disabled for this turn.', error);
-        return { mode: MediaSelectionMode.None };
+        return off;
       }
     }
     this.assertScope(scope);
     // Only direct skill selection overrides defaults; an expert's available skills do not.
     const skills = (input.explicitSkillIds ?? []).filter(id => !input.inheritedSkillIds?.includes(id));
-    if ((skills.includes('seedream') && selection.imageSource === MediaSelectionSource.Default)
-      || (skills.includes('seedance') && selection.videoSource === MediaSelectionSource.Default)) {
+    const suppressImage = skills.includes('seedream') && selection.imageSource === MediaSelectionSource.Default;
+    const suppressVideo = skills.includes('seedance') && selection.videoSource === MediaSelectionSource.Default;
+    if (suppressImage || suppressVideo) {
       const state = await this.state(scope.ownerAccountKey);
       const preferences = { ...state.preferences };
-      if (skills.includes('seedream')) preferences.image = { mode: MediaPreferenceMode.Off };
-      if (skills.includes('seedance')) preferences.video = { mode: MediaPreferenceMode.Off };
-      selection = resolveMediaPreferences(preferences, await this.policy(scope));
+      if (suppressImage) preferences.image = { mode: MediaPreferenceMode.Off };
+      if (suppressVideo) preferences.video = { mode: MediaPreferenceMode.Off };
+      selection = workbot ? workbotSelection(preferences) : resolveMediaPreferences(preferences, await this.policy(scope));
       this.assertScope(scope);
     }
     return selection;

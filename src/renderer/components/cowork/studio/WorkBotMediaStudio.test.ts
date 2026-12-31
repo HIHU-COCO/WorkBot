@@ -1,12 +1,17 @@
 // @vitest-environment happy-dom
+import { type MediaPreference, type MediaPreferences, MediaType, resolveMediaPreferences } from '@shared/media/defaultPolicy';
 import {
-  MediaKind, MediaRatio, MediaStatus, type WorkBotMediaApi, WorkBotMediaError, type WorkBotMediaJob,
+MediaKind, MediaRatio, MediaStatus,   WORKBOT_IMAGE_MODEL_ID, WORKBOT_VIDEO_MODEL_ID, type WorkBotMediaApi, WorkBotMediaError, type WorkBotMediaJob,
 } from '@shared/workbotMedia';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { Provider } from 'react-redux';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { i18nService } from '../../../services/i18n';
+import { store } from '../../../store';
+import { setLoggedIn, setLoggedOut } from '../../../store/slices/authSlice';
+import { setMediaSelection } from '../../../store/slices/coworkSlice';
 import { PromptSubmenuSide } from '../../common/promptSubmenu';
 import WorkBotMediaMenu from './WorkBotMediaMenu';
 import WorkBotMediaStudio from './WorkBotMediaStudio';
@@ -20,6 +25,10 @@ const cancel = vi.fn<WorkBotMediaApi['cancel']>();
 const preview = vi.fn<WorkBotMediaApi['preview']>();
 const save = vi.fn<WorkBotMediaApi['save']>();
 const onClose = vi.fn();
+const onDone = vi.fn();
+const setPreference = vi.fn();
+const draftKey = '__home__';
+const ownerAccountKey = 'user:workbot-1234567890abcdef1234-2';
 const image: WorkBotMediaJob = {
   id: '68eecb85-01ca-4ac1-8722-73835ee79a45', kind: MediaKind.Image, ratio: MediaRatio.Square,
   prompt: '晨光', status: MediaStatus.Queued, createdAt: 1720000000000,
@@ -27,7 +36,7 @@ const image: WorkBotMediaJob = {
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('electron', { workbotMedia: { list, create, cancel, preview, save } });
+  vi.stubGlobal('electron', { workbotMedia: { list, create, cancel, preview, save }, media: { setPreference } });
   i18nService.setLanguage('zh', { persist: false });
   jobs = [];
   list.mockImplementation(async () => ({ ok: true as const, jobs, images: true, videos: true }));
@@ -38,14 +47,15 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   host.remove();
+  store.dispatch(setLoggedOut());
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
   i18nService.setLanguage('zh', { persist: false });
 });
 
-async function show(kind: MediaKind = MediaKind.Image) {
-  await act(async () => root.render(createElement(WorkBotMediaStudio, { kind, onClose })));
+async function show() {
+  await act(async () => root.render(createElement(WorkBotMediaStudio, { onClose })));
 }
 
 function button(text: string) {
@@ -54,52 +64,78 @@ function button(text: string) {
   return button;
 }
 
-function type(prompt: string) {
-  const input = document.querySelector('textarea')!;
-  act(() => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, prompt);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
+function openMenu() {
+  const menuItem = { open: true, side: PromptSubmenuSide.Right, onOpenChange: vi.fn() };
+  store.dispatch(setLoggedIn({
+    user: { yid: 'test', userId: 'workbot-1234567890abcdef1234-2', nickname: 'Test', avatarUrl: null },
+    ownerAccountKey,
+    quota: null,
+  }));
+  let preferences: MediaPreferences = { schemaVersion: 1, revision: 0, image: { mode: 'inherit' }, video: { mode: 'inherit' } };
+  store.dispatch(setMediaSelection({ draftKey, selection: resolveMediaPreferences(preferences) }));
+  setPreference.mockImplementation(async (owner: string, type: MediaType, preference: MediaPreference) => {
+    preferences = { ...preferences, [type]: preference, revision: preferences.revision + 1 };
+    return { success: true, state: { ownerAccountKey: owner, preferences, selection: resolveMediaPreferences(preferences) } };
   });
+  act(() => root.render(createElement(Provider, {
+    store, children: createElement(WorkBotMediaMenu, { menuItem, draftKey, onDone }),
+  })));
 }
 
-test('menu selects a kind without creating a job, and the companion opens only the main window', () => {
-  const menuItem = { open: true, side: PromptSubmenuSide.Right, onOpenChange: vi.fn() };
-  const onSelect = vi.fn();
-  const onOpenMain = vi.fn();
-  act(() => root.render(createElement(WorkBotMediaMenu, { menuItem, onSelect })));
-  act(() => button('图片生成').click());
-  expect(onSelect).toHaveBeenCalledWith(MediaKind.Image);
-  act(() => button('视频生成').click());
-  expect(onSelect).toHaveBeenCalledWith(MediaKind.Video);
-  act(() => root.render(createElement(WorkBotMediaMenu, { menuItem, onSelect, onOpenMain })));
-  expect(host.querySelector('[role="menu"]')).toBeNull();
-  act(() => host.querySelector('button')!.click());
-  expect(onOpenMain).toHaveBeenCalledOnce();
-  expect(create).not.toHaveBeenCalled();
+function checked() {
+  return host.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent;
+}
+
+test('image and video tabs set independent model preferences without starting a task or showing a second prompt', async () => {
+  openMenu();
+  expect(checked()).toBe('系统默认SDXL');
+  expect(document.querySelector('textarea, [role="dialog"]')).toBeNull();
+  await act(async () => button('SDXL').click());
+  expect(setPreference).toHaveBeenCalledWith(ownerAccountKey, MediaType.Image,
+    { mode: 'selected', modelId: WORKBOT_IMAGE_MODEL_ID, modelName: 'SDXL' });
+  expect(checked()).toBe('SDXL');
+  act(() => button('视频').click());
+  expect(checked()).toBe('系统默认Wan 2.1');
+  await act(async () => button('Wan 2.1').click());
+  expect(setPreference).toHaveBeenCalledWith(ownerAccountKey, MediaType.Video,
+    { mode: 'selected', modelId: WORKBOT_VIDEO_MODEL_ID, modelName: 'Wan 2.1' });
+  expect(checked()).toBe('Wan 2.1');
+  await act(async () => button('不生成视频').click());
+  expect(checked()).toBe('不生成视频');
+  act(() => button('图片').click());
+  expect(checked()).toBe('SDXL');
+  await act(async () => button('系统默认SDXL').click());
+  expect(checked()).toBe('系统默认SDXL');
+  expect(store.getState().cowork.mediaSelection[draftKey]).toMatchObject({ imagePreference: 'inherit', videoPreference: 'off' });
+  expect(onDone).toHaveBeenCalledTimes(4);
   expect(list).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
 });
 
-test('Ctrl+Enter submits a trimmed prompt once, and reopening resumes progress, preview and saving', async () => {
-  vi.useFakeTimers();
-  create.mockImplementation(async () => {
-    jobs = [image];
-    return { ok: true as const, job: image };
+test('keyboard switches tabs and a failed preference leaves the menu and current choice intact', async () => {
+  i18nService.setLanguage('en', { persist: false });
+  openMenu();
+  setPreference.mockResolvedValueOnce({ success: false });
+  act(() => {
+    button('Image').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
   });
+  expect(button('Video').getAttribute('aria-selected')).toBe('true');
+  await act(async () => button('Wan 2.1').click());
+  expect(checked()).toBe('System defaultWan 2.1');
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe(i18nService.t('mediaPreferencesUnavailable'));
+  expect(onDone).not.toHaveBeenCalled();
+});
+
+test('closing history never cancels work and reopening resumes progress, preview and saving', async () => {
+  vi.useFakeTimers();
+  jobs = [image];
   preview.mockResolvedValue({ ok: true, dataUrl: 'data:image/png;base64,AQID' });
   save.mockResolvedValue({ ok: true });
   await show();
-  const input = document.querySelector('textarea')!;
-  expect(document.activeElement).toBe(input);
-  expect(button('生成图片').disabled).toBe(true);
-  type('  晨光  ');
-  await act(async () => {
-    for (let i = 0; i < 2; i++) input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
-  });
-  expect(create).toHaveBeenCalledOnce();
-  expect(create).toHaveBeenCalledWith({ kind: MediaKind.Image, ratio: MediaRatio.Square, prompt: '晨光', requestId: expect.any(String) });
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(i18nService.t('close'));
+  expect(document.querySelector('textarea, form')).toBeNull();
   expect(document.body.textContent).toContain('排队中');
-  expect(button('生成图片').disabled).toBe(true);
-  act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+  act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
   expect(onClose).toHaveBeenCalledOnce();
   act(() => root.render(null));
   expect(cancel).not.toHaveBeenCalled();
@@ -109,7 +145,6 @@ test('Ctrl+Enter submits a trimmed prompt once, and reopening resumes progress, 
   jobs = [{ ...image, status: MediaStatus.Running, progress: 61 }];
   await show();
   expect(document.querySelector('progress')?.value).toBe(61);
-  expect(document.querySelector('textarea')?.value).toBe('晨光');
   jobs = [{ ...image, status: MediaStatus.Succeeded }];
   await act(async () => { await vi.advanceTimersByTimeAsync(3500); });
   expect(preview).toHaveBeenCalledWith(image.id);
@@ -117,76 +152,46 @@ test('Ctrl+Enter submits a trimmed prompt once, and reopening resumes progress, 
   await act(async () => button('保存').click());
   expect(save).toHaveBeenCalledWith(image.id);
   expect(document.body.textContent).toContain('已保存');
+  expect(create).not.toHaveBeenCalled();
 });
 
-test('counts the same 1200 Unicode code points as the workstation without splitting surrogate pairs', async () => {
+test('history retries unavailable services and allows cancelling only the selected task', async () => {
+  list.mockResolvedValueOnce({ ok: false, error: WorkBotMediaError.Unavailable });
   await show();
-  const prompt = '🌅'.repeat(1200);
-  type(prompt + 'x');
-  expect(document.querySelector('textarea')?.value).toBe(prompt);
-  expect(document.body.textContent).toContain('1200 / 1200');
-});
-
-test('video excludes square and image history, and retries uncertain submissions with one request ID', async () => {
-  i18nService.setLanguage('en', { persist: false });
+  expect(document.body.textContent).toContain('暂时无法连接');
   jobs = [image];
-  const video = { ...image, id: '2e010d23-d61f-4113-8ed4-6c262374e0b1', kind: MediaKind.Video, prompt: 'Waves', ratio: MediaRatio.Portrait };
-  create.mockRejectedValueOnce(new Error('IPC closed')).mockImplementation(async () => {
-    jobs = [video, image];
-    return { ok: true as const, job: video };
-  });
+  await act(async () => button(i18nService.t('retry')).click());
   cancel.mockImplementation(async () => {
-    jobs = [{ ...video, status: MediaStatus.Cancelled }, image];
+    jobs = [{ ...image, status: MediaStatus.Cancelled }];
     return { ok: true as const, job: jobs[0] };
   });
-  await show(MediaKind.Video);
-  expect(document.body.textContent).not.toContain('Square');
-  expect(document.body.textContent).not.toContain('晨光');
-  expect(button('Landscape').getAttribute('aria-pressed')).toBe('true');
-  type('Waves');
-  act(() => button('Portrait').click());
-  await act(async () => button('Generate video').click());
-  expect(document.querySelector('[role="alert"]')?.textContent).toContain('Cannot reach');
-  await act(async () => button('Generate video').click());
-  expect(create.mock.calls[0][0]).toEqual(create.mock.calls[1][0]);
-  expect(create.mock.calls[1][0]).toMatchObject({ prompt: 'Waves', kind: MediaKind.Video, ratio: MediaRatio.Portrait });
-  await act(async () => button('Cancel task').click());
-  expect(cancel).toHaveBeenCalledWith(video.id);
-  expect(document.body.textContent).toContain('Cancelled');
+  await act(async () => button('取消任务').click());
+  expect(cancel).toHaveBeenCalledWith(image.id);
+  expect(document.body.textContent).toContain('已取消');
 });
 
-test('disabled service can be rechecked and an unexpected preview type is never rendered', async () => {
-  list.mockResolvedValueOnce({ ok: false, error: WorkBotMediaError.Unavailable })
-    .mockResolvedValueOnce({ ok: true, images: false, videos: true, jobs: [] });
-  await show();
-  type('晨光');
-  expect(button('生成图片').disabled).toBe(true);
-  await act(async () => button(i18nService.t('retry')).click());
-  expect(document.body.textContent).toContain('未启用图片生成');
-  expect(button('生成图片').disabled).toBe(true);
+test('an unexpected preview type is never rendered', async () => {
   preview.mockResolvedValue({ ok: true, dataUrl: 'https://invalid.example/secret-image.png' });
   jobs = [{ ...image, status: MediaStatus.Succeeded }];
-  await act(async () => button(i18nService.t('retry')).click());
+  await show();
   expect(document.querySelector('img')).toBeNull();
   expect(document.body.textContent).toContain('暂时无法预览');
-  expect(button('生成图片').disabled).toBe(false);
 });
 
-test('choosing a past video restores its ratio and ignores a late preview for another job', async () => {
-  const recent = { ...image, kind: MediaKind.Video, ratio: MediaRatio.Landscape, status: MediaStatus.Succeeded };
-  const older = { ...recent, id: '0153f56f-aa6c-4e20-bcdf-6d021659aaa7', ratio: MediaRatio.Portrait, prompt: '海上日出' };
+test('choosing a past video shows it and ignores a late preview for another job', async () => {
+  const recent = { ...image, status: MediaStatus.Succeeded };
+  const older = { ...recent, kind: MediaKind.Video, id: '0153f56f-aa6c-4e20-bcdf-6d021659aaa7', ratio: MediaRatio.Portrait, prompt: '海上日出' };
   jobs = [recent, older];
   let finish!: (result: Awaited<ReturnType<WorkBotMediaApi['preview']>>) => void;
   preview.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
     .mockResolvedValueOnce({ ok: true, dataUrl: 'data:video/mp4;base64,AQID' });
   save.mockResolvedValue({ ok: false, error: WorkBotMediaError.Cancelled });
-  await show(MediaKind.Video);
+  await show();
   const previous = document.querySelector<HTMLSpanElement>('span[title="海上日出"]')!;
   await act(async () => previous.click());
   await act(async () => finish({ ok: true, dataUrl: 'data:video/mp4;base64,BAUG' }));
   expect(document.querySelector('video')?.getAttribute('src')).toBe('data:video/mp4;base64,AQID');
-  expect(document.querySelector('textarea')?.value).toBe(older.prompt);
-  expect(button('竖向').getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('video')?.getAttribute('aria-label')).toBe(older.prompt);
   await act(async () => button('保存').click());
   expect(save).toHaveBeenCalledWith(older.id);
   expect(document.querySelector('[role="alert"]')).toBeNull();
