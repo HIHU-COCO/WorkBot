@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'apps/web/**'
+      - 'scripts/*workbot-account*.mjs'
+      - 'tests/workbotAccount*.test.ts'
+      - 'src/main/libs/workbotAccount*.ts'
+      - 'src/renderer/components/login/**'
+      - 'vite.config.ts'
       - '.github/workflows/workbot-web.yml'
   push:
     branches: [main]
@@ -64,6 +69,8 @@ jobs:
   windows:
     runs-on: windows-2022
     timeout-minutes: 65
+    env:
+      WORKBOT_PUBLIC_ACCOUNT_ORIGIN: ${{ vars.WORKBOT_PUBLIC_ACCOUNT_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -72,16 +79,23 @@ jobs:
         with:
           node-version: '24.x'
           cache: npm
+      - name: Verify the public WorkBot account service
+        if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node scripts/check-workbot-account.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: git config --global core.longpaths true
       - run: npm ci --no-audit --no-fund
       - run: npm test -- tests/workbotSharedDeepseek.test.ts tests/workbotTeamPackaging.test.ts tests/electronBuilderAppFiles.test.ts
+      - run: npm test -- workbotAccount WorkBotLogin
       # Regular offline installer only. No private profile, relay or signing secrets.
       - run: npm run dist:win -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify the account origin in the packaged Electron main process
+        if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: node scripts/verify-workbot-account-package.mjs
       - name: Select the single public x64 installer
         shell: pwsh
         run: |

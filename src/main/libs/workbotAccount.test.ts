@@ -1,7 +1,7 @@
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { WorkBotAuthError } from '../../shared/auth/workbotAccount';
-import { isWorkBotGrant, resolveWorkBotOrigin, WorkBotAccount } from './workbotAccount';
+import { getWorkBotAccountOrigin, isWorkBotGrant, resolveWorkBotOrigin, WorkBotAccount } from './workbotAccount';
 
 const site = 'http://127.0.0.1:4310';
 const cookie = 's'.repeat(43);
@@ -24,6 +24,32 @@ function mockCipher() {
 function response() {
   return Response.json({ ok: true }, { headers: { 'Set-Cookie': 'wb_session=' + cookie + '; HttpOnly; SameSite=Lax' } });
 }
+
+describe('WorkBot account origin at startup', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  test('uses the public issuer on a clean install and ignores inherited overrides', () => {
+    const issuer = 'https://accounts.workbot.test';
+    vi.stubGlobal('__WORKBOT_PUBLIC_ACCOUNT_ORIGIN__', issuer);
+    vi.stubEnv('WORKBOT_ACCOUNT_ORIGIN', undefined);
+    expect(getWorkBotAccountOrigin(true)).toBe(issuer);
+    vi.stubEnv('WORKBOT_ACCOUNT_ORIGIN', site);
+    expect(getWorkBotAccountOrigin(true)).toBe(issuer);
+  });
+
+  test('preserves private install and development defaults without a bundled issuer', () => {
+    vi.stubEnv('WORKBOT_ACCOUNT_ORIGIN', undefined);
+    expect(getWorkBotAccountOrigin(true)).toBeNull();
+    expect(getWorkBotAccountOrigin(false)).toBe(site);
+    const custom = 'https://private.workbot.test';
+    vi.stubEnv('WORKBOT_ACCOUNT_ORIGIN', custom);
+    expect(getWorkBotAccountOrigin(true)).toBe(custom);
+    expect(getWorkBotAccountOrigin(false)).toBe(custom);
+  });
+});
 
 describe('WorkBot desktop account service', () => {
   test.each([undefined, '', 'https://user@x.test', 'https://x.test:443/?code=1', 'https://x.test/portal',

@@ -25,6 +25,7 @@ import {
 } from './accountMenuState';
 import UserAvatarIcon from './icons/UserAvatarIcon';
 import BrowserLoginStatusCard from './login/BrowserLoginStatusCard';
+import FirstRunLoginIntroduction from './login/FirstRunLoginIntroduction';
 import { useBrowserLoginSession } from './login/useBrowserLoginSession';
 import LogoutConfirmDialog from './LogoutConfirmDialog';
 
@@ -297,12 +298,14 @@ const UserMenu: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 interface LoginButtonProps {
   onActivate?: () => void;
   dismissMenu?: boolean;
+  managedLogin?: boolean;
   loggedOutVariant?: 'default' | 'sidebarPromo';
 }
 
 const LoginButton: React.FC<LoginButtonProps> = ({
   onActivate,
   dismissMenu = false,
+  managedLogin = false,
   loggedOutVariant = 'default',
 }) => {
   const {
@@ -317,6 +320,7 @@ const LoginButton: React.FC<LoginButtonProps> = ({
   const connectionState = getAccountConnectionState({ isLoading, isLoggedIn, sessionStatus });
   const enterpriseAccountContext = useSelector(selectEnterpriseAccountContext);
   const [showMenu, setShowMenu] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const [loginStarting, setLoginStarting] = useState(false);
   const loginStartingRef = useRef(false);
   const loginSession = useBrowserLoginSession();
@@ -364,6 +368,7 @@ const LoginButton: React.FC<LoginButtonProps> = ({
 
   useEffect(() => {
     setShowMenu(false);
+    if (isLoggedIn) setShowLogin(false);
   }, [ownerAccountKey, accountGeneration, isLoggedIn]);
 
   const handleClick = async () => {
@@ -393,7 +398,8 @@ const LoginButton: React.FC<LoginButtonProps> = ({
       return;
     }
     setShowMenu(false);
-    await handleLogin();
+    if (managedLogin) await handleLogin();
+    else setShowLogin(true);
   };
 
   const handleLogin = async () => {
@@ -452,7 +458,6 @@ const LoginButton: React.FC<LoginButtonProps> = ({
       <button
         type="button"
         onClick={handleClick}
-        // Only the handoff itself blocks clicks; while waiting, a click reopens the page.
         disabled={isLoading || loginOpening}
         aria-busy={isLoading || loginInProgress}
         title={loginButtonTitle}
@@ -496,7 +501,10 @@ const LoginButton: React.FC<LoginButtonProps> = ({
           )
         )}
       </button>
-      {loginStatusCardVisible && (
+      {showLogin && !isLoggedIn && (
+        <FirstRunLoginIntroduction onDismiss={() => setShowLogin(false)} />
+      )}
+      {!showLogin && loginStatusCardVisible && (
         <BrowserLoginStatusCard
           session={loginSession}
           onRetry={() => void handleLogin()}

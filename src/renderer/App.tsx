@@ -2406,6 +2406,7 @@ const App: React.FC = () => {
           onWidthChange={setSidebarWidth}
           updateNotice={!isSidebarCollapsed && !isUpdateInteractionBlocked ? updateCard : null}
           hideLogin={enterpriseConfig?.ui?.login === 'hide'}
+          managedLogin={enterpriseConfig !== null}
         />
         <div className="flex-1 min-w-0">
           {/* The main area meets the sidebar edge to edge (no inset card
