@@ -108,6 +108,7 @@ function renderPrompt(options: {
   readOnlyContextFooter?: React.ReactNode;
   contextUsageControl?: React.ReactNode;
   narrow?: boolean;
+  userId?: string;
   mediaSelection?: MediaSelection;
 } = {}) {
   const base = applicationStore.getState();
@@ -117,6 +118,7 @@ function renderPrompt(options: {
     ...base,
     auth: {
       ...base.auth,
+      user: options.userId ? { userId: options.userId, yid: 'test', nickname: 'Test', avatarUrl: null } : null,
       isLoggedIn: true,
       isLoading: false,
       ownerAccountKey,
@@ -258,6 +260,24 @@ describe('CoworkPromptInput unified top-cap home layout', () => {
     expect(cardIndex).toBeGreaterThan(-1);
     expect(trayIndex).toBeGreaterThan(cardIndex);
     expect(html).not.toContain('data-custom-media-pill');
+  });
+
+  test('the companion can choose WorkBot media models without starting a task or opening history', () => {
+    const ownAccount = renderPrompt({ narrow: true, userId: 'workbot-1234567890abcdef1234-2' });
+    expect(ownAccount).toContain(i18nService.t('mediaGenerationMenuItem'));
+    expect(ownAccount).not.toContain(i18nService.t('desktopCompanionResultOpenMain'));
+    expect(ownAccount).not.toContain(i18nService.t('studioHistory'));
+    expect(ownAccount).not.toContain('role="dialog"');
+  });
+
+  test('a custom WorkBot model uses the same pill and reset as other models', () => {
+    const html = renderPrompt({ userId: 'workbot-1234567890abcdef1234-2', mediaSelection: {
+      mode: 'auto', imagePreference: 'selected', imageModelId: 'workbot-sdxl',
+      videoPreference: 'selected', videoModelId: 'workbot-wan-2.1',
+    } });
+    expect(html).toContain('data-custom-media-pill');
+    expect(html).toContain('SDXL / Wan 2.1');
+    expect(html).toContain(i18nService.t('mediaCustomModelResetTooltip'));
   });
 
   test('renders centered disclaimer below the active-session composer without folder, agent, or telemetry bar', () => {

@@ -1,0 +1,28 @@
+[Unit]
+Description=WorkBot media queue
+After=workbot-render.service
+Wants=workbot-render.service
+
+[Service]
+Type=simple
+User=workbot-jobs
+Group=workbot-jobs
+SupplementaryGroups=workbot-media
+EnvironmentFile=/etc/workbot-media.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/opt/workbot-media
+ExecStart=/opt/workbot-media/stage/runner-env/bin/python /opt/workbot-media/worker.py
+UMask=0077
+Restart=on-failure
+RestartSec=8
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/workbot-jobs /var/lib/workbot-media/frames
+IPAddressDeny=any
+IPAddressAllow=localhost
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

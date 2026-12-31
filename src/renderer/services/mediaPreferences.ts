@@ -9,6 +9,7 @@ import {
   MediaType,
 } from '../../shared/media/defaultPolicy';
 import { canonicalizeMediaModelId } from '../../shared/mediaModelAliases';
+import { isWorkBotUserId } from '../../shared/workbotMedia';
 import { APP_SHOW_TOAST_EVENT } from '../components/toastQueue';
 import { type AppDispatch, store } from '../store';
 import { setMediaSelection } from '../store/slices/coworkSlice';
@@ -45,7 +46,8 @@ async function applyRequest(
     if ((current?.preferencesRevision ?? -1) > result.state.preferences.revision) return false;
     const next = result.state.selection;
     dispatch(setMediaSelection({ draftKey: scope.draftKey, selection: next }));
-    if ((next.imageSource === MediaSelectionSource.Default || next.videoSource === MediaSelectionSource.Default)
+    if (!isWorkBotUserId(store.getState().auth.user?.userId)
+      && (next.imageSource === MediaSelectionSource.Default || next.videoSource === MediaSelectionSource.Default)
       && (current?.policyVersion !== next.policyVersion || current?.imageSource !== next.imageSource
         || current?.videoSource !== next.videoSource)) {
       void reportYdAnalyzer({ action: LogReporterAction.MediaLifecycle, schemaVersion: UsageAnalytics.SchemaVersion,

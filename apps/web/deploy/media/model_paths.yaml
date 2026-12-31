@@ -1,0 +1,6 @@
+workbot:
+  base_path: /opt/workbot-media/models/
+  checkpoints: checkpoints
+  text_encoders: text_encoders
+  vae: vae
+  diffusion_models: diffusion_models

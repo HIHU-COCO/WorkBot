@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 import { Api } from '../contract.ts';
 import { actions, type Model } from './actions.ts';
+import { createMediaHandler, mediaPath } from './media.ts';
 import { createSharedDeepseekHandler } from './sharedDeepseek.ts';
 import { loadSharedDeepseekConfig, sharedChatPath, type SharedDeepseekConfig } from './sharedDeepseekConfig.ts';
 import { dataDir, RequestError, Store } from './store.ts';
@@ -37,8 +38,10 @@ export function createSite(store: Store, options: {
   origin?: string;
   model?: Model;
   sharedDeepseek?: SharedDeepseekConfig;
+  mediaToken?: string;
 } = {}) {
   const action = actions(store, options.model);
+  const media = createMediaHandler(store, options.mediaToken);
   const shared = options.sharedDeepseek;
   const chat = shared && createSharedDeepseekHandler(shared.model, fetch, {
     allowHttpUpstream: shared.allowHttpUpstream,
@@ -52,6 +55,7 @@ export function createSite(store: Store, options: {
     if (!origins.some(origin => new URL(origin).host === req.headers.host))
       throw new RequestError('origin', 403);
     const path = new URL(req.url || '/', origins[0]).pathname;
+    if (path === mediaPath || path.startsWith(mediaPath + '/')) return media(req, res);
     const head = req.method === 'HEAD';
     if (req.method !== post && req.method !== 'GET' && !head)
       throw new RequestError('invalid', 405);
@@ -169,6 +173,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const server = createSite(new Store(dataDir), {
     origin,
     sharedDeepseek,
+    mediaToken: process.env.WORKBOT_MEDIA_TOKEN,
     model: endpoint && key && name ? { endpoint, key, name } : undefined,
   });
   server.listen(port, local, () =>

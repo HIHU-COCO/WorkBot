@@ -5,6 +5,7 @@ import { buildManagedSessionKey } from '../../../shared/cowork/managedSessionKey
 import { ImageProcessingOperation, LOBSTERAI_WATERMARK_TARGET, MediaDeliveryStatus, MediaTaskStatus, REMOVE_WATERMARK_OPERATION, TERMINAL_MEDIA_TASK_STATUSES } from '../../../shared/media/constants';
 import { MediaPreferenceMode, type MediaSelection, MediaSelectionMode } from '../../../shared/media/defaultPolicy';
 import { SkinToolName, SkinWorkflowKind } from '../../../shared/skin/constants';
+import { WORKBOT_IMAGE_MODEL_ID, WORKBOT_MEDIA_POLICY_VERSION, WORKBOT_VIDEO_MODEL_ID } from '../../../shared/workbotMedia';
 import { t } from '../../i18n';
 import type { MediaGenerationRequest, MediaGenerationResponse } from '../../mcp/mcpRuntime';
 import { MediaGenerationAction, MediaGenerationTool } from '../../mediaGenerationPolicy';
@@ -60,9 +61,11 @@ const imageTool: DshHostToolDescriptor = {
   },
 };
 
-const videoTool: DshHostToolDescriptor = {
+const videoTool = (workBot: boolean): DshHostToolDescriptor => ({
   name: MediaGenerationTool.Video,
-  description: 'Generate a video with the selected WorkBot model. The desktop asks the user to confirm the quote. If it expires or the user declines, end this turn and wait for a new user request. Check status only with a returned task ID. Cancel a queued task only at the user’s request.',
+  description: workBot
+    ? 'Generate a short video from a visual prompt. Optional narration provides spoken words only. Use status or cancel only with a returned task ID.'
+    : 'Generate a video with the selected WorkBot model. The desktop asks the user to confirm the quote. If it expires or the user declines, end this turn and wait for a new user request. Check status only with a returned task ID. Cancel a queued task only at the user’s request.',
   timeoutMs: savedVideoWaitMs + foregroundWaitMs,
   inputSchema: {
     type: 'object',
@@ -84,6 +87,12 @@ const videoTool: DshHostToolDescriptor = {
       resolution: { type: 'string' },
       durationSeconds: { type: 'number', minimum: -1, maximum: 60 },
       audio: { type: 'boolean' },
+      ...(workBot ? {
+        narration: {
+          type: 'string',
+          description: 'Optional spoken line only for generate. Fit about 3 seconds (8–12 Chinese characters), up to 80 Unicode code points. Omit for silent video. Omit audio or set it to true only with narration.',
+        },
+      } : {}),
       watermark: { type: 'boolean' },
       seed: { type: 'number' },
       returnLastFrame: { type: 'boolean' },
@@ -94,7 +103,7 @@ const videoTool: DshHostToolDescriptor = {
       providerOptions: { type: 'object', additionalProperties: true },
     },
   },
-};
+});
 
 export function buildDshMediaTurnInstruction(
   selection?: MediaSelection,
@@ -109,6 +118,25 @@ export function buildDshMediaTurnInstruction(
     && (selection.mode === MediaSelectionMode.Image || selection.mode === MediaSelectionMode.Auto);
   const useVideo = video && selection.videoPreference !== MediaPreferenceMode.Off
     && (selection.mode === MediaSelectionMode.Video || selection.mode === MediaSelectionMode.Auto);
+  if (selection.policyVersion === WORKBOT_MEDIA_POLICY_VERSION) {
+    return [
+      'This turn uses WorkBot text-to-media tools. A model preference alone is not a request to generate.',
+      'Only generate on a direct user request. For a clear request, call the appropriate tool now with action "generate", the prompt and model. Do not ask the user to open a panel or configure a key.',
+      useImage && image === WORKBOT_IMAGE_MODEL_ID
+        ? `For a new image use ${MediaGenerationTool.Image} with model "${image}". Set aspectRatio to 1:1, 3:2 or 2:3.`
+        : 'Image generation is disabled. Do not use an image tool.',
+      useVideo && video === WORKBOT_VIDEO_MODEL_ID
+        ? [
+          `For a short video use ${MediaGenerationTool.Video} with model "${video}". Set aspectRatio to 16:9 or 9:16.`,
+          'Keep the visual prompt separate. Include narration only when the user requests speech or the requested explainer or promotional video clearly needs a voice-over.',
+          'Use the supplied line when given. Otherwise write one natural line in the user’s language that fits about 3 seconds (roughly 8–12 Chinese characters).',
+          'For scenery alone or explicitly silent videos, omit narration. Omit audio by default. Never promise music or sound effects.',
+        ].join(' ')
+        : 'Video generation is disabled. Do not use a video tool.',
+      'These are local generation models. No paid quote or reference editing is supported. Do not send file paths, attachments, URLs or unrelated conversation content as the prompt.',
+      'Wait for the tool result. Include the exact returned Markdown file link in your answer. Never recreate a pending job or use an external provider as fallback.',
+    ].join(' ');
+  }
   const instructions = [
     'For a LobsterAI or unspecified watermark, use erase with eraseTarget lobsterai_watermark. A match is free, even with image generation off. On template mismatch the desktop handles the model edit in the same call. For a known third-party mark such as WorkBuddy, use erase_watermark directly. Use the saved image if a link has expired. Track any returned task ID.',
     useImage ? `For an explicit request to generate or edit an image, use ${MediaGenerationTool.Image} with the selected WorkBot model ${JSON.stringify(image)}.`
@@ -126,14 +154,19 @@ export function buildDshMediaTurnInstruction(
 export function createDshMediaGenerationProvider(
   submit: (request: MediaGenerationRequest) => Promise<MediaGenerationResponse>,
   getTurnSignal?: (sessionId: string) => AbortSignal | undefined,
+  isWorkBot: () => boolean = () => false,
 ): HostToolProvider {
   const videoQuotes = new WeakMap<AbortSignal, MediaGenerationResponse>();
   return {
-    listDescriptors: () => [imageTool, videoTool, dshSkinTool],
+    listDescriptors: () => [imageTool, videoTool(isWorkBot()), dshSkinTool],
     async execute(tool, args, context) {
       if ((tool !== MediaGenerationTool.Image && tool !== MediaGenerationTool.Video && tool !== SkinToolName.Manage)
         || !context.coworkSessionId?.trim() || !context.callId?.trim()) {
         throw new Error('Media generation requires a bound WorkBot conversation and tool call.');
+      }
+      if (args.narration !== undefined && (!isWorkBot() || tool !== MediaGenerationTool.Video
+          || (args.action ?? MediaGenerationAction.Generate) !== MediaGenerationAction.Generate)) {
+        throw new Error('Narration requires WorkBot video generation.');
       }
       const request: MediaGenerationRequest = {
         tool, args, signal: context.signal,

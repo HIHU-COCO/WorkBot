@@ -281,6 +281,7 @@ import type {
 } from '../shared/skin/types';
 import { SubscriptionTrialIpc } from '../shared/subscriptionTrial/constants';
 import { type TerminalBridge, TerminalIpc } from '../shared/terminal/constants';
+import { WorkBotMediaIpc } from '../shared/workbotMedia/constants';
 import { createMessageSpeechBridge } from './conversation/messageSpeechPreload';
 import { createLanguageToolsBridge } from './desktopCompanion/languageToolsPreload';
 import { createImageEditingBridge } from './imageEditingPreload';
@@ -1988,6 +1989,13 @@ contextBridge.exposeInMainWorld('electron', {
     getPreferences: () => ipcRenderer.invoke(ModelPresetIpc.GetPreferences),
     setPreference: (agentId: string, presetId: ModelPresetId | null, thinkingLevel?: ModelThinkingLevel) => ipcRenderer.invoke(ModelPresetIpc.SetPreference, agentId, presetId, thinkingLevel),
     selectSession: (sessionId: string, presetId: ModelPresetId, thinkingLevel?: ModelThinkingLevel) => ipcRenderer.invoke(ModelPresetIpc.SelectSession, sessionId, presetId, thinkingLevel),
+  },
+  workbotMedia: {
+    list: () => ipcRenderer.invoke(WorkBotMediaIpc.List),
+    create: (input: import('../shared/workbotMedia').WorkBotMediaInput) => ipcRenderer.invoke(WorkBotMediaIpc.Create, input),
+    cancel: (id: string) => ipcRenderer.invoke(WorkBotMediaIpc.Cancel, id),
+    preview: (id: string) => ipcRenderer.invoke(WorkBotMediaIpc.Preview, id),
+    save: (id: string) => ipcRenderer.invoke(WorkBotMediaIpc.Save, id),
   },
   auth: {
     getAccessState: (): Promise<AuthAccessState> => ipcRenderer.invoke(AuthIpcChannel.GetAccessState),
