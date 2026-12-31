@@ -594,6 +594,7 @@ export class AppUpdateCoordinator {
     try {
       await installUpdate(filePath, {
         noDefenderExclusion: !!this.workBotUpdateCheck || this.isDefenderExclusionDisabled(),
+        ...(readyInfo?.workBotAsset && { workBotSha256: readyInfo.workBotAsset.sha256 }),
         onStageChange: (stage) => {
           if (this.state.status !== AppUpdateStatus.Installing) return;
           if (this.state.installStage === stage) return;
@@ -1296,7 +1297,8 @@ export class AppUpdateCoordinator {
   private clearCompletedWorkBotUpdate(): void {
     if (!installedWorkBotBuild) return;
     const stored = this.getStoredReadyFile(AppUpdateSource.Auto);
-    if (stored?.info?.workBotAsset?.sha !== installedWorkBotBuild.sha) return;
+    if (stored?.info?.workBotAsset?.sha !== installedWorkBotBuild.sha
+        || !stored.version.endsWith('.' + installedWorkBotBuild.build)) return;
     if (stored.installAttempted) this.completedUpdateVersion = stored.version;
     this.clearStoredReadyFile(AppUpdateSource.Auto);
     void this.cleanupReadyFile(stored.filePath);
@@ -1463,9 +1465,12 @@ export class AppUpdateCoordinator {
     receipt?: WindowsInstallerUrlPolicyReceipt,
   ): boolean {
     if (this.workBotUpdateCheck) {
-      return !!info?.workBotAsset && isWorkBotInstaller(info.url, info.workBotAsset)
-        && receipt?.policyVersion === WINDOWS_INSTALLER_URL_POLICY_VERSION
-        && receipt.inputOrigin === 'https://github.com'
+      if (!info?.workBotAsset || !isWorkBotInstaller(info.url, info.workBotAsset)
+        || receipt?.policyVersion !== WINDOWS_INSTALLER_URL_POLICY_VERSION) return false;
+      if (info.workBotAsset.portalVersion) {
+        return receipt.inputOrigin === new URL(info.url).origin && receipt.finalOrigin === receipt.inputOrigin;
+      }
+      return receipt.inputOrigin === 'https://github.com'
         && (receipt.finalOrigin === receipt.inputOrigin || receipt.finalOrigin === WORKBOT_ASSET_ORIGIN);
     }
     if (process.platform !== 'win32') {

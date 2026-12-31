@@ -130,6 +130,58 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  # The portal pins its own signing key and build sequence. Its unsigned staging
+  # manifest is for the operator only, never for the public GitHub release job.
+  portal-windows:
+    if: >-
+      github.repository == 'HIHU-COCO/WorkBot' &&
+      ((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == 'main'))
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: git config --global core.longpaths true
+      - run: npm ci --no-audit --no-fund
+      - name: Build and verify the pinned portal installer
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WORKBOT_PUBLIC_ACCOUNT_ORIGIN: ${{ vars.WORKBOT_PUBLIC_ACCOUNT_ORIGIN }}
+          WORKBOT_UPDATE_PUBLIC_KEY: ${{ vars.WORKBOT_UPDATE_PUBLIC_KEY }}
+          WORKBOT_UPDATE_RUN: ${{ github.run_id }}
+        run: |
+          node scripts/workbot-update-build.mjs --check-portal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm run dist:win -- --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/verify-workbot-account-package.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $files = @(Get-ChildItem -LiteralPath release -File -Filter '*.exe')
+          if ($files.Count -ne 1 -or $files[0].Name -notmatch '^WorkBot-Setup-x64-[0-9.]+-official\.exe$' -or $files[0].Length -lt 1MB) {
+            throw 'Expected one full WorkBot Windows x64 installer'
+          }
+          Copy-Item -LiteralPath $files[0].FullName -Destination WorkBot-Setup-x64.exe
+          node scripts/workbot-update-build.mjs --portal
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: portal-windows-installer
+          path: |
+            WorkBot-Setup-x64.exe
+            workbot-update.json
+          if-no-files-found: error
+          retention-days: 3
+
   publish:
     if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [verify, windows]
@@ -145,7 +197,9 @@ jobs:
         with:
           persist-credentials: false
           path: source
-          sparse-checkout: /scripts/workbot-update-*.mjs
+          sparse-checkout: |
+            /scripts/workbot-update-*.mjs
+            /scripts/workbot-account-origin.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:

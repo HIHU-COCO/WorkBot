@@ -223,7 +223,7 @@ describe('AppUpdateCoordinator', () => {
     expect((await restarted.installReadyUpdate()).success).toBe(false);
     expect((await attempt).success).toBe(true);
     expect(mocks.installUpdate).toHaveBeenCalledExactlyOnceWith(
-      restarted.getState().readyFilePath, expect.objectContaining({ noDefenderExclusion: true }));
+      restarted.getState().readyFilePath, expect.objectContaining({ noDefenderExclusion: true, workBotSha256: f.asset.sha256 }));
   });
 
   test('WorkBot manual check starts a background download and install re-checks the bytes', async () => {

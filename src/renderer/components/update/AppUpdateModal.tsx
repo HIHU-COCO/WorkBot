@@ -72,7 +72,9 @@ const AppUpdateModal: React.FC<AppUpdateModalProps> = ({
           : isDownloading
             ? i18nService.t('updateDownloadingBackground')
             : i18nService.t('updateAvailableTitle');
-  const title = i18nService.t('updateDialogTitle').replace('{version}', updateInfo.latestVersion);
+  // The full build numbers appear in the version transition below the heading.
+  const titleVersion = updateInfo.workBotAsset?.portalVersion ?? updateInfo.latestVersion;
+  const title = i18nService.t('updateDialogTitle').replace('{version}', titleVersion);
 
   const showRestartNotice = isWorkBotUpdate && canInstall && !hasFailure && !updateState.installIncomplete;
   const callout = showRestartNotice || (updateState.installIncomplete && canInstall) || updateState.errorMessage ? (

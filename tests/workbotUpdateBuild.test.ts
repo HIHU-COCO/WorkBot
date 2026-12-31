@@ -1,10 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { expect, test } from 'vitest';
 import { parse } from 'yaml';
 
-import { installerInfo, workBotUpdateBuild, workBotUpdateManifest } from '../scripts/workbot-update-build.mjs';
+import { installerInfo, portalUpdateBuild, workBotUpdateBuild, workBotUpdateManifest } from '../scripts/workbot-update-build.mjs';
 import { verifiedManifest } from '../scripts/workbot-update-publish.mjs';
 
 const sha = '0123456789abcdef'.repeat(2) + '01234567';
@@ -14,6 +14,12 @@ const version = '2026.12.25';
 const asset = { sha256: 'ab'.repeat(32), bytes: 123456 };
 const legacy = { ...run, version, date: '2027-01-01' };
 const current = { ...legacy, ...asset };
+const portalOrigin = 'https://portal.workbot.dev/workbot';
+const publicKey = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const portalEnv = {
+  GITHUB_SHA: sha, WORKBOT_UPDATE_RUN: '2026123102',
+  WORKBOT_UPDATE_PUBLIC_KEY: publicKey, WORKBOT_PUBLIC_ACCOUNT_ORIGIN: portalOrigin + '/',
+};
 
 function published(record = current) {
   const sidecar = Buffer.from(JSON.stringify(record));
@@ -33,6 +39,30 @@ test('only releases with an explicit run number get a build identity', () => {
   expect(workBotUpdateBuild({ GITHUB_SHA: sha, GITHUB_RUN_NUMBER: '145' })).toBeNull();
   expect(workBotUpdateBuild({ ...release, WORKBOT_UPDATE_RUN: '' })).toBeNull();
   expect(workBotUpdateBuild(release)).toEqual({ build: 145, sha });
+});
+
+test('only the portal binary pins its origin and Ed25519 key, never the signing input or GitHub binary', () => {
+  const identity = { build: 2026123102, sha, origin: portalOrigin, publicKey };
+  expect(workBotUpdateBuild(portalEnv)).toEqual(identity);
+  expect(portalUpdateBuild(portalEnv)).toEqual(identity);
+  expect(workBotUpdateManifest(identity, version, asset, new Date(legacy.date))).toEqual({
+    ...current, build: identity.build,
+  });
+  expect(workBotUpdateBuild({ ...release, WORKBOT_PUBLIC_ACCOUNT_ORIGIN: portalOrigin })).toEqual(run);
+});
+
+test('portal configuration cannot silently fall back to the unsigned GitHub channel', () => {
+  const wrongKey = generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  for (const key of [undefined, '', 'not a key', publicKey.trimEnd() + '\n', publicKey.slice(0, -1), wrongKey]) {
+    expect(() => portalUpdateBuild({ ...portalEnv, WORKBOT_UPDATE_PUBLIC_KEY: key })).toThrow();
+  }
+  for (const origin of [undefined, '', 'http://portal.workbot.dev', 'https://localhost', portalOrigin + '/bad',
+    'https://portal.workbot.dev:444/workbot']) {
+    expect(() => portalUpdateBuild({ ...portalEnv, WORKBOT_PUBLIC_ACCOUNT_ORIGIN: origin })).toThrow();
+  }
+  for (const build of [undefined, '', '145', '2026123101']) {
+    expect(() => portalUpdateBuild({ ...portalEnv, WORKBOT_UPDATE_RUN: build })).toThrow();
+  }
 });
 
 test('rejects malformed or partial build identities', () => {
@@ -124,7 +154,34 @@ test('an older or equal build cannot replace a different commit on Pages', () =>
   }
 });
 
-test('only the official Windows build opts in and the verified release publishes the notice', () => {
+test('the portal builds separately on main and same-repository PRs, and only main uploads the staging files', () => {
+  const { windows, publish, 'portal-windows': portal } = parse(readFileSync('.github/workflows/workbot-web.yml', 'utf8')).jobs;
+  expect(portal.if).toContain("github.repository == 'HIHU-COCO/WorkBot'");
+  expect(portal.if).toContain("github.ref == 'refs/heads/main'");
+  expect(portal.if).toContain("github.event_name == 'push' || github.event_name == 'workflow_dispatch'");
+  expect(portal.if).toContain("github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository");
+  expect(portal.env).toBeUndefined();
+  expect(portal.needs).toBeUndefined();
+  const scoped = portal.steps.filter((step: { env?: unknown }) => step.env);
+  expect(scoped).toHaveLength(1);
+  const [build] = scoped;
+  expect(build.env.WORKBOT_UPDATE_PUBLIC_KEY).toBe('${{ vars.WORKBOT_UPDATE_PUBLIC_KEY }}');
+  expect(build.env.WORKBOT_PUBLIC_ACCOUNT_ORIGIN).toBe('${{ vars.WORKBOT_PUBLIC_ACCOUNT_ORIGIN }}');
+  expect(build.env.WORKBOT_UPDATE_RUN).toBe('${{ github.run_id }}');
+  expect(build.run).toMatch(/--check-portal[\s\S]*npm run dist:win -- --publish never[\s\S]*verify-workbot-account-package\.mjs/);
+  expect(build.run).toMatch(/Copy-Item[\s\S]*node scripts\/workbot-update-build\.mjs --portal/);
+  const upload = portal.steps.find((s: { uses?: string }) => s.uses === 'actions/upload-artifact@v4');
+  expect(upload.if).toBe("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'");
+  expect(upload.with.name).toBe('portal-windows-installer');
+  expect(upload.with.path.trim().split('\n')).toEqual(['WorkBot-Setup-x64.exe', 'workbot-update.json']);
+  expect(JSON.stringify(portal)).not.toMatch(/gh release|gh-pages|secrets\./);
+  expect(publish.needs).toEqual(['verify', 'windows']);
+  expect(JSON.stringify([windows, publish])).not.toMatch(/portal-windows-installer|WORKBOT_UPDATE_PUBLIC_KEY/);
+  expect(publish.steps.some((s: { with?: Record<string, string> }) =>
+    s.with?.['sparse-checkout']?.includes('/scripts/workbot-account-origin.mjs'))).toBe(true);
+});
+
+test('only the official GitHub Windows build opts into the verified Pages notice', () => {
   const { windows, publish } = parse(readFileSync('.github/workflows/workbot-web.yml', 'utf8')).jobs;
   const build = windows.steps.find((s: { run?: string }) => s.run?.includes('npm run dist:win'));
   expect(build.env.WORKBOT_UPDATE_RUN).toContain(publish.if);

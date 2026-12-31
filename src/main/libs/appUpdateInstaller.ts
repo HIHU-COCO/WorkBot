@@ -9,6 +9,7 @@ import { pipeline } from 'stream/promises';
 import {
   APP_UPDATE_ELEVATION_DECLINED_ERROR,
   APP_UPDATE_FILE_INVALID_ERROR,
+  APP_UPDATE_MANUAL_REQUIRED_ERROR,
   AppUpdateInstallStage,
   type AppUpdateSource,
   type WorkBotUpdateAsset,
@@ -312,6 +313,8 @@ export async function downloadUpdate(
 }
 
 export interface InstallUpdateOptions {
+  /** A WorkBot release must be reverified while read-locked through process launch. */
+  workBotSha256?: string;
   /** Windows only: forward /NoDefenderExclusion to the installer (enterprise opt-out). */
   noDefenderExclusion?: boolean;
   /** Optional callback invoked as the platform installer advances through stages. */
@@ -967,6 +970,10 @@ export const WINDOWS_UAC_DECLINED_EXIT_CODE = 1223;
  */
 const WINDOWS_INSTALLER_LAUNCH_TIMEOUT_MS = 300_000;
 const WINDOWS_INSTALLER_PATH_ENV = 'LOBSTERAI_UPDATE_INSTALLER_PATH';
+// electron-builder's NSIS APP_GUID for the public com.hihucoco.workbot appId.
+const WORKBOT_REGISTRY_PATH = 'Software\\c6abb6ee-cd07-545d-87c4-c27401ed3c9b';
+const WORKBOT_MANUAL_INSTALL_EXIT = 41;
+const WORKBOT_INVALID_FILE_EXIT = 42;
 
 export interface WindowsPowerShellCandidateOptions {
   systemRoot: string;
@@ -1066,22 +1073,44 @@ export function resolveWindowsPowerShellPath(
  */
 export function buildWindowsInstallerLaunchScript(
   extraArgs: readonly string[] = [],
+  verifiedWorkBot = false,
 ): string {
   const argumentList = [...WINDOWS_UPDATE_INSTALL_ARGS, ...extraArgs]
     .map(arg => `'${arg}'`)
     .join(',');
+  // The assisted NSIS updater reuses the registered location only when a
+  // single scope exists. Never upgrade an unrelated copy from a portable app.
+  const preflight = verifiedWorkBot
+    ? `$exe = $env:WORKBOT_CURRENT_EXECUTABLE; ` +
+      `$root = [System.IO.Path]::GetDirectoryName($exe); ` +
+      `$userPath = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\\${WORKBOT_REGISTRY_PATH}', 'InstallLocation', ''); ` +
+      `$machinePath = [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\\${WORKBOT_REGISTRY_PATH}', 'InstallLocation', ''); ` +
+      `if ($userPath -and $machinePath) { exit ${WORKBOT_MANUAL_INSTALL_EXIT} }; ` +
+      `$registered = if ($userPath) { $userPath } else { $machinePath }; ` +
+      `if ([string]::IsNullOrWhiteSpace($registered) -or ` +
+      `[System.IO.Path]::GetFileName($exe) -ine 'WorkBot.exe' -or ` +
+      `$registered.TrimEnd([char]92) -ine $root -or ` +
+      `-not [System.IO.File]::Exists([System.IO.Path]::Combine($root, 'Uninstall WorkBot.exe')) -or ` +
+      `-not [System.IO.File]::Exists([System.IO.Path]::Combine($root, 'resources', 'app.asar'))) ` +
+      `{ exit ${WORKBOT_MANUAL_INSTALL_EXIT} }; ` +
+      `$locked = [System.IO.File]::Open($installer, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read); ` +
+      `$sha = [System.Security.Cryptography.SHA256]::Create(); ` +
+      `$actual = [System.BitConverter]::ToString($sha.ComputeHash($locked)).Replace('-', ''); ` +
+      `if ($actual -ine $env:WORKBOT_INSTALLER_SHA256) { exit ${WORKBOT_INVALID_FILE_EXIT} }; `
+    : '';
   return (
     `$ErrorActionPreference = 'Stop'; ` +
     `$installer = $env:${WINDOWS_INSTALLER_PATH_ENV}; ` +
     `if ([string]::IsNullOrWhiteSpace($installer)) { ` +
     `[Console]::Error.WriteLine('Installer path is missing'); exit 1 }; ` +
-    `try { Start-Process -FilePath $installer -ArgumentList ${argumentList} } ` +
+    `try { ${preflight}Start-Process -FilePath $installer -ArgumentList ${argumentList} } ` +
     `catch { ` +
     `$native = $_.Exception.NativeErrorCode; ` +
     `if ($null -eq $native -and $_.Exception.InnerException) { $native = $_.Exception.InnerException.NativeErrorCode }; ` +
     `[Console]::Error.WriteLine($_.Exception.Message); ` +
     `if ($native -eq ${WINDOWS_UAC_DECLINED_EXIT_CODE}) { exit ${WINDOWS_UAC_DECLINED_EXIT_CODE} }; ` +
-    `exit 1 }`
+    `exit 1 }` +
+    (verifiedWorkBot ? ' finally { if ($sha) { $sha.Dispose() }; if ($locked) { $locked.Dispose() } }' : '')
   );
 }
 
@@ -1139,12 +1168,17 @@ async function installWindowsNsis(
   // kill.
   console.log(`[AppUpdate] Launching Windows installer in update mode: ${exePath}`);
   options?.onStageChange?.(AppUpdateInstallStage.Installing);
-  const extraArgs = options?.noDefenderExclusion === true
+  const digest = options?.workBotSha256;
+  const verifiedWorkBot = digest !== undefined;
+  if (verifiedWorkBot && !/^[a-f0-9]{64}$/.test(digest)) throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+  const extraArgs = verifiedWorkBot || options?.noDefenderExclusion === true
     ? [WINDOWS_NO_DEFENDER_EXCLUSION_ARG]
     : [];
   const powerShellPath = resolveWindowsPowerShellPath();
   if (powerShellPath) {
     console.log(`[AppUpdate] Using trusted Windows PowerShell: ${powerShellPath}`);
+  } else if (verifiedWorkBot) {
+    throw new Error(APP_UPDATE_MANUAL_REQUIRED_ERROR);
   } else {
     console.warn('[AppUpdate] Trusted Windows PowerShell unavailable; using wizard fallback');
   }
@@ -1155,12 +1189,16 @@ async function installWindowsNsis(
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          buildWindowsInstallerLaunchScript(extraArgs),
+          buildWindowsInstallerLaunchScript(extraArgs, verifiedWorkBot),
         ],
         WINDOWS_INSTALLER_LAUNCH_TIMEOUT_MS,
         {
           ...process.env,
           [WINDOWS_INSTALLER_PATH_ENV]: exePath,
+          ...(verifiedWorkBot ? {
+            WORKBOT_INSTALLER_SHA256: digest,
+            WORKBOT_CURRENT_EXECUTABLE: process.execPath,
+          } : {}),
         },
       )
     : {
@@ -1182,6 +1220,13 @@ async function installWindowsNsis(
     // it would immediately raise a second elevation prompt.
     console.warn('[AppUpdate] update install declined at the UAC prompt');
     throw new Error(APP_UPDATE_ELEVATION_DECLINED_ERROR);
+  }
+
+  if (verifiedWorkBot) {
+    // The wizard fallback cannot keep the file locked during validation.
+    console.error('[AppUpdate] WorkBot preflight or launch failed, code:', launch.code);
+    throw new Error(launch.code === WORKBOT_INVALID_FILE_EXIT
+      ? APP_UPDATE_FILE_INVALID_ERROR : APP_UPDATE_MANUAL_REQUIRED_ERROR);
   }
 
   // PowerShell unavailable or blocked (policy, security software): fall back

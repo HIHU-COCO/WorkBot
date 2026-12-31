@@ -54,6 +54,9 @@ export const APP_UPDATE_URL_UNTRUSTED_ERROR = 'update-url-untrusted';
 /** Stable marker returned when cached installer bytes fail hash validation. */
 export const APP_UPDATE_FILE_INVALID_ERROR = 'update-file-invalid';
 
+/** The running WorkBot installation cannot be safely upgraded in place. */
+export const APP_UPDATE_MANUAL_REQUIRED_ERROR = 'update-manual-required';
+
 export const APP_UPDATE_GRAY_UNAVAILABLE_ERROR = 'update-gray-unavailable';
 
 export const AppUpdateChannel = { Gray: 'gray' } as const;
@@ -82,6 +85,8 @@ export interface WorkBotUpdateAsset {
   sha: string;
   sha256: string;
   bytes: number;
+  /** Only present for the signed first-party channel. */
+  portalVersion?: string;
 }
 
 export interface AppUpdateInfo {
