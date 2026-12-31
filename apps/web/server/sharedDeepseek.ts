@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type { Model } from './actions.ts';
 import { limiter } from './security.ts';
-import { digest, RequestError } from './store.ts';
+import { digest, RequestError, type Store } from './store.ts';
 
 const profileUrl = 'https://lobsterai-server.youdao.com/api/user/profile';
 const deepseek = 'deepseek-v4.1-flash';
@@ -84,8 +84,13 @@ async function readText(response: Response, limit: number) {
   return data;
 }
 
-// Only the production desktop identity service sees the access token. A web session
-// cookie or an ID supplied in the completion request is never proof of identity.
+// The two issuers must never see each other's credentials or share rate-limit keys.
+function workBotOwner(store: Pick<Store, 'owner'> | undefined, session: string) {
+  const id = store?.owner(session);
+  if (!id) throw new RequestError('unauthorized', 401);
+  return 'workbot:' + id;
+}
+
 async function authenticate(fetcher: typeof fetch, authorization: string, signal: AbortSignal) {
   const response = await fetcher(profileUrl, {
     method: 'GET', headers: { Authorization: authorization }, redirect: 'error',
@@ -148,7 +153,7 @@ async function reply(response: Response, res: ServerResponse, stream: boolean, k
 export function createSharedDeepseekHandler(
   model: Model,
   fetcher: typeof fetch = fetch,
-  { allowHttpUpstream = false } = {},
+  { allowHttpUpstream = false, store }: { allowHttpUpstream?: boolean; store?: Pick<Store, 'owner'> } = {},
 ) {
   const { name, endpoint, key } = model;
   const url = URL.parse(endpoint);
@@ -159,8 +164,10 @@ export function createSharedDeepseekHandler(
   const active = new Map<string, number>();
   let inFlight = 0;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const authorization = req.headers.authorization;
-    if (!authorization || !/^Bearer [\w.~+/-]+=*$/i.test(authorization))
+    // Node can silently discard duplicate Authorization headers in req.headers.
+    const { authorization = [], 'x-workbot-session': sessions = [] } = req.headersDistinct;
+    if (authorization.length + sessions.length !== 1 ||
+      (sessions.length ? !/^[\w-]{43}$/.test(sessions[0]) : !/^Bearer [\w.~+/-]+=*$/i.test(authorization[0])))
       throw new RequestError('unauthorized', 401);
     if (inFlight >= 32) throw new RequestError('busy', 429);
     limit('global', 300);
@@ -170,7 +177,9 @@ export function createSharedDeepseekHandler(
     res.once('close', cancel);
     try {
       const body = await readChat(req);
-      const owner = await authenticate(fetcher, authorization, controller.signal);
+      const owner = sessions.length
+        ? workBotOwner(store, sessions[0])
+        : await authenticate(fetcher, authorization[0], controller.signal);
       limit(owner, 30);
       const count = active.get(owner) || 0;
       if (count >= 2) throw new RequestError('busy', 429);

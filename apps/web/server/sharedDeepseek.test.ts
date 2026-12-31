@@ -1,9 +1,9 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
 
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { createSharedDeepseekHandler } from './sharedDeepseek.ts';
-import { RequestError } from './store.ts';
+import { RequestError, type Store } from './store.ts';
 
 const model = { name: 'deepseek-v4.1-flash', endpoint: 'https://model.test/v1/chat/completions', key: 'fixture-gateway-key' };
 const profile = 'https://lobsterai-server.youdao.com/api/user/profile';
@@ -17,8 +17,8 @@ afterEach(() => {
   server?.closeAllConnections();
 });
 
-async function serve(fetcher: typeof fetch) {
-  const handle = createSharedDeepseekHandler(model, fetcher);
+async function serve(fetcher: typeof fetch, store?: Pick<Store, 'owner'>) {
+  const handle = createSharedDeepseekHandler(model, fetcher, { store });
   server = createServer((req, res) => {
     handle(req, res).catch(error => {
       if (res.headersSent) return res.destroy();
@@ -29,14 +29,50 @@ async function serve(fetcher: typeof fetch) {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (!address || typeof address === 'string') throw Error('missing port');
-  return (body: object = chat, authorization = bearer, signal?: AbortSignal) =>
+  return (body: object = chat, auth: string | Record<string, string> = bearer, signal?: AbortSignal) =>
     fetch('http://127.0.0.1:' + address.port + '/api/workbot/v1/chat/completions', {
       method: 'POST',
-      headers: { authorization, 'content-type': 'application/json', cookie: 'wb_session=untrusted', 'x-api-key': 'client-supplied' },
+      headers: {
+        'content-type': 'application/json',
+        ...(typeof auth === 'string' ? { authorization: auth, cookie: 'wb_session=untrusted', 'x-api-key': 'client-supplied' } : auth),
+      },
       body: JSON.stringify(body),
       signal,
     });
 }
+
+test('rejects duplicate credentials even when Node would discard the second value', async () => {
+  const mock = vi.fn<typeof fetch>();
+  const owner = vi.fn(() => 8);
+  await serve(mock, { owner });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw Error('missing port');
+  for (const [header, value] of [['Authorization', bearer], ['X-WorkBot-Session', 'a'.repeat(43)]]) {
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      request({
+        host: '127.0.0.1', port: address.port, method: 'POST',
+        headers: { 'Content-Type': 'application/json', [header]: [value, value] },
+      }, res => {
+        res.resume();
+        resolve(res.statusCode);
+      }).on('error', reject).end(JSON.stringify(chat));
+    });
+    expect(status).toBe(401);
+  }
+  expect(owner).not.toHaveBeenCalled();
+  expect(mock).not.toHaveBeenCalled();
+});
+
+test('limits each WorkBot user across sessions without sharing the legacy issuer quota', async () => {
+  const mock = vi.fn<typeof fetch>(async url => url === profile ? account() : Response.json({ choices }));
+  const send = await serve(mock, { owner: session => session.startsWith('c') ? 9 : 8 });
+  const local = (value: string) => send(chat, { 'X-WorkBot-Session': value.repeat(43) });
+  for (let i = 0; i < 30; i++) expect((await local('a')).status).toBe(200);
+  expect((await local('b')).status).toBe(429);
+  expect((await local('c')).status).toBe(200);
+  expect(mock.mock.calls.every(([url]) => url === model.endpoint)).toBe(true);
+  expect((await send()).status).toBe(200);
+});
 
 test('requires a live desktop profile, not a website cookie or a self-reported identity', async () => {
   const mock = vi.fn<typeof fetch>()

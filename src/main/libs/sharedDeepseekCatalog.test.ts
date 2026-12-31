@@ -6,9 +6,12 @@ import type { SqliteStore } from '../sqliteStore';
 import {
   clearServerModelMetadata,
   evaluateServerModelRunGate,
+  getAllServerModelMetadata,
+  getServerModelMetadata,
   resolveRawApiConfig,
   setAuthTokensGetter,
   setServerBaseUrlGetter,
+  setSharedDeepseekAccessGetter,
   setStoreGetter,
   updateServerModelMetadataFromResponse,
 } from './claudeSettings';
@@ -26,6 +29,7 @@ const reserved = { modelId: SHARED_DEEPSEEK_MODEL_ID, apiFormat: 'anthropic' };
 
 beforeEach(() => {
   clearServerModelMetadata();
+  setSharedDeepseekAccessGetter(null);
   setAuthTokensGetter(() => ({ accessToken: 'fixture', refreshToken: 'fixture' }));
   setServerBaseUrlGetter(() => 'https://account.test');
   vi.mocked(getModelAuthProxyUrl).mockReturnValue('http://127.0.0.1:1234');
@@ -53,6 +57,52 @@ describe('shared DeepSeek catalog', () => {
   test('filters stale or impersonated shared models when the endpoint is unavailable', () => {
     expect(withSharedDeepseek([plan, reserved, { modelId: ' ' + reserved.modelId }], false)).toEqual([plan]);
     expect(withSharedDeepseek([], false)).toEqual([]);
+  });
+
+  test('resolves verified WorkBot sessions solely through the local gateway, then revokes cached access', () => {
+    const legacyTokens = vi.fn(() => null);
+    const legacyOrigin = vi.fn(() => 'https://legacy.test');
+    setAuthTokensGetter(legacyTokens);
+    setServerBaseUrlGetter(legacyOrigin);
+    setStoreGetter(() => ({ get: () => undefined }) as unknown as SqliteStore);
+    let active = true;
+    setSharedDeepseekAccessGetter(() => active);
+    expect(resolveRawApiConfig().config).toBeNull();
+    updateServerModelMetadataFromResponse(withSharedDeepseek([], true));
+
+    expect(resolveRawApiConfig().config).toMatchObject({
+      model: SHARED_DEEPSEEK_MODEL_ID, apiKey: PROXY_TOKEN_PLACEHOLDER,
+      baseURL: 'http://127.0.0.1:1234/v1/lobsterai-server',
+    });
+    expect(getAllServerModelMetadata().map(m => m.modelId)).toEqual([SHARED_DEEPSEEK_MODEL_ID]);
+    expect(evaluateServerModelRunGate(SHARED_DEEPSEEK_MODEL_ID).allowed).toBe(true);
+    vi.mocked(getModelAuthProxyUrl).mockReturnValueOnce(null);
+    expect(resolveRawApiConfig().config).toBeNull();
+
+    active = false;
+    expect(resolveRawApiConfig().config).toBeNull();
+    expect(getAllServerModelMetadata()).toEqual([]);
+    expect(getServerModelMetadata(SHARED_DEEPSEEK_MODEL_ID)).toBeNull();
+    expect(evaluateServerModelRunGate(SHARED_DEEPSEEK_MODEL_ID).allowed).toBe(false);
+    expect(legacyTokens).not.toHaveBeenCalled();
+    expect(legacyOrigin).not.toHaveBeenCalled();
+  });
+
+  test('the session gate overrides stale legacy credentials and cannot authorize paid plan models', () => {
+    setStoreGetter(() => ({ get: () => undefined }) as unknown as SqliteStore);
+    updateServerModelMetadataFromResponse(withSharedDeepseek([], true));
+    setSharedDeepseekAccessGetter(() => false);
+    expect(resolveRawApiConfig().config).toBeNull();
+
+    setSharedDeepseekAccessGetter(() => true);
+    updateServerModelMetadataFromResponse([reserved]);
+    expect(resolveRawApiConfig().config).toBeNull();
+    expect(getAllServerModelMetadata()).toEqual([]);
+    setAuthTokensGetter(() => null);
+    updateServerModelMetadataFromResponse(withSharedDeepseek([plan], true));
+    const model = { defaultModel: plan.modelId, defaultModelProvider: ProviderName.LobsteraiServer };
+    setStoreGetter(() => ({ get: () => ({ model }) }) as unknown as SqliteStore);
+    expect(resolveRawApiConfig().config).toBeNull();
   });
 
   test('uses the local IPC chat-completions route and the relay output budget', () => {

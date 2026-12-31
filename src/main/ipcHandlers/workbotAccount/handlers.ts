@@ -43,12 +43,13 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   async function refresh(grant: WorkBotGrant) {
     try {
       if (!client) throw new Error(Failure.Session);
+      const previousEndpoint = client.sharedEndpoint(grant);
       const user = await client.restore(grant);
       if (read()?.sealed !== grant.sealed) return unavailable(false);
       const first = !active(grant);
       verified = grant.sealed;
       schedule(grant);
-      if (first) deps.onVerified();
+      if (first || previousEndpoint !== client.sharedEndpoint(grant)) deps.onVerified();
       return { success: true, status: AuthSessionStatus.Authenticated, user, hasCredentials: true, enterpriseContext: null as null };
     } catch (err) {
       if (read()?.sealed !== grant.sealed) return unavailable(false);
@@ -98,6 +99,20 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
   });
   return {
     active, refresh, retire,
+    sharedEndpoint() {
+      const grant = read();
+      return grant && active(grant) && client ? client.sharedEndpoint(grant) : null;
+    },
+    async requestShared(endpoint: string, body: Uint8Array<ArrayBuffer>, signal: AbortSignal) {
+      const grant = read();
+      if (!grant || !active(grant) || !client) throw new Error(Failure.Unavailable);
+      const response = await client.requestShared(grant, endpoint, body, signal);
+      if (response.status === 401 && read()?.sealed === grant.sealed) {
+        retire();
+        deps.onExpired();
+      }
+      return response;
+    },
     logout(grant: WorkBotGrant) {
       retire();
       if (client) void client.logout(grant);

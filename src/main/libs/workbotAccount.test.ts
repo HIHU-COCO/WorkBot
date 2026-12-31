@@ -87,6 +87,51 @@ describe('WorkBot desktop account service', () => {
     expect(request.mock.calls[3][0]).toBe(site + '/api/logout');
     for (const [, options] of request.mock.calls) expect(options?.redirect).toBe('error');
   });
+  test('binds shared chat to the verified HTTPS issuer and current session only', async () => {
+    const origin = 'https://accounts.workbot.test';
+    const endpoint = origin + '/api/workbot/v1/chat/completions';
+    const signal = new AbortController().signal;
+    const body = new TextEncoder().encode('{}');
+    const cipher = mockCipher();
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response())
+      .mockResolvedValueOnce(Response.json({ user: profile, sharedDeepseek: true }))
+      .mockResolvedValueOnce(Response.json({ choices: [] }))
+      .mockResolvedValueOnce(Response.json({ user: profile, sharedDeepseek: true }))
+      .mockResolvedValueOnce(Response.json({ user: profile }))
+      .mockResolvedValueOnce(Response.json({ ok: true }));
+    const client = new WorkBotAccount(origin, cipher, request);
+    const { grant } = await client.signIn(input, signal);
+    expect(client.sharedEndpoint(grant)).toBe(endpoint);
+    expect(client.sharedEndpoint({ ...grant, expires: 1 })).toBeNull();
+    expect(client.sharedEndpoint({ ...grant, sealed: 'other' })).toBeNull();
+    for (const target of [endpoint + '?redirect', endpoint.replace('accounts.', 'other.')]) {
+      await expect(client.requestShared(grant, target, body, signal)).rejects.toThrow();
+    }
+    await client.requestShared(grant, endpoint, body, signal);
+    expect(request.mock.calls[2]).toEqual([endpoint, {
+      method: 'POST', redirect: 'error', credentials: 'omit', body, signal,
+      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': cookie },
+    }]);
+    const restarted = new WorkBotAccount(origin, cipher, request);
+    expect(restarted.sharedEndpoint(grant)).toBeNull();
+    await restarted.restore(grant);
+    expect(restarted.sharedEndpoint(grant)).toBe(endpoint);
+    await restarted.restore(grant);
+    expect(restarted.sharedEndpoint(grant)).toBeNull();
+    await client.logout(grant);
+    await expect(client.requestShared(grant, endpoint, body, signal)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(6);
+  });
+  test.each([[site, true], ['https://workbot.test', undefined], ['https://workbot.test', 'true']] as const)(
+    'requires an explicit capability over HTTPS at %s (%s)', async (origin, sharedDeepseek) => {
+      const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response())
+        .mockResolvedValueOnce(Response.json({ user: profile, sharedDeepseek }));
+      const client = new WorkBotAccount(origin, mockCipher(), request);
+      const { grant } = await client.signIn(input, new AbortController().signal);
+      expect(client.sharedEndpoint(grant)).toBeNull();
+    },
+  );
   test('never presents a session from a different server or a modified expiry', async () => {
     const cipher = mockCipher();
     const request = vi.fn<typeof fetch>().mockResolvedValueOnce(response()).mockResolvedValueOnce(Response.json({ user: profile }));
