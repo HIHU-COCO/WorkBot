@@ -58,6 +58,9 @@ import {
 import { sharedDeepseekThinkingConfig } from './sharedDeepseekCatalog';
 
 const PROXY_BIND_HOST = '127.0.0.1';
+// Match the JSON body cap in apps/web/server/sharedDeepseek.ts. The DSH
+// token budget alone cannot account for inline base64 images on the wire.
+const SHARED_CHAT_MAX_BYTES = 4 * 1024 * 1024;
 const DSH_EXTERNAL_SESSION_HEADER = 'x-lobsterai-dsh-session';
 const LOBSTER_SESSION_HEADER = 'x-lobsterai-session';
 const EXTERNAL_USER_MESSAGE_HEADER = 'x-lobsterai-external-user-message';
@@ -1208,8 +1211,16 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
         return;
       }
       upstreamBody = Buffer.from(JSON.stringify(parsedBody));
-    } else if (shouldHydrateGeminiChatCompletionsBody(effectiveReqUrl)) {
+    } else if (!shared && shouldHydrateGeminiChatCompletionsBody(effectiveReqUrl)) {
       upstreamBody = hydrateGeminiChatCompletionsBody(body);
+    }
+    if (shared && upstreamBody.length > SHARED_CHAT_MAX_BYTES) {
+      upstreamBody = fitSharedToolImages(parsedBody, upstreamBody, SHARED_CHAT_MAX_BYTES);
+      if (upstreamBody.length > SHARED_CHAT_MAX_BYTES) {
+        res.writeHead(413, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: { message: '共享模型请求超过 4 MiB，请缩小图片或分批发送。' } }));
+        return;
+      }
     }
 
     // Build upstream URL: serverBaseUrl + request path
@@ -1222,17 +1233,28 @@ async function handleRequest(req: http.IncomingMessage, res: http.ServerResponse
 
     const clientVersion = clientVersionGetter?.() ?? '';
     if (!await waitForDispatch()) return;
-    let result = await forwardRequest(
+    const send = (payload: Buffer) => forwardRequest(
       upstreamUrl,
       req.method || 'POST',
       tokens?.accessToken,
-      upstreamBody,
+      payload,
       req.headers,
       clientVersion,
       requestTrace.traceparent,
       requestModel,
       signal,
     );
+    let result = await send(upstreamBody);
+    // A reverse proxy can enforce a smaller limit. Retry only a rejected
+    // request, at most once, and only when we can actually shrink it.
+    if (shared && result.status === 413 && !result.isStream) {
+      const smaller = fitSharedToolImages(parsedBody, upstreamBody, 0);
+      if (smaller.length < upstreamBody.length) {
+        if (!await waitForDispatch()) return;
+        upstreamBody = smaller;
+        result = await send(upstreamBody);
+      }
+    }
     if (!isProxySessionKeyCurrent(requestSessionKey, sessionKeyGetter)) {
       cancelUpstreamResult(result);
       writeAuthSessionChanged(res);
@@ -1400,6 +1422,40 @@ type ParsedProxySSEPacket = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+// pi-ai forwards tool images in a synthetic user message immediately after
+// the tool results. Only edit that exact envelope in the transient parsed
+// request. Keep user inputs, tool call IDs, tool text and the newest image.
+function fitSharedToolImages(payload: unknown, body: Buffer, budget: number): Buffer {
+  if (!isRecord(payload) || !Array.isArray(payload.messages)) return body;
+  const images: { parts: unknown[]; index: number; size: number }[] = [];
+  const messages = payload.messages;
+  for (let i = 1; i < messages.length; i++) {
+    const { role, content } = messages[i] ?? {};
+    if (role !== 'user' || !Array.isArray(content) ||
+        content[0]?.type !== 'text' || content[0].text !== 'Attached image(s) from tool result:') continue;
+    const prev = messages[i - 1];
+    if (prev?.role !== 'tool' && !(prev?.role === 'assistant' && prev.content === 'I have processed the tool results.'
+        && messages[i - 2]?.role === 'tool')) continue;
+    for (let j = 1; j < content.length; j++) {
+      const part = content[j];
+      const url = part?.image_url?.url;
+      if (part?.type === 'image_url' && typeof url === 'string' && url.startsWith('data:image/')) {
+        images.push({ parts: content, index: j, size: Buffer.byteLength(JSON.stringify(part)) });
+      }
+    }
+  }
+  const placeholder = { type: 'text', text: '[Earlier tool image omitted for request size. Read the file again if needed.]' };
+  const cost = Buffer.byteLength(JSON.stringify(placeholder));
+  let bytes = body.length;
+  for (let i = 0; i < images.length - 1 && bytes > budget; i++) {
+    const { parts, index, size } = images[i];
+    if (size <= cost) continue;
+    parts[index] = placeholder;
+    bytes -= size - cost;
+  }
+  return bytes < body.length ? Buffer.from(JSON.stringify(payload)) : body;
 }
 
 // The WorkBot relay accepts native DeepSeek fields, not the plan server's

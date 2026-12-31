@@ -23,6 +23,21 @@ const body = JSON.stringify({
   tools: [{ type: 'function', function: { name: 'read' } }],
 });
 
+function imageHistory(count: number, bytes: number) {
+  const image = (id: string) => ({
+    type: 'image_url', image_url: { url: 'data:image/png;base64,' + id + 'A'.repeat(bytes) },
+  });
+  const messages: unknown[] = [{ role: 'user', content: [{ type: 'text', text: '保留原图' }, image('user')] }];
+  for (let i = 0; i < count; i++) {
+    messages.push(
+      { role: 'assistant', tool_calls: [{ id: 'call' + i, type: 'function', function: { name: 'read_image', arguments: '{}' } }] },
+      { role: 'tool', tool_call_id: 'call' + i, content: 'screenshot ' + i },
+      { role: 'user', content: [{ type: 'text', text: 'Attached image(s) from tool result:' }, image('tool' + i)] },
+    );
+  }
+  return { ...JSON.parse(body), messages };
+}
+
 function configure(options: Partial<OpenClawTokenProxyConfig> = {}) {
   const config = {
     getAuthTokens: () => ({ accessToken: 'current', refreshToken: 'never-send' }),
@@ -44,6 +59,81 @@ function configure(options: Partial<OpenClawTokenProxyConfig> = {}) {
 afterEach(() => {
   stopOpenClawTokenProxy();
   vi.mocked(net.fetch).mockReset();
+});
+
+test('fits seven tool screenshots inside the 4 MiB relay limit without stripping user images or tool pairs', async () => {
+  const relay = vi.fn(async (_url: string, bytes: Uint8Array) => new Response('ok', {
+    status: bytes.byteLength <= 4 * 1024 * 1024 ? 200 : 413,
+  }));
+  configure({ getAuthTokens: () => null, requestWorkBotShared: relay });
+  const history = imageHistory(7, 750_000);
+  const request = JSON.stringify({ ...history, lobsterai_options: { version: 1, thinking: { level: 'high' } } });
+  const response = await dispatchModelGatewayRequest(chat, { body: request });
+  expect(response.status).toBe(200);
+  expect(relay).toHaveBeenCalledOnce();
+  const wire = Buffer.from(relay.mock.calls[0][1]).toString();
+  const sent = JSON.parse(wire);
+  expect(sent.reasoning_effort).toBe('high');
+  expect(sent.messages[0]).toEqual(history.messages[0]);
+  expect(sent.messages.at(-1)).toEqual(history.messages.at(-1));
+  expect(sent.messages).toHaveLength(history.messages.length);
+  expect(sent.tools).toEqual(history.tools);
+  expect(wire.includes('base64,tool0')).toBe(false);
+  expect(wire.includes('base64,tool3')).toBe(true);
+  for (let i = 1; i < history.messages.length; i += 3) {
+    expect(sent.messages.slice(i, i + 2)).toEqual(history.messages.slice(i, i + 2));
+  }
+});
+
+test('does not discard a large user attachment to get under the byte limit', async () => {
+  configure();
+  const request = JSON.stringify(imageHistory(0, 4 * 1024 * 1024));
+  const response = await dispatchModelGatewayRequest(chat, { body: request });
+  expect(response.status).toBe(413);
+  expect(await response.text()).toContain('4 MiB');
+  expect(net.fetch).not.toHaveBeenCalled();
+});
+
+test('uses the smaller request after a 413 without replaying a rejected session', async () => {
+  let session = 'first';
+  configure({ getSessionKey: () => session });
+  const relay = vi.mocked(net.fetch)
+    .mockResolvedValueOnce(new Response('too large', { status: 413 }))
+    .mockResolvedValueOnce(new Response('ok'))
+    .mockImplementationOnce(async () => {
+      session = 'second';
+      return new Response('too large', { status: 413 });
+    });
+  const request = JSON.stringify(imageHistory(2, 5000));
+  expect(await (await dispatchModelGatewayRequest(chat, { body: request })).text()).toBe('ok');
+  expect((await dispatchModelGatewayRequest(chat, { body: request })).status).toBe(409);
+  expect(relay).toHaveBeenCalledTimes(3);
+});
+
+test('retries a smaller proxy 413 only once and only after reducing older tool images', async () => {
+  configure();
+  const relay = vi.mocked(net.fetch).mockImplementation(async () => new Response('nginx', { status: 413 }));
+  const request = JSON.stringify(imageHistory(3, 50_000));
+  const response = await dispatchModelGatewayRequest(chat, { body: request });
+  expect(response.status).toBe(413);
+  expect(relay).toHaveBeenCalledTimes(2);
+  const [first, retry] = relay.mock.calls.map(([, init]) => new TextDecoder().decode(init?.body as Uint8Array));
+  expect(first).toBe(request);
+  expect(retry.length).toBeLessThan(first.length);
+  expect(retry.includes('base64,user')).toBe(true);
+  expect(retry.includes('base64,tool2')).toBe(true);
+  expect(retry.includes('base64,tool0')).toBe(false);
+});
+
+test('does not repeat a 413 with only one tool image or a user image, or retry other errors', async () => {
+  configure();
+  const relay = vi.mocked(net.fetch);
+  for (const [status, count] of [[413, 0], [413, 1], [502, 3]]) {
+    relay.mockResolvedValueOnce(new Response('rejected', { status }));
+    const request = JSON.stringify(imageHistory(count, 5000));
+    expect((await dispatchModelGatewayRequest(chat, { body: request })).status).toBe(status);
+  }
+  expect(relay).toHaveBeenCalledTimes(3);
 });
 
 test.each([chat, '/llm/v1/lobsterai-server/chat/completions', '/v1/lobster/v1/chat/completions'])(
