@@ -22,13 +22,37 @@ describe('LobsterAI media generation in dsh', () => {
     expect(both).toContain(MediaGenerationTool.Image);
     expect(both).toContain(MediaGenerationTool.Video);
     expect(both).toContain('direct user request');
+    expect(both).toContain('Include narration only');
+    expect(both).toContain('8–12 Chinese characters');
+    expect(both).toContain('scenery alone or explicitly silent');
+    expect(both).toContain('Never promise music or sound effects');
     expect(both).not.toContain('watermark');
     const imageOnly = buildDshMediaTurnInstruction({ ...selection, videoPreference: MediaPreferenceMode.Off });
     expect(imageOnly).not.toContain(MediaGenerationTool.Video);
+    expect(imageOnly).not.toContain('narration');
     expect(imageOnly).toContain(WORKBOT_IMAGE_MODEL_ID);
     const disabled = buildDshMediaTurnInstruction({ ...selection, mode: MediaSelectionMode.None });
     expect(disabled).not.toContain(MediaGenerationTool.Image);
     expect(disabled).not.toContain(MediaGenerationTool.Video);
+  });
+
+  test('exposes spoken lines only on the WorkBot video tool and keeps the legacy audio field unchanged', async () => {
+    const submit = vi.fn().mockResolvedValue({ content: [] });
+    const desktop = createDshMediaGenerationProvider(submit, undefined, () => true);
+    const legacy = createDshMediaGenerationProvider(submit);
+    const properties = (provider: typeof desktop, tool: string) =>
+      provider.listDescriptors().find(desc => desc.name === tool)?.inputSchema.properties;
+    expect(properties(desktop, MediaGenerationTool.Video)).toMatchObject({ narration: { type: 'string' } });
+    expect(properties(desktop, MediaGenerationTool.Image)).not.toHaveProperty('narration');
+    expect(properties(legacy, MediaGenerationTool.Video)).not.toHaveProperty('narration');
+    expect(properties(legacy, MediaGenerationTool.Video)).toMatchObject({ audio: { type: 'boolean' } });
+    const args = { prompt: 'A lake', narration: '珍惜每一滴水' };
+    await expect(legacy.execute(MediaGenerationTool.Video, args, context)).rejects.toThrow('Narration');
+    await expect(desktop.execute(MediaGenerationTool.Image, args, context)).rejects.toThrow('Narration');
+    await expect(desktop.execute(MediaGenerationTool.Video, { ...args, action: MediaGenerationAction.List }, context)).rejects.toThrow('Narration');
+    await desktop.execute(MediaGenerationTool.Video, args, context);
+    expect(submit).toHaveBeenCalledOnce();
+    expect(submit.mock.calls[0][0].args).toEqual(args);
   });
 
   test('uses the bound conversation and native call ID, preserving the desktop response', async () => {

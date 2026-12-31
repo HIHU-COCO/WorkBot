@@ -89,6 +89,21 @@ describe('WorkBot media IPC', () => {
     expect(JSON.parse(String(options[1].body))).toEqual(input);
     expect(options[2]).toMatchObject({ method: 'POST', body: '{}' });
   });
+  test('validates video narration as text, counts code points and keeps speech out of the returned job', async () => {
+    const { invoke, request } = await fixture();
+    const video = { ...input, kind: MediaKind.Video, ratio: MediaRatio.Portrait };
+    const invalid = { ok: false, error: Failure.Invalid };
+    await expect(invoke(Ipc.Create, { ...input, narration: 'read' })).resolves.toEqual(invalid);
+    for (const narration of [false, {}, null, '  ', 'a\nb', 'a\t', 'a\u0085b', '\udfff', '🌊'.repeat(81)]) {
+      await expect(invoke(Ipc.Create, { ...video, narration })).resolves.toEqual(invalid);
+    }
+    expect(request).not.toHaveBeenCalled();
+    const line = '🌊'.repeat(80);
+    const videoJob = { ...job, kind: video.kind, ratio: video.ratio };
+    request.mockResolvedValueOnce(Response.json({ job: { ...videoJob, narration: line } }));
+    await expect(invoke(Ipc.Create, { ...video, narration: '  ' + line + '  ' })).resolves.toEqual({ ok: true, job: videoJob });
+    expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ ...video, narration: line });
+  });
   test('rejects malformed IDs, media combinations and oversized prompts before sending', async () => {
     const { invoke, request } = await fixture();
     const invalid = { ok: false, error: Failure.Invalid };

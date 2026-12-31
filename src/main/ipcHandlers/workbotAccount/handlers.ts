@@ -102,7 +102,7 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
     }
   });
   return {
-    active, refresh, retire,
+    active, refresh, retire, configured: client !== null,
     mediaSession() {
       const grant = read();
       if (!client || !grant || !active(grant)) return null;

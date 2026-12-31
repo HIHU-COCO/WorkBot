@@ -2586,6 +2586,7 @@ const getDshBootstrap = (): DshBootstrap => {
         createDshMediaGenerationProvider(
           request => getMcpRuntime().executeMediaGeneration(request),
           sessionId => dshBootstrap?.runtimeAdapter.getActiveTurnSignal(sessionId),
+          () => workBotSession?.configured === true,
         ),
         createDshSkillInstallProvider({
           manager: () => getSkillManager(),

@@ -140,6 +140,34 @@ test('strictly allowlists operations and rejects workflow, owner, invalid media 
   expect(remote).not.toHaveBeenCalled();
 });
 
+test('forwards only trimmed video narration and never includes it in returned job history', async () => {
+  const line = '🌊'.repeat(80);
+  const video = { ...input, kind: 'video', ratio: 'portrait' };
+  const videoJob = { ...job, kind: video.kind, ratio: video.ratio };
+  remote.mockResolvedValueOnce(Response.json({ job: { ...videoJob, narration: line } }))
+    .mockResolvedValueOnce(Response.json({ job: videoJob }));
+  expect(await (await send('', { ...video, narration: '  ' + line + '  ' })).json()).toEqual({ job: videoJob });
+  expect(JSON.parse(String(remote.mock.calls[0][1]?.body))).toEqual({ ...video, narration: line });
+  expect((await send('', video)).status).toBe(200);
+  expect(JSON.parse(String(remote.mock.calls[1][1]?.body))).toEqual(video);
+});
+
+test.each([
+  [null, {}, false, '', '  '],
+  ['a\nb', 'a\t', 'a\u0085b', '\udfff', '🌊'.repeat(81)],
+])('rejects invalid video narration before invoking the renderer', async (...invalid) => {
+  for (const narration of invalid) {
+    expect((await send('', { ...input, kind: 'video', ratio: 'landscape', narration })).status).toBe(400);
+  }
+  expect(remote).not.toHaveBeenCalled();
+});
+
+test('rejects speech on images and extra fields alongside a valid spoken line', async () => {
+  expect((await send('', { ...input, narration: 'Read this' })).status).toBe(400);
+  expect((await send('', { ...input, kind: 'video', ratio: 'landscape', narration: 'Read this', workflow: {} })).status).toBe(400);
+  expect(remote).not.toHaveBeenCalled();
+});
+
 test('rate limits submissions across sessions for one user while polling and other owners still work', async () => {
   remote.mockImplementation(async (_, init) => Response.json(init?.body ? { job } : list));
   const another = store.session(1, '');

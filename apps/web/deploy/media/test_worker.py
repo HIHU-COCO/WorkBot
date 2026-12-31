@@ -61,8 +61,8 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
     async def listing(self, owner=ALICE):
         return json.loads((await self.queue.listing(request(owner))).text)
 
-    async def wait_for_success(self, owner, job):
-        while self.queue.lookup(owner, job["id"])["status"] != "succeeded":
+    async def wait_for_status(self, owner, job, status="succeeded"):
+        while self.queue.lookup(owner, job["id"])["status"] != status:
             await asyncio.sleep(0)
 
     async def test_service_and_owner_credentials_are_required(self):
@@ -81,6 +81,48 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
                 await self.submit(**change)
         self.assertEqual((await self.listing())["jobs"], [])
         self.assertEqual((await self.submit(prompt="画" * 1200))["status"], "queued")
+
+    async def test_narration_only_accepts_short_video_text_without_controls(self):
+        with self.assertRaises(web.HTTPBadRequest):
+            await self.submit(narration="旁白")
+        for text in (None, 1, "", "  ", "🌅" * 81, "x\0y", "\tx", "x\n", "\x7fx",
+                     "\x85x", "x\x9f", "x\ud800", "\udfff"):
+            with self.subTest(text=text), self.assertRaises(web.HTTPBadRequest):
+                await self.submit(kind="video", ratio="portrait", narration=text)
+        text = "🌅" * 80
+        job = await self.submit(kind="video", ratio="portrait", narration=" " + text + " ")
+        self.assertEqual(self.queue.lookup(ALICE, job["id"])["narration"], text)
+
+    async def test_private_narration_is_erased_on_cancel_but_retries_still_match(self):
+        data = submission(kind="video", ratio="landscape")
+        job = await self.submit(**data, narration=" 早上好 ")
+        self.assertEqual(set(job), {"id", "kind", "ratio", "prompt", "status", "progress", "createdAt"})
+        self.assertEqual((await self.listing())["jobs"], [job])
+        self.assertEqual(await self.submit(**data, narration="早上好"), job)
+        cancelled = json.loads((await self.queue.cancel(request(key=job["id"]))).text)["job"]
+        self.assertEqual(cancelled, {**job, "status": "cancelled"})
+        self.assertIsNone(self.queue.lookup(ALICE, job["id"])["narration"])
+        self.queue.db.close()
+        self.queue = worker.Queue(self.root, TOKEN)
+        self.assertEqual(await self.submit(**data, narration="早上好"), cancelled)
+        with self.assertRaises(web.HTTPConflict):
+            await self.submit(**data, narration="晚上好")
+        with self.assertRaises(web.HTTPConflict):
+            await self.submit(**data)
+
+    async def test_migrates_existing_silent_jobs_and_preserves_their_request_ids(self):
+        data = submission(kind="video", ratio="portrait")
+        job = await self.submit(**data)
+        self.queue.db.execute("ALTER TABLE jobs DROP COLUMN narration")
+        self.queue.db.execute("ALTER TABLE jobs DROP COLUMN narration_tag")
+        self.queue.db.close()
+        self.queue = worker.Queue(self.root, TOKEN)
+        self.assertEqual(await self.submit(**data), job)
+        self.assertIsNone(self.queue.lookup(ALICE, job["id"])["narration"])
+        with self.assertRaises(web.HTTPConflict):
+            await self.submit(**data, narration="新增的台词")
+        self.queue.ready = (True, True)
+        await self.submit(kind="video", ratio="landscape", narration="新任务")
 
     async def test_idempotency_is_scoped_and_survives_cancellation(self):
         data = submission()
@@ -151,12 +193,12 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         consumer = asyncio.create_task(self.queue.consume())
         try:
             self.queue.wake.set()
-            await asyncio.wait_for(self.wait_for_success(BOB, image), 3)
+            await asyncio.wait_for(self.wait_for_status(BOB, image), 3)
             self.assertEqual(calls, [image["id"]])
             self.assertEqual(self.queue.lookup(ALICE, video["id"])["status"], "queued")
             self.queue.ready = (False, True)
             self.queue.wake.set()
-            await asyncio.wait_for(self.wait_for_success(ALICE, video), 3)
+            await asyncio.wait_for(self.wait_for_status(ALICE, video), 3)
             self.assertEqual(calls, [image["id"], video["id"]])
         finally:
             consumer.cancel()
@@ -205,7 +247,7 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(started.wait(), 3)
             self.assertEqual(self.queue.lookup(ALICE, first["id"])["progress"], 65)
             await self.queue.cancel(request(key=first["id"]))
-            await asyncio.wait_for(self.wait_for_success(BOB, second), 3)
+            await asyncio.wait_for(self.wait_for_status(BOB, second), 3)
             self.assertEqual(calls, [first["id"], second["id"]])
             self.assertEqual(self.queue.lookup(ALICE, first["id"])["status"], "cancelled")
             self.assertFalse(self.queue.result(first).exists())
@@ -240,6 +282,52 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(("/interrupt", {"prompt_id": "engine-job"}), calls)
         self.assertFalse(self.queue.result(job).exists())
 
+    async def test_recovered_narration_goes_only_to_mux_and_failed_speech_never_publishes(self):
+        first = submission(kind="video", ratio="portrait", narration=" 早安，世界 ")
+        second = submission(kind="video", ratio="landscape", narration="不可公开的错误内容")
+        good, bad = await self.submit(**first), await self.submit(**second)
+        self.queue.db.close()
+        self.queue = worker.Queue(self.root, TOKEN)
+        self.queue.ready = (False, True)
+        for job in (good, bad):
+            for index in range(1, workflow.VIDEO_FRAMES + 1):
+                (self.frames / f"wb_{job['id']}_{index:05d}_.png").touch()
+
+        self.queue.send = AsyncMock(return_value="engine-job")
+        self.queue.http = MagicMock()
+        socket = self.queue.http.ws_connect.return_value.__aenter__.return_value
+        socket.receive = AsyncMock(return_value=SimpleNamespace(
+            type=worker.WSMsgType.TEXT,
+            json=lambda: {"type": "execution_success", "data": {"prompt_id": "engine-job"}},
+        ))
+
+        def mux(pattern, destination, fps, frames, narration):
+            destination.write_bytes(b"video")
+            if narration == second["narration"]:
+                raise RuntimeError(narration)
+
+        with patch.object(worker, "mux_video", side_effect=mux) as encode, self.assertLogs(level="ERROR") as logs:
+            consumer = asyncio.create_task(self.queue.consume())
+            try:
+                self.queue.wake.set()
+                await asyncio.wait_for(self.wait_for_status(ALICE, bad, "failed"), 3)
+            finally:
+                consumer.cancel()
+                await asyncio.gather(consumer, return_exceptions=True)
+        self.assertEqual(encode.call_count, 2)
+        for call, job, data in zip(encode.call_args_list, (good, bad), (first, second)):
+            pattern = str(self.frames / f"wb_{job['id']}_%05d_.png")
+            self.assertEqual(call.args, (pattern, self.queue.result(job).with_suffix(".tmp"),
+                                         workflow.FPS, workflow.VIDEO_FRAMES, data["narration"].strip()))
+            self.assertIsNone(self.queue.lookup(ALICE, job["id"])["narration"])
+            self.assertNotIn(data["narration"].strip(), str(self.queue.send.await_args_list))
+            self.assertNotIn(data["narration"].strip(), str(logs.output))
+        self.assertEqual((await self.submit(**first))["status"], "succeeded")
+        self.assertEqual((await self.submit(**second))["status"], "failed")
+        self.assertEqual(self.queue.result(good).read_bytes(), b"video")
+        self.assertFalse(self.queue.result(bad).exists())
+        self.assertEqual(list(self.queue.out.glob("*.tmp")), [])
+
     async def test_codecs_strip_private_metadata_and_reject_incomplete_video(self):
         image = await self.submit()
         video = await self.submit(kind="video", ratio="portrait")
@@ -254,7 +342,7 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
                 if job is video and index == 1:
                     with self.assertRaises(ValueError):
                         self.queue.encode(job)
-            await asyncio.to_thread(self.queue.encode, job)
+            await asyncio.to_thread(self.queue.encode, self.queue.lookup(ALICE, job["id"]))
             output = self.queue.result(job).read_bytes()
             self.assertNotIn(b"private-render-data", output)
             if job is image:

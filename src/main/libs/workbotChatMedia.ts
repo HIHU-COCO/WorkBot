@@ -13,7 +13,7 @@ import {
 import { WorkBotMediaIpc as Ipc } from '../../shared/workbotMedia/constants';
 import { MediaGenerationAction as Action, MediaGenerationTool, type MediaSelectionState } from '../mediaGenerationPolicy';
 import type { MediaGenerationRequest, MediaGenerationResponse } from './hostBridgeTypes';
-import { mediaRequest, MediaRequestError, readMediaFile, readMediaJobs } from './workbotMedia';
+import { MediaRequestError, readMediaFile, readMediaJobs, workBotMediaInput } from './workbotMedia';
 
 interface ChatMediaDeps {
   request: MediaGenerationRequest;
@@ -68,7 +68,7 @@ function ratioFor(kind: MediaKind, args: Record<string, unknown>) {
 
 const allowedFields = new Set([
   'action', 'model', 'prompt', 'aspectRatio', 'size', 'resolution', 'imageSize', 'filename',
-  'n', 'durationSeconds', 'waitForResult', 'outputFormat', 'quality', 'audio',
+  'n', 'durationSeconds', 'waitForResult', 'outputFormat', 'quality', 'audio', 'narration',
 ]);
 
 async function saveResult(
@@ -153,7 +153,8 @@ export async function runWorkBotChatMedia(deps: ChatMediaDeps): Promise<MediaGen
     if (action === Action.List) {
       const catalog = await list();
       const available = image ? catalog.images : catalog.videos;
-      const formats = image ? 'square, landscape, portrait' : 'landscape, portrait; silent, about 3 seconds';
+      const formats = image ? 'square, landscape, portrait'
+        : 'landscape, portrait, about 3 seconds. Silent by default. Optional narration is one short spoken line, without music or effects';
       return { content: text(available ? selected + ': text only, one output, ' + formats + '.' : 'No available model.') };
     }
     if (!path.isAbsolute(deps.cwd) || /^[\\/]{2}/.test(deps.cwd)) throw new MediaRequestError(Failure.Invalid);
@@ -161,15 +162,14 @@ export async function runWorkBotChatMedia(deps: ChatMediaDeps): Promise<MediaGen
     if (!(await lstat(deps.cwd)).isDirectory()) throw new MediaRequestError(Failure.Invalid);
     check();
     if (action === Action.Generate) {
-      if (Object.keys(args).some(key => !allowedFields.has(key)) || (args.n !== undefined && args.n !== 1)
-          || (args.audio !== undefined && args.audio !== false)) {
+      if (Object.keys(args).some(key => !allowedFields.has(key)) || (args.n !== undefined && args.n !== 1)) {
         return failed('WorkBot supports one text-only output. Reference inputs and editing are unsupported. Do not retry.');
       }
-      const input = {
+      const input = workBotMediaInput({
         kind, ratio: ratioFor(kind, args), prompt: args.prompt,
+        audio: args.audio, narration: args.narration,
         requestId: nonce(sessionId, deps.turnId || context.toolCallId, kind),
-      };
-      mediaRequest(Ipc.Create, input);
+      });
       const result = await readMediaJobs(await session.request(Ipc.Create, input, signal), Ipc.Create, input);
       if (!('job' in result) || result.job.kind !== kind) throw new MediaRequestError();
       job = result.job;

@@ -49,6 +49,31 @@ async function fixture(video = false) {
 }
 
 describe('WorkBot media in a desktop conversation', () => {
+  test.each([undefined, true])('forwards a trimmed spoken line without audio flags (audio=%s)', async audio => {
+    const { deps, job, request } = await fixture(true);
+    const narration = '每一滴水都值得珍惜';
+    deps.request.args = { prompt: job.prompt, audio, narration: '  ' + narration + '  ', aspectRatio: '9:16' };
+    request.mockResolvedValueOnce(Response.json({ job })).mockResolvedValueOnce(data(true));
+    const result = await runWorkBotChatMedia(deps);
+    expect(result.details?.deliveryStatus).toBe(MediaDeliveryStatus.Saved);
+    expect(request.mock.calls[0][1]).toEqual({
+      kind: job.kind, ratio: job.ratio, prompt: job.prompt, requestId: expect.any(String), narration,
+    });
+    expect(JSON.stringify(result)).not.toContain(narration);
+  });
+  test('keeps videos silent by default and rejects conflicting audio and narration before creating jobs', async () => {
+    const { deps, job, request } = await fixture(true);
+    for (const patch of [{ audio: true }, { audio: false, narration: 'Listen' }, { audio: 'true', narration: 'Listen' },
+      { narration: '' }, { narration: '   ' }, { narration: null }, { narration: 'one\ntwo' }, { narration: '超'.repeat(81) }]) {
+      deps.request.args = { prompt: job.prompt, ...patch };
+      expect((await runWorkBotChatMedia(deps)).isError).toBe(true);
+    }
+    expect(request).not.toHaveBeenCalled();
+    deps.request.args = { prompt: job.prompt, aspectRatio: '9:16' };
+    request.mockResolvedValueOnce(Response.json({ job })).mockResolvedValueOnce(data(true));
+    expect((await runWorkBotChatMedia(deps)).details?.deliveryStatus).toBe(MediaDeliveryStatus.Saved);
+    expect(request.mock.calls[0][1]).toEqual({ kind: job.kind, ratio: job.ratio, prompt: job.prompt, requestId: expect.any(String) });
+  });
   test.each([false, true])('waits for the result and returns native workspace assets (video=%s)', async video => {
     const { deps, job, request, list } = await fixture(video);
     const extension = video ? 'mp4' : 'png';
@@ -117,7 +142,7 @@ describe('WorkBot media in a desktop conversation', () => {
       expect((await runWorkBotChatMedia({ ...deps, selection })).isError).toBe(true);
     }
     const args = deps.request.args;
-    for (const patch of [{ images: ['secret'] }, { imageOperation: 'edit' }, { providerOptions: { url: 'https://example.test' } },
+    for (const patch of [{ narration: 'Read this' }, { images: ['secret'] }, { imageOperation: 'edit' }, { providerOptions: { url: 'https://example.test' } },
       { prompt: '' }, { prompt: 'a'.repeat(1201) }, { model: 'foreign' }, { n: 2 }, { audio: true }]) {
       deps.request.args = { ...args, ...patch };
       expect((await runWorkBotChatMedia(deps)).isError).toBe(true);

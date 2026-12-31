@@ -21,13 +21,16 @@ export const WorkBotMediaError = {
 } as const;
 export type WorkBotMediaError = typeof WorkBotMediaError[keyof typeof WorkBotMediaError];
 
-export interface WorkBotMediaInput {
-  kind: MediaKind;
+interface MediaFields {
   ratio: MediaRatio;
   prompt: string;
-  requestId: string;
 }
-export interface WorkBotMediaJob extends Omit<WorkBotMediaInput, 'requestId'> {
+export type WorkBotMediaInput = MediaFields & { requestId: string } & (
+  | { kind: typeof MediaKind.Image; narration?: never }
+  | { kind: typeof MediaKind.Video; narration?: string }
+);
+export interface WorkBotMediaJob extends MediaFields {
+  kind: MediaKind;
   id: string;
   status: MediaStatus;
   createdAt: number;

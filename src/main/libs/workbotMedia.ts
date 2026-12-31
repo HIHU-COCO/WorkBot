@@ -1,5 +1,5 @@
 import {
-  MediaKind, MediaRatio, MediaStatus, WorkBotMediaError as Failure, type WorkBotMediaJob, type WorkBotMediaList,
+  MediaKind, MediaRatio, MediaStatus, WorkBotMediaError as Failure, type WorkBotMediaInput, type WorkBotMediaJob, type WorkBotMediaList,
 } from '../../shared/workbotMedia';
 import { WorkBotMediaIpc as Ipc } from '../../shared/workbotMedia/constants';
 
@@ -33,16 +33,26 @@ function fields(value: unknown) {
   return { kind, ratio, prompt: prompt.trim() };
 }
 
+// The generic DSH audio flag has no independent meaning on the local worker.
+// Send only an explicit line of speech and keep it out of job history.
+export function workBotMediaInput(input: unknown): WorkBotMediaInput {
+  const values = fields(input);
+  if (!values || !record(input) || typeof input.requestId !== 'string' || !uuid.test(input.requestId)) {
+    throw new MediaRequestError(Failure.Invalid);
+  }
+  const { requestId, narration, audio } = input;
+  if (audio !== undefined && audio !== (narration !== undefined)) throw new MediaRequestError(Failure.Invalid);
+  if (narration === undefined) return { ...values, requestId };
+  if (values.kind !== MediaKind.Video || typeof narration !== 'string' || /[\p{Cc}\p{Cs}]/u.test(narration)
+      || !narration.trim() || [...narration.trim()].length > 80) throw new MediaRequestError(Failure.Invalid);
+  return { ...values, kind: MediaKind.Video, requestId, narration: narration.trim() };
+}
+
 // Build only the five supported operations. No renderer-supplied headers, path,
 // query, credentials or provider options can accompany an authenticated request.
 export function mediaRequest(channel: Ipc, input: unknown): { path: string; body?: string } {
   if (channel === Ipc.List) return { path: jobsPath };
-  if (channel === Ipc.Create && record(input)) {
-    const values = fields(input);
-    if (values && typeof input.requestId === 'string' && uuid.test(input.requestId)) {
-      return { path: jobsPath, body: JSON.stringify({ ...values, requestId: input.requestId }) };
-    }
-  }
+  if (channel === Ipc.Create) return { path: jobsPath, body: JSON.stringify(workBotMediaInput(input)) };
   if (typeof input === 'string' && uuid.test(input)) {
     const path = jobsPath + '/' + input;
     if (channel === Ipc.Cancel) return { path: path + '/cancel', body: '{}' };

@@ -93,10 +93,13 @@ async function requestBody(req: IncomingMessage, cancel: boolean) {
   const body = parse(await readBytes(req.iterator({ destroyOnReturn: false }), 16 * 1024, invalid), invalid);
   if (!record(body)) throw invalid();
   if (cancel && !Object.keys(body).length) return '{}';
-  if (cancel || Object.keys(body).length !== 4 || !validInput(body)
+  if (cancel || Object.keys(body).length !== (Object.hasOwn(body, 'narration') ? 5 : 4) || !validInput(body)
     || typeof body.requestId !== 'string' || !uuid.test(body.requestId)) throw invalid();
-  const { kind, ratio, prompt, requestId } = body;
-  return JSON.stringify({ kind, ratio, prompt, requestId });
+  const { kind, ratio, prompt, requestId, narration } = body;
+  if (narration === undefined) return JSON.stringify({ kind, ratio, prompt, requestId });
+  if (kind !== 'video' || typeof narration !== 'string' || /[\p{Cc}\p{Cs}]/u.test(narration)
+    || !narration.trim() || [...narration.trim()].length > 80) throw invalid();
+  return JSON.stringify({ kind, ratio, prompt, requestId, narration: narration.trim() });
 }
 
 // Copy only the public job contract. No worker diagnostics, paths or workflow

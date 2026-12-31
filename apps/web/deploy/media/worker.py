@@ -14,8 +14,8 @@ from pathlib import Path
 
 from aiohttp import ClientSession, ClientTimeout, web, WSMsgType
 from PIL import Image
-from imageio_ffmpeg import get_ffmpeg_exe
 
+from narration import mux_video
 from workflow import FPS, VIDEO_FRAMES, IMAGE_SIZES, VIDEO_SIZES, available, graph
 from translate import for_image
 
@@ -38,7 +38,7 @@ def job_info(row):
 
 
 def validate(data):
-    if not isinstance(data, dict) or set(data) != {"kind", "ratio", "prompt", "requestId"}:
+    if not isinstance(data, dict) or set(data) - {"narration"} != {"kind", "ratio", "prompt", "requestId"}:
         raise web.HTTPBadRequest()
     if not all(isinstance(v, str) for v in data.values()):
         raise web.HTTPBadRequest()
@@ -48,7 +48,14 @@ def validate(data):
     if (kind not in ("image", "video") or data["ratio"] not in sizes or not ID.fullmatch(data["requestId"])
             or not 0 < len(prompt) <= 1200 or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]", prompt)):
         raise web.HTTPBadRequest()
-    return kind, data["ratio"], prompt, data["requestId"]
+    narration = data.get("narration")
+    if narration is not None:
+        if kind != "video" or re.search(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]", narration):
+            raise web.HTTPBadRequest()
+        narration = narration.strip()
+        if not 0 < len(narration) <= 80:
+            raise web.HTTPBadRequest()
+    return kind, data["ratio"], prompt, data["requestId"], narration
 
 
 class Queue:
@@ -66,12 +73,18 @@ class Queue:
                 id TEXT PRIMARY KEY, owner TEXT NOT NULL, nonce TEXT NOT NULL,
                 kind TEXT NOT NULL, ratio TEXT NOT NULL, prompt TEXT NOT NULL,
                 status TEXT NOT NULL, progress INTEGER DEFAULT 0, createdAt INTEGER NOT NULL,
+                narration TEXT, narration_tag BLOB,
                 UNIQUE(owner, nonce)
             );
             CREATE INDEX IF NOT EXISTS by_owner ON jobs(owner,createdAt);
             CREATE INDEX IF NOT EXISTS by_status ON jobs(status,createdAt);
-            UPDATE jobs SET status='failed' WHERE status='running';
         """)
+        columns = {row["name"] for row in self.db.execute("PRAGMA table_info(jobs)")}
+        if "narration" not in columns:
+            self.db.execute("ALTER TABLE jobs ADD COLUMN narration TEXT")
+        if "narration_tag" not in columns:
+            self.db.execute("ALTER TABLE jobs ADD COLUMN narration_tag BLOB")
+        self.db.execute("UPDATE jobs SET status='failed', narration=NULL WHERE status='running'")
         self.ready = (False, False)
         self.wake = asyncio.Event()
         self.running = None
@@ -104,13 +117,17 @@ class Queue:
     async def submit(self, req):
         owner = self.owner(req)
         try:
-            values = validate(await req.json())
+            kind, ratio, prompt, nonce, narration = validate(await req.json())
         except (ValueError, UnicodeError, RecursionError):
             raise web.HTTPBadRequest() from None
-        kind, ratio, prompt, nonce = values
+        # Only queued jobs need the text. Retain a scoped tag to check later retries.
+        tag = None
+        if narration is not None:
+            message = f"narration-v1:{owner}:{nonce}:{narration}".encode()
+            tag = hmac.digest(self.secret.encode("ascii"), message, "sha256")
         prev = self.db.execute("SELECT * FROM jobs WHERE owner=? AND nonce=?", (owner, nonce)).fetchone()
         if prev:
-            if (prev["kind"], prev["ratio"], prev["prompt"]) != values[:3]:
+            if (prev["kind"], prev["ratio"], prev["prompt"], prev["narration_tag"]) != (kind, ratio, prompt, tag):
                 raise web.HTTPConflict()
             return web.json_response({"job": job_info(prev)})
         if not self.ready[int(kind == "video")] or shutil.disk_usage(self.out).free < 4 * 1024**3:
@@ -119,8 +136,9 @@ class Queue:
         if len(active) >= 12 or sum(r["owner"] == owner for r in active) >= 2:
             raise web.HTTPConflict()
         key = str(uuid.uuid4())
-        self.db.execute("""INSERT INTO jobs(id,owner,nonce,kind,ratio,prompt,status,createdAt)
-                           VALUES(?,?,?,?,?,?,'queued',?)""", (key, owner, nonce, kind, ratio, prompt, now()))
+        self.db.execute("""INSERT INTO jobs(id,owner,nonce,kind,ratio,prompt,status,createdAt,narration,narration_tag)
+                           VALUES(?,?,?,?,?,?,'queued',?,?,?)""",
+                        (key, owner, nonce, kind, ratio, prompt, now(), narration, tag))
         self.wake.set()
         return web.json_response({"job": job_info(self.lookup(owner, key))})
 
@@ -128,7 +146,7 @@ class Queue:
         owner, key = self.owner(req), req.match_info["id"]
         row = self.lookup(owner, key)
         if row["status"] in ("queued", "running"):
-            self.db.execute("UPDATE jobs SET status='cancelled' WHERE id=?", (key,))
+            self.db.execute("UPDATE jobs SET status='cancelled',narration=NULL WHERE id=?", (key,))
             if self.running == key:
                 self.stop_event.set()
         return web.json_response({"job": job_info(self.lookup(owner, key))})
@@ -200,7 +218,7 @@ class Queue:
             key = job["id"]
             self.running = key
             self.stop_event.clear()
-            self.db.execute("UPDATE jobs SET status='running',progress=1 WHERE id=?", (key,))
+            self.db.execute("UPDATE jobs SET status='running',progress=1,narration=NULL WHERE id=?", (key,))
             try:
                 await asyncio.wait_for(self.render(job), 1800)
                 if self.stop_event.is_set():
@@ -234,7 +252,7 @@ class Queue:
         self.progress(job, 4)
         key = job["id"]
         async with self.http.ws_connect(ENGINE + "/ws?clientId=" + key) as ws:
-            pid = await self.send("/prompt", {"prompt": graph(job, prompt), "client_id": key})
+            pid = await self.send("/prompt", {"prompt": graph(job_info(job), prompt), "client_id": key})
             completed = False
             try:
                 while not self.stop_event.is_set():
@@ -282,14 +300,8 @@ class Queue:
         temp = dest.with_suffix(".tmp")
         try:
             if video:
-                import subprocess
                 pattern = str(FRAMES / ("wb_" + job["id"] + "_%05d_.png"))
-                subprocess.run([
-                    get_ffmpeg_exe(), "-nostdin", "-v", "error", "-y", "-framerate", str(FPS),
-                    "-start_number", "1", "-i", pattern, "-an", "-map_metadata", "-1",
-                    "-c:v", "libx264", "-threads", "4", "-crf", "19", "-pix_fmt", "yuv420p",
-                    "-movflags", "+faststart", "-f", "mp4", str(temp)
-                ], check=True, timeout=100)
+                mux_video(pattern, temp, FPS, VIDEO_FRAMES, job["narration"])
             else:
                 with Image.open(frames[0]) as im:
                     pixels = im.convert("RGB")
