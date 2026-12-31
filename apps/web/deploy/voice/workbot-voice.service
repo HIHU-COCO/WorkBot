@@ -1,0 +1,25 @@
+[Unit]
+Description=WorkBot authenticated LAN speech relay
+After=network-online.target workbot-web.service
+
+[Service]
+DynamicUser=true
+WorkingDirectory=/opt/workbot-voice
+LoadCredential=asr:/etc/workbot-voice/asr
+LoadCredential=tts:/etc/workbot-voice/tts
+EnvironmentFile=/etc/workbot-voice/relay.env
+ExecStart=/usr/bin/node /opt/workbot-voice/relay.mjs
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=384M
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

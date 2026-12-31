@@ -1,4 +1,9 @@
+export type DictationResult = { text: string } | { code: number };
+
 export const AsrIpcChannel = {
+  BeginDictation: 'asr:dictation:begin',
+  FinishDictation: 'asr:dictation:finish',
+  CancelDictation: 'asr:dictation:cancel',
   CreateRealtimeSession: 'asr:realtime:createSession',
 } as const;
 

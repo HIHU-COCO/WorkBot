@@ -135,6 +135,40 @@ describe('startRealtimeVoiceInput', () => {
     globalThis.WebSocket = originalWebSocket;
   });
 
+  test('portal dictation buffers until stop, includes the last frame, and never starts legacy ASR', async () => {
+    const finishDictation = vi.fn(async () => ({ text: '下午三点开会' }));
+    const createRealtimeSession = vi.fn();
+    const cancelDictation = vi.fn(async () => {});
+    globalThis.window = { electron: { asr: {
+      beginDictation: async () => 'ticket', finishDictation, cancelDictation, createRealtimeSession,
+    } } } as unknown as typeof window;
+    startRealtimeVoiceRecordingMock.mockImplementationOnce(async ({ onPcmChunk }) => {
+      onPcmChunk(new Uint8Array([1, 2]));
+      return { stop: async () => onPcmChunk(new Uint8Array([3, 4])), cancel: vi.fn() };
+    });
+    const turn = await startRealtimeVoiceInput({ onText: vi.fn(), onError: vi.fn() });
+    expect(finishDictation).not.toHaveBeenCalled();
+    expect(turn.quota).toBeNull();
+    expect(await turn.stop()).toBe('下午三点开会');
+    expect(finishDictation).toHaveBeenCalledWith('ticket', new Uint8Array([1, 2, 3, 4]));
+    expect(createRealtimeSession).not.toHaveBeenCalled();
+  });
+
+  test('cancelling a portal recording discards audio', async () => {
+    const finishDictation = vi.fn();
+    const cancelDictation = vi.fn(async () => {});
+    globalThis.window = { electron: { asr: {
+      beginDictation: async () => 'recording', finishDictation, cancelDictation,
+    } } } as unknown as typeof window;
+    const cancel = vi.fn();
+    startRealtimeVoiceRecordingMock.mockResolvedValueOnce({ cancel, stop: vi.fn() });
+    const turn = await startRealtimeVoiceInput({ onText: vi.fn(), onError: vi.fn() });
+    turn.cancel();
+    expect(cancel).toHaveBeenCalled();
+    expect(cancelDictation).toHaveBeenCalledWith('recording');
+    expect(finishDictation).not.toHaveBeenCalled();
+  });
+
   test('closes the WebSocket if microphone recording fails to start', async () => {
     const createdSockets: FakeWebSocket[] = [];
     class StubWebSocket extends FakeWebSocket {

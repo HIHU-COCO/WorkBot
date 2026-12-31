@@ -40,6 +40,24 @@ function fixture() {
 }
 
 describe('desktop WorkBot session boundaries', () => {
+  test('only verified accounts can use voice and logout aborts outstanding requests', async () => {
+    const { auth, client, save, submit, grant } = fixture();
+    const voice = vi.spyOn(client, 'requestVoice').mockResolvedValue(Response.json({ text: 'ok' }));
+    save(grant);
+    expect(auth.voiceSession()).toBeNull();
+    await submit();
+    const session = auth.voiceSession()!;
+    const turn = new AbortController();
+    await session.request('asr', new Uint8Array(4000), turn.signal);
+    const signal = voice.mock.calls[0][3];
+    expect(signal.aborted).toBe(false);
+    auth.logout(grant);
+    expect(signal.aborted).toBe(true);
+    expect(session.current()).toBe(false);
+    await expect(session.request('tts', '{}', turn.signal)).rejects.toThrow(WorkBotAuthError.Session);
+    expect(voice).toHaveBeenCalledOnce();
+  });
+
   test('a companion may request the main form without receiving login privileges', async () => {
     const { request, showLogin, sender, submit, hasOtherAccount, signIn } = fixture();
     const companion = { ...sender, sender: { ...sender.sender, id: 4 } } as IpcMainInvokeEvent;

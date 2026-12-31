@@ -23,9 +23,12 @@ interface Deps {
 // verified account can open the gate, even if a previous launch saved a grant.
 export function registerWorkBotAccountHandlers(deps: Deps) {
   const { client, attempt, read } = deps;
+  let voiceLifetime: AbortController | undefined;
   let verified: string | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const retire = () => {
+    voiceLifetime?.abort();
+    voiceLifetime = undefined;
     verified = null;
     clearTimeout(timer);
   };
@@ -112,6 +115,26 @@ export function registerWorkBotAccountHandlers(deps: Deps) {
         deps.onExpired();
       }
       return response;
+    },
+    voiceSession() {
+      const grant = read();
+      if (!client || !grant || !active(grant)) return null;
+      const { signal } = voiceLifetime ??= new AbortController();
+      const current = () => !signal.aborted && active(grant) && read()?.sealed === grant.sealed;
+      return {
+        current,
+        async request(kind: 'asr' | 'tts', body: string | Uint8Array<ArrayBuffer>, turn: AbortSignal) {
+          if (!current()) throw new Error(Failure.Session);
+          const response = await client.requestVoice(grant, kind, body, AbortSignal.any([
+            signal, turn, ...(kind === 'asr' ? [AbortSignal.timeout(50_000)] : []),
+          ]));
+          if (!current()) {
+            await response.body?.cancel();
+            throw new Error(Failure.Session);
+          }
+          return response;
+        },
+      };
     },
     logout(grant: WorkBotGrant) {
       retire();

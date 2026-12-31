@@ -15,6 +15,7 @@ import {
   startRealtimeVoiceRecording,
 } from './realtimeAudioRecorder';
 import { buildPcm16WavHeader } from './wavEncoder';
+import { recordWorkBotVoice } from './workbotRecorder';
 
 const REALTIME_FINAL_WAIT_MS = 4_000;
 const PCM16_BYTES_PER_SAMPLE = 2;
@@ -29,7 +30,7 @@ export interface RealtimeVoiceInputSession {
   cancel: () => void;
   getConsumedSeconds: () => number;
   maxSessionSeconds: number;
-  quota: VoiceInputQuotaSnapshot;
+  quota: VoiceInputQuotaSnapshot | null;
 }
 
 interface StartRealtimeVoiceInputOptions {
@@ -161,6 +162,8 @@ export const startRealtimeVoiceInput = async ({
   onText,
   onError,
 }: StartRealtimeVoiceInputOptions): Promise<RealtimeVoiceInputSession> => {
+  const ticket = await window.electron.asr.beginDictation?.();
+  if (ticket != null) return recordWorkBotVoice(ticket);
   const session = await window.electron.asr.createRealtimeSession({
     // TODO: The current product is China-first. Revisit langType selection for international releases.
     langType: AsrLangType.ZhChs,

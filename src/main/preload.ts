@@ -1642,6 +1642,9 @@ contextBridge.exposeInMainWorld('electron', {
     },
   },
   asr: {
+    beginDictation: () => ipcRenderer.invoke(AsrIpcChannel.BeginDictation),
+    finishDictation: (id: string, pcm: Uint8Array) => ipcRenderer.invoke(AsrIpcChannel.FinishDictation, id, pcm),
+    cancelDictation: (id: string) => ipcRenderer.invoke(AsrIpcChannel.CancelDictation, id),
     createRealtimeSession: (options: AsrRealtimeSessionRequest) =>
       ipcRenderer.invoke(AsrIpcChannel.CreateRealtimeSession, options),
   },
