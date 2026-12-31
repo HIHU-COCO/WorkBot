@@ -4,10 +4,12 @@ import {
   LanguageTool, LanguageToolCode, LanguageToolErrorReason, type LanguageToolEvent, LanguageToolEventType, type LanguageToolFailure, type LanguageToolQuotas,
   type LanguageToolRequest, type LanguageToolResult, TranslationTarget,
 } from '../../shared/desktopCompanion/languageTools';
+import type { VoiceSession } from '../ipcHandlers/asr/workbotVoice';
 import { splitSseEvents } from '../libs/sse';
 import { CompanionAnalytics, type CompanionAnalyticsReporter } from './companionAnalytics';
 
 interface LanguageClientDeps {
+  workBotVoice?: () => VoiceSession | null | undefined;
   reportAnalytics?: CompanionAnalyticsReporter;
   analyticsSource?: CompanionAnalyticsSource;
   fetchWithAuth(url: string, options?: RequestInit): Promise<Response>;
@@ -28,6 +30,10 @@ export class CompanionLanguageClient {
   async quota(tool: LanguageTool): Promise<LanguageToolResult> {
     if (!Object.values(LanguageTool).includes(tool)) return { success: false, code: LanguageToolCode.InvalidInput };
     const session = this.deps.getSessionKey();
+    if (tool === LanguageTool.Tts) {
+      const voice = this.deps.workBotVoice?.();
+      if (voice !== undefined) return voice ? { success: true } : { success: false, code: LanguageToolCode.Unauthorized };
+    }
     if (!session && tool !== LanguageTool.Translate) return { success: false, code: LanguageToolCode.Unauthorized };
     const device = tool === LanguageTool.Translate ? this.deviceId() : null;
     if (tool === LanguageTool.Translate && !device) return { success: false, code: LanguageToolCode.Unavailable };
@@ -57,7 +63,10 @@ export class CompanionLanguageClient {
       finish(Outcome.Blocked, companionLanguageErrorReason(code));
       return { success: false, code };
     };
-    if (!session && request.tool !== LanguageTool.Translate) return blocked(LanguageToolCode.Unauthorized);
+    const voice = request.tool === LanguageTool.Tts ? this.deps.workBotVoice?.() : undefined;
+    if (voice === null || (!session && !voice && request.tool !== LanguageTool.Translate)) {
+      return blocked(LanguageToolCode.Unauthorized);
+    }
     const device = request.tool === LanguageTool.Translate ? this.deviceId() : null;
     if (request.tool === LanguageTool.Translate && !device) return blocked(LanguageToolCode.Unavailable);
     if ([...request.text].length > (request.tool === LanguageTool.Translate ? LANGUAGE_TRANSLATION_MAX_CHARS : LANGUAGE_TTS_MAX_CHARS)) {
@@ -67,7 +76,7 @@ export class CompanionLanguageClient {
     const controller = new AbortController();
     this.completions.set(controller, finish);
     this.running.set(request.requestId, controller);
-    void this.stream(request, session, device, controller, send);
+    void this.stream(request, session, device, controller, send, voice);
     return { success: true };
   }
 
@@ -94,10 +103,10 @@ export class CompanionLanguageClient {
     return code ?? LanguageToolCode.Unavailable;
   }
 
-  private async stream(request: LanguageToolRequest, session: string | null, device: string | null, controller: AbortController, send: (event: LanguageToolEvent) => void): Promise<void> {
+  private async stream(request: LanguageToolRequest, session: string | null, device: string | null, controller: AbortController, send: (event: LanguageToolEvent) => void, voice?: VoiceSession): Promise<void> {
     const finish = this.completions.get(controller)!;
     const emit = (event: LanguageToolEvent) => {
-      if (session !== this.deps.getSessionKey()) { controller.abort(); return; }
+      if (session !== this.deps.getSessionKey() || (voice && !voice.current())) { controller.abort(); return; }
       if (!controller.signal.aborted) {
         if (event.type === LanguageToolEventType.Done) finish(Outcome.Success);
         if (event.type === LanguageToolEventType.Error) finish(Outcome.Failed, companionLanguageErrorReason(event.code));
@@ -108,7 +117,9 @@ export class CompanionLanguageClient {
     let timer = setTimeout(() => controller.abort(), 90_000);
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     try {
-      const response = await this.fetch(session, `${this.deps.getServerApiBaseUrl()}/api/desktop-tools/${request.tool}`, {
+      const response = voice
+        ? await voice.request('tts', JSON.stringify({ text: request.text }), controller.signal)
+        : await this.fetch(session, `${this.deps.getServerApiBaseUrl()}/api/desktop-tools/${request.tool}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(device ? { [LANGUAGE_TOOL_DEVICE_HEADER]: device } : {}) },
         body: JSON.stringify({ requestId: request.requestId, text: request.text, targetLanguage: request.targetLanguage ?? TranslationTarget.Auto }),
         signal: controller.signal,
@@ -137,14 +148,16 @@ export class CompanionLanguageClient {
           if (!Object.values(LanguageToolEventType).includes(event.event as LanguageToolEvent['type'])) continue;
           const data = JSON.parse(event.data) as Record<string, unknown>;
           const type = event.event as LanguageToolEvent['type'];
-          if (type === LanguageToolEventType.Done) ended = true;
           emit({ ...data, requestId: request.requestId, type } as LanguageToolEvent);
+          if (type === LanguageToolEventType.Error) return;
+          if (type === LanguageToolEventType.Done) ended = true;
         }
       }
       if (!ended && !controller.signal.aborted) throw new Error('Language stream ended without completion');
     } catch {
       // Explicit cancellation removes the request; timeouts still surface an error.
-      if (this.running.get(request.requestId) === controller && session === this.deps.getSessionKey()) {
+      if (this.running.get(request.requestId) === controller && session === this.deps.getSessionKey()
+        && (!voice || voice.current())) {
         finish(Outcome.Failed, companionLanguageErrorReason(LanguageToolCode.Upstream));
         send({ requestId: request.requestId, type: LanguageToolEventType.Error, code: LanguageToolCode.Upstream });
       }

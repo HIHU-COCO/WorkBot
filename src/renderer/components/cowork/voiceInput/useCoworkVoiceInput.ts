@@ -125,6 +125,7 @@ export const useCoworkVoiceInput = ({
   }, [dispatch, onQuotaExhausted]);
 
   const updateQuotaAfterRecording = useCallback((recording: RealtimeVoiceInputSession) => {
+    if (!recording.quota) return false;
     const consumedSeconds = recording.getConsumedSeconds();
     if (consumedSeconds <= 0) return false;
     const quota = applyVoiceInputQuotaConsumption(recording.quota, consumedSeconds);
@@ -276,10 +277,12 @@ export const useCoworkVoiceInput = ({
         realtimeSession.cancel();
         return;
       }
-      dispatch(updateAsrQuotaFromSession({
-        dayKey: getLocalAsrQuotaDayKey(),
-        data: realtimeSession.quota,
-      }));
+      if (realtimeSession.quota) {
+        dispatch(updateAsrQuotaFromSession({
+          dayKey: getLocalAsrQuotaDayKey(),
+          data: realtimeSession.quota,
+        }));
+      }
       voiceRecordingRef.current = realtimeSession;
       voiceRecordingMaxMsRef.current = Math.max(1, realtimeSession.maxSessionSeconds) * 1000;
       voiceRecordingStartedAtRef.current = Date.now();

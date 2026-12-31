@@ -38,6 +38,7 @@ import type { ResolvedArtifactOutput } from '../../shared/artifactPreview/worksp
 import type {
   AsrRealtimeSessionRequest,
   AsrRealtimeSessionResult,
+  DictationResult,
 } from '../../shared/asr/constants';
 import type {
   AttachmentStageOutcome,
@@ -1976,6 +1977,9 @@ interface IElectronAPI {
     onChanged: (callback: (payload: LibraryChangedPayload) => void) => () => void;
   };
   asr: {
+    beginDictation: () => Promise<string | null>;
+    finishDictation: (id: string, pcm: Uint8Array) => Promise<DictationResult>;
+    cancelDictation: (id: string) => Promise<void>;
     createRealtimeSession: (options: AsrRealtimeSessionRequest) => Promise<AsrRealtimeSessionResult>;
   };
   artifact: {

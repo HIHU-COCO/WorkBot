@@ -11,6 +11,34 @@ const delta = `event: delta\ndata: ${JSON.stringify({ text: '你好', language: 
 const done = 'event: done\ndata: {}\n\n';
 const drain = () => new Promise(resolve => setTimeout(resolve, 15));
 
+test('signed-in WorkBot reads replies through the private service without legacy or guest calls', async () => {
+  const legacy = vi.fn();
+  const post = vi.fn(async () => sse('event: audio\ndata: {"index":0,"mimeType":"audio/mpeg","audioBase64":"SUQz"}\n\n' + done));
+  const client = new CompanionLanguageClient({
+    getSessionKey: () => null, getInstallationId: () => null, getServerApiBaseUrl: () => '',
+    fetchWithAuth: legacy, fetchAnonymous: legacy, workBotVoice: () => ({ current: () => true, request: post }),
+  });
+  const receive = vi.fn();
+  expect(client.start({ ...request, tool: LanguageTool.Tts }, receive).success).toBe(true);
+  await vi.waitFor(() => expect(receive).toHaveBeenCalledTimes(2));
+  expect(receive.mock.calls[0][0]).toMatchObject({ type: 'audio', mimeType: 'audio/mpeg' });
+  expect(receive.mock.calls[1][0]).toMatchObject({ type: 'done' });
+  expect(post).toHaveBeenCalledWith('tts', JSON.stringify({ text: 'Hello' }), expect.any(AbortSignal));
+  expect(legacy).not.toHaveBeenCalled();
+});
+
+test('a terminal WorkBot speech error is reported only once', async () => {
+  const post = vi.fn(async () => sse('event: error\ndata: {"code":42504}\n\n'));
+  const client = new CompanionLanguageClient({
+    getSessionKey: () => null, getInstallationId: () => null, getServerApiBaseUrl: () => '',
+    fetchWithAuth: vi.fn(), fetchAnonymous: vi.fn(), workBotVoice: () => ({ current: () => true, request: post }),
+  });
+  const receive = vi.fn();
+  expect(client.start({ ...request, tool: LanguageTool.Tts }, receive).success).toBe(true);
+  await vi.waitFor(() => expect(receive).toHaveBeenCalled());
+  expect(receive).toHaveBeenCalledExactlyOnceWith({ requestId: request.requestId, type: 'error', code: 42504 });
+});
+
 const deviceId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const deviceDeps = { getInstallationId: () => deviceId, fetchAnonymous: vi.fn() };
 

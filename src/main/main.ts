@@ -375,6 +375,7 @@ import {
   createRealtimeAsrSession,
   registerAsrIpcHandlers,
 } from './ipcHandlers/asr';
+import { registerWorkBotDictation } from './ipcHandlers/asr/workbotVoice';
 import { registerAttachmentHandlers } from './ipcHandlers/attachments';
 import { registerAuthGateHandlers } from './ipcHandlers/authGate';
 import { registerBrowserCredentialHandlers } from './ipcHandlers/browserCredentials/handlers';
@@ -16099,11 +16100,14 @@ if (!gotTheLock) {
   createRealtimeAsrSessionForIm = (options?: AsrRealtimeSessionRequest) =>
     createRealtimeAsrSession(asrDeps, options);
   registerAsrIpcHandlers(asrDeps);
+  const usesWorkBotVoice = () => process.env.WORKBOT_VOICE_ENABLED === '1' && !!getWorkBotGrant();
+  const workBotVoice = () => usesWorkBotVoice() ? workBotSession?.voiceSession() ?? null : undefined;
+  registerWorkBotDictation(ipcMain, () => mainWindow, usesWorkBotVoice, () => workBotVoice() ?? null);
 
   const desktopLanguageClient = new CompanionLanguageClient({
     reportAnalytics: event => getMainLogReporter().report(event),
     fetchWithAuth, fetchAnonymous: (url, options) => net.fetch(url, options),
-    getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
+    workBotVoice, getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
   });
   messageSpeechController = new MessageSpeechController({
     getMainWindow: () => mainWindow,
@@ -16112,7 +16116,7 @@ if (!gotTheLock) {
       reportAnalytics: event => getMainLogReporter().report(event),
       analyticsSource: CompanionAnalyticsSource.MainChat,
       fetchWithAuth, fetchAnonymous: (url, options) => net.fetch(url, options),
-      getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
+      workBotVoice, getInstallationId: getOrCreateInstallationId, getServerApiBaseUrl, getSessionKey: getAuthSessionKey,
     }),
   });
 

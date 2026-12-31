@@ -160,6 +160,18 @@ export class WorkBotAccount {
     throw new Error(Failure.Session);
   }
 
+  async requestVoice(grant: WorkBotGrant, kind: 'asr' | 'tts', body: string | Uint8Array<ArrayBuffer>, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const path = kind === 'asr' ? '/api/workbot/voice/asr' : '/api/workbot/voice/tts';
+    return this.request(this.origin + path, {
+      method: 'POST', signal, redirect: 'error', credentials: 'omit', body,
+      headers: {
+        'X-WorkBot-Session': this.open(grant),
+        'Content-Type': kind === 'asr' ? 'application/octet-stream' : 'application/json',
+      },
+    });
+  }
+
   async restore(grant: WorkBotGrant): Promise<WorkBotProfile> {
     const { profile, shared } = await this.verify(this.open(grant), AbortSignal.timeout(requestTimeout));
     this.sharedGrant = shared ? grant.sealed : null;
