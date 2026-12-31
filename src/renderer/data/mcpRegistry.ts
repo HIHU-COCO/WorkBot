@@ -4,6 +4,7 @@ import { NeteaseMail, NeteaseMailReadTools } from '../../shared/neteaseMail/cons
 import { convertMarketplaceToRegistry } from '../services/mcpMarketplaceInstall';
 import { getRegistryEntryDisplayName, getRegistryEntryLocalizedDescription, type McpLanguage } from '../services/mcpRegistryPresentation';
 import { type McpFeaturedConnector, type McpRegistryEntry, McpRegistryEntryKind } from '../types/mcp';
+import { isCatalogIdVisible } from './catalogVisibility';
 import catalog from './mcpRegistry.json';
 
 export const neteaseMailEntry: McpRegistryEntry = {
@@ -45,7 +46,8 @@ export const qichachaEntry: McpRegistryEntry = {
   },
 };
 
-const bundledRegistry = convertMarketplaceToRegistry(catalog.servers);
+const bundledRegistry = convertMarketplaceToRegistry(catalog.servers)
+  .filter(entry => isCatalogIdVisible(entry.id));
 export const supportedMarketplaceEntries = [neteaseMailEntry, ...bundledRegistry, qichachaEntry];
 const bundledById = new Map(supportedMarketplaceEntries.map(entry => [entry.id, entry]));
 

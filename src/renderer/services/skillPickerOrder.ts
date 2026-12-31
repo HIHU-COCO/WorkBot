@@ -1,5 +1,6 @@
 import { AgentId } from '@shared/agent/constants';
 
+import { isInstalledSkillVisible } from '../data/catalogVisibility';
 import type { Skill } from '../types/skill';
 
 /**
@@ -110,7 +111,7 @@ export function groupSkillsForPicker(
   { query, matchesQuery, recentSkillIds, getDisplayName }: GroupSkillsOptions,
 ): SkillPickerGroups {
   const visible = skills.filter(
-    skill => skill.enabled && skill.userInvocable !== false && matchesQuery(skill),
+    skill => skill.enabled && skill.userInvocable !== false && isInstalledSkillVisible(skill) && matchesQuery(skill),
   );
 
   const recent: Skill[] = [];

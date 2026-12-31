@@ -15,5 +15,8 @@ export const ENABLE_OPENCLAW_SKILL_SYNC = false;
  */
 export const ENABLE_EXPERT_PLAZA_UI = true;
 
+/** Temporarily hide PKULaw cards without changing saved connections or skill settings. */
+export const ENABLE_PKULAW_UI = false;
+
 /** Release switch for account cloud sync and phone access, including saved opt-ins. */
 export const ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC = true;
