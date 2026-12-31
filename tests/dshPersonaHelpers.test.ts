@@ -9,6 +9,7 @@ const HELPERS_URL = pathToFileURL(
 ).href;
 
 type PersonaHelpers = {
+  DOCX_READ_GUIDANCE: string;
   MAX_INLINE_MEMORY_CHARS: number;
   MEMORY_WRITE_POLICY_PROMPT: string;
   AGENT_RULES_POLICY_PROMPT: string;
@@ -55,6 +56,15 @@ afterEach(() => {
 });
 
 describe('persona-helpers', () => {
+  test('routes Word references away from text reads and cross-interpreter probes', async () => {
+    const { DOCX_READ_GUIDANCE } = await loadHelpers();
+    expect(DOCX_READ_GUIDANCE).toContain('.docx');
+    expect(DOCX_READ_GUIDANCE).toContain('word_read');
+    expect(DOCX_READ_GUIDANCE).toContain('lobster_enable_tools');
+    expect(DOCX_READ_GUIDANCE).toContain('python-docx');
+    expect(DOCX_READ_GUIDANCE).toContain('UTF-8');
+  });
+
   test('parses YAML multiline block scalars and folded scalars in SKILL.md frontmatter', async () => {
     const { parseSkillFrontmatter } = await loadHelpers();
 

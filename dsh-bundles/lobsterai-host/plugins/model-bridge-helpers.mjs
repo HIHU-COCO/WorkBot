@@ -95,6 +95,44 @@ const SURROGATE_PREFLIGHT_TOKENS_PER_CHAR = 0.75;
 const SURROGATE_CHUNK_TOKENS_PER_CHAR = 1.0;
 const SINGLE_DIGIT_BPE_MODEL_RE = /qwen|qwq/i;
 const PLAN_PROVIDER_ID = 'lobsterai-server';
+const SHARED_DEEPSEEK_ID = 'workbot-shared-deepseek-v4.1-flash';
+
+// The shared gateway caps the whole completion (thinking and tool arguments
+// included) at 8192 tokens. Keep intermediate work across short tool calls.
+const SHARED_FILE_GUIDANCE = [
+  'For long documents or scripts, save one section per tool call (aim for under 1500 tokens per call).',
+  'Use separate temporary files or targeted edits. Never overwrite earlier sections.',
+  'Wait for each result, then assemble the parts with a short script and verify the final file before reporting success.',
+].join(' ');
+const SHARED_CUTOFF_GUIDANCE = [
+  'No tool from the cut-off step ran. Keep earlier successful results.',
+  'Take only the smallest next step now: save one short part if writing a file, or give a concise answer.',
+  'Do not resend a large script or all sections at once.',
+].join(' ');
+
+// Only patch 17's typed, pending no-text continuation gets a retry override.
+// Keep the recorded notice unchanged for remote-turn matching and replay.
+export function prepareSharedDeepseekRequest(options, provider, model) {
+  if ((options?.provider ?? provider) !== PLAN_PROVIDER_ID
+    || (options?.model ?? model) !== SHARED_DEEPSEEK_ID
+    || options?.purpose === 'compaction'
+    || !Array.isArray(options?.messages)) return options;
+
+  const request = options.tools?.length
+    ? { ...options, system: [options.system, SHARED_FILE_GUIDANCE].filter(Boolean).join('\n\n') }
+    : options;
+  for (let i = options.messages.length - 1; i >= 0; i--) {
+    const message = options.messages[i];
+    if (message?.role !== 'user') break;
+    if (message.source?.kind === 'runtime-context') continue;
+    if (message.source?.kind !== 'lobsterai-output-continuation' || message.source.withoutText !== true) break;
+    const messages = options.messages.slice();
+    messages[i] = { ...message, content: [...message.content, { type: 'text', text: SHARED_CUTOFF_GUIDANCE }] };
+    return { ...request, messages, reasoningEffort: 'off' };
+  }
+  return request;
+}
+
 const ZHIYUN_GATEWAY_HOSTS = new Set([
   'openapi.youdao.com',
   'openapi-idc.youdao.com',

@@ -45,6 +45,7 @@ import {
   normalizeProtocol,
   normalizeProviderBaseUrl,
   reconcileSessionWindowOverflowStream,
+  prepareSharedDeepseekRequest,
   resolveAuthorizedContextCeiling,
   resolveCatalogModelCompat,
   resolveCatalogModelMetadataBatch,
@@ -707,7 +708,8 @@ export function apply(ctx) {
   // `undefined`) across `PiAiAdapter` into the provider stream wrapper so
   // `lobsterai_options.thinking.level` reflects explicit `'off'` choices accurately.
   const rawAdapterStream = adapter.stream.bind(adapter);
-  adapter.stream = (options) => {
+  adapter.stream = (rawOptions) => {
+    const options = prepareSharedDeepseekRequest(rawOptions);
     const parentCtx = getRequestContext();
     const reqCtx = {
       provider: options?.provider,
@@ -823,7 +825,8 @@ export function apply(ctx) {
     return {
       ...prepared,
       model: applySessionModelInfo(sanitizeExposedModelInfo(prepared.model, verified), provider, model),
-      stream: (options) => {
+      stream: (rawOptions) => {
+        const options = prepareSharedDeepseekRequest(rawOptions, provider, model);
         const parentCtx = getRequestContext();
         const reqCtx = {
           provider: options?.provider ?? provider,

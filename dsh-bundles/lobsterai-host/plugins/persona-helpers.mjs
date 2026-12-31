@@ -75,6 +75,14 @@ export const MEMORY_WRITE_POLICY_PROMPT = [
   '- Never write fake memory files (`memory/*.md`, `workspaces/.../MEMORY.md`) in cwd; use `lobster_memory_save`/`search`/`get` (memory workspace relative paths only; use `read` for project files).',
 ].join('\n');
 
+export const DOCX_READ_GUIDANCE = [
+  'For .docx references, use word_read (enable word via lobster_enable_tools if available).',
+  'The read tool only handles UTF-8 text, not Word files.',
+  'If the editor is unavailable or word_read cannot supply the required table details, load the docx skill and use python-docx in the current Python runtime.',
+  'If the module is missing, use zipfile and xml.etree.ElementTree to read word/document.xml without extracting files.',
+  'Do not probe other Python installations or install packages just to read a Word file.',
+].join(' ');
+
 export const AGENT_RULES_POLICY_PROMPT = [
   '## Agent Rules Policy',
   '- Prefer `lobster_agent_rules` (`read` then `save`) for THIS agent\'s durable role, standing rules, pitfalls checklist, and output style (stored in this agent\'s `SOUL.md`, isolated across cwds).',
