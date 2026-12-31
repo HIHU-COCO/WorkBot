@@ -47,6 +47,13 @@ describe('WorkBot Windows update notice', () => {
       .rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
   });
+
+  test('rejects a non-HTTPS installer even for the approved repository and commit', async () => {
+    const request = vi.fn();
+    await expect(fetchWorkBotInstaller(url.replace('https:', 'http:'), asset, new AbortController().signal, request))
+      .rejects.toThrow('update-url-untrusted');
+    expect(request).not.toHaveBeenCalled();
+  });
   test('checks anonymously and only offers the official landing page for a newer build', async () => {
     const fetchManifest = vi.fn(async () => Response.json({
       ...release, url: 'https://untrusted.example/download.exe', changeLog: 'untrusted',

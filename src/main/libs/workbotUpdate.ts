@@ -43,9 +43,11 @@ export async function fetchWorkBotInstaller(
 ): Promise<{ response: Response; finalOrigin: string }> {
   if (!isWorkBotInstaller(url, asset)) throw new Error(APP_UPDATE_URL_UNTRUSTED_ERROR);
   const init: RequestInit = { signal, credentials: 'omit', cache: 'no-store' };
-  const response = await request(url, { ...init, redirect: 'manual' });
+  // Always construct the HTTPS request from the validated commit, even when
+  // the caller supplied an equivalent string from a cached update.
+  const response = await request(installerUrl(asset.sha), { ...init, redirect: 'manual' });
   if (response.status !== 302) {
-    return { response, finalOrigin: new URL(url).origin };
+    return { response, finalOrigin: 'https://github.com' };
   }
   await response.body?.cancel();
   const location = response.headers.get('location');
@@ -56,7 +58,7 @@ export async function fetchWorkBotInstaller(
     throw new Error(APP_UPDATE_URL_UNTRUSTED_ERROR);
   }
   return {
-    response: await request(target.href, { ...init, redirect: 'error' }),
+    response: await request(WORKBOT_ASSET_ORIGIN + target.pathname + target.search, { ...init, redirect: 'error' }),
     finalOrigin: target.origin,
   };
 }
