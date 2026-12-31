@@ -83,6 +83,12 @@ const PRUNE_HEAVY_UNSCOPED_PREFIXES = [
 // declares a string that must exist afterwards, so a silent no-op fails the
 // build instead of shipping a runtime that quietly lost the fix.
 const PATCH_SENTINELS = [
+  {
+    patch: '32-pwsh-diagnostics.cjs',
+    file: 'node_modules/@deepseek-ai/dsh-tool-pwsh/lib/index.js',
+    expect: 'return diagnosePwshFailure(ctx.shell, spec, exec.signal, standingPolicy, ',
+    occurrences: 2,
+  },
   ...[
     ['runner.js', 'sendMessage(this.host, { type: "lobster-job-owned" })'],
     ['index.js', 'if (owner.lobsterEscalationPending) owner.signal("SIGKILL");'],
