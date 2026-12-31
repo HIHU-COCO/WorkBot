@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+// @ts-expect-error The bundled DSH bridge is a pure ESM module without declarations.
+import { invokeModelApiStream } from '../../../dsh-bundles/lobsterai-host/plugins/model-bridge-helpers.mjs';
 import { OpenClawApi, ProviderName } from '../../shared/providers';
 import { SHARED_DEEPSEEK_MODEL_ID, SHARED_DEEPSEEK_MODEL_NAME } from '../../shared/providers/sharedDeepseek';
 import type { SqliteStore } from '../sqliteStore';
@@ -15,6 +17,7 @@ import {
   setStoreGetter,
   updateServerModelMetadataFromResponse,
 } from './claudeSettings';
+import { resolveEffectiveDshReasoningEffort } from './dsh/dshModelSelection';
 import { buildDshProvidersPayload } from './dsh/dshProviderSync';
 import { getModelAuthProxyUrl } from './modelAuthProxy';
 import { PROXY_TOKEN_PLACEHOLDER } from './providerSelection';
@@ -122,9 +125,45 @@ describe('shared DeepSeek catalog', () => {
       api: OpenClawApi.OpenAICompletions,
       baseURL: origin + '/v1/' + ProviderName.LobsteraiServer,
       apiKey: 'local-ipc-fixture',
-      models: [expect.objectContaining({ id: SHARED_DEEPSEEK_MODEL_ID, maxTokens: 8192 })],
+      models: [expect.objectContaining({
+        id: SHARED_DEEPSEEK_MODEL_ID, maxTokens: 8192,
+        requestOptionsVersion: 1,
+        thinkingConfig: {
+          defaultLevel: 'high',
+          options: [
+            { level: 'off', openclawLevel: 'off' },
+            { level: 'low', openclawLevel: 'low' },
+            { level: 'high', openclawLevel: 'high' },
+            { level: 'max', openclawLevel: 'xhigh' },
+          ],
+        },
+      })],
     });
   });
+
+  test.each([['off', 'off'], ['low', 'low'], ['high', 'high'], ['max', 'max'], [null, 'high']])(
+    'passes session selection %s through the cached catalog and DSH bridge as %s', (selection, expected) => {
+      const [model] = withSharedDeepseek([], true);
+      updateServerModelMetadataFromResponse([model]);
+      const modelMetadata = getServerModelMetadata(model.modelId);
+      const reasoningEffort = resolveEffectiveDshReasoningEffort({
+        providerId: ProviderName.LobsteraiServer, modelMetadata, sessionThinkingLevel: selection,
+      });
+      expect(reasoningEffort).toBe(expected);
+      const payload = {};
+      invokeModelApiStream({
+        method: 'streamSimple',
+        apiImpl: {
+          streamSimple: (_model: unknown, _context: unknown, options: { onPayload: (p: object) => void }) =>
+            options.onPayload(payload),
+        },
+        model: { id: model.modelId, api: OpenClawApi.OpenAICompletions },
+        modelMeta: { thinkingConfig: modelMetadata?.thinkingConfig, requestOptionsVersion: 1 },
+        requestContext: { reasoningEffort },
+      });
+      expect(payload).toEqual({ lobsterai_options: { version: 1, thinking: { level: expected } } });
+    },
+  );
 
   test('warmup keeps the shared row out of the persisted catalog and rejects stale sessions', async () => {
     const warm = (current: boolean) => runStartupCacheWarmup({
