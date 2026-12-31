@@ -54,6 +54,9 @@ export const APP_UPDATE_URL_UNTRUSTED_ERROR = 'update-url-untrusted';
 /** Stable marker returned when cached installer bytes fail hash validation. */
 export const APP_UPDATE_FILE_INVALID_ERROR = 'update-file-invalid';
 
+/** The running WorkBot installation cannot be safely upgraded in place. */
+export const APP_UPDATE_MANUAL_REQUIRED_ERROR = 'update-manual-required';
+
 export const APP_UPDATE_GRAY_UNAVAILABLE_ERROR = 'update-gray-unavailable';
 
 export const AppUpdateChannel = { Gray: 'gray' } as const;
@@ -78,9 +81,18 @@ export interface AppUpdateDownloadProgress {
   speed: number | undefined;
 }
 
+export interface WorkBotUpdateAsset {
+  sha: string;
+  sha256: string;
+  bytes: number;
+  /** Only present for the signed first-party channel. */
+  portalVersion?: string;
+}
+
 export interface AppUpdateInfo {
   /** Public Windows builds can share an Electron package version. */
   installedBuild?: number;
+  workBotAsset?: WorkBotUpdateAsset;
   latestVersion: string;
   date: string;
   changeLog: { zh: ChangeLogEntry; en: ChangeLogEntry };
@@ -127,8 +139,8 @@ export interface AppUpdateActiveWorkloads {
   hasActiveWorkloads: boolean;
 }
 
-export const APP_UPDATE_POLL_INTERVAL_MS = 2 * 60 * 60 * 1000;
-export const APP_UPDATE_HEARTBEAT_INTERVAL_MS = 30 * 60 * 1000;
+export const APP_UPDATE_STARTUP_DELAY_MS = 5_000;
+export const APP_UPDATE_POLL_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * True when the update URL points at a download landing page that the user

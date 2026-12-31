@@ -153,6 +153,10 @@ const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
 
   const handlePrimary = async () => {
     if (isActing) return;
+    if (updateInfo.workBotAsset && updateState.readyFilePath) {
+      onShowDetails();
+      return;
+    }
     setIsActing(true);
     try {
       await onUpdate();
@@ -201,7 +205,7 @@ const AppUpdateCard: React.FC<AppUpdateCardProps> = ({
   const primaryLabel = isInstalling
     ? i18nService.t('updateInstallingShort')
     : isReady
-      ? i18nService.t('updateRestartNow')
+      ? i18nService.t(updateInfo.workBotAsset ? 'updateAvailableConfirm' : 'updateRestartNow')
       : isError
         ? i18nService.t('updateRetry')
         : i18nService.t('updateAvailableConfirm');

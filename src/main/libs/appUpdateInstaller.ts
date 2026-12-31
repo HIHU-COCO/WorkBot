@@ -1,4 +1,5 @@
 import { exec, execFile, spawn } from 'child_process';
+import { createHash } from 'crypto';
 import { app, session, shell } from 'electron';
 import fs from 'fs';
 import path from 'path';
@@ -7,8 +8,11 @@ import { pipeline } from 'stream/promises';
 
 import {
   APP_UPDATE_ELEVATION_DECLINED_ERROR,
+  APP_UPDATE_FILE_INVALID_ERROR,
+  APP_UPDATE_MANUAL_REQUIRED_ERROR,
   AppUpdateInstallStage,
   type AppUpdateSource,
+  type WorkBotUpdateAsset,
 } from '../../shared/appUpdate/constants';
 import { APP_UPDATE_DOWNLOAD_DIR_NAME } from '../appConstants';
 import { quitAppWithoutConfirmation } from './appQuitConfirmation';
@@ -18,6 +22,7 @@ import {
   WINDOWS_INSTALLER_URL_POLICY_VERSION,
   type WindowsInstallerUrlPolicyReceipt,
 } from './appUpdateUrlPolicy';
+import { fetchWorkBotInstaller } from './workbotUpdate';
 
 export interface AppUpdateDownloadProgress {
   received: number;
@@ -87,6 +92,7 @@ export async function downloadUpdate(
   url: string,
   source: AppUpdateSource,
   onProgress: (progress: AppUpdateDownloadProgress) => void,
+  workBotAsset?: WorkBotUpdateAsset,
 ): Promise<AppUpdateDownloadResult> {
   if (activeDownloadController) {
     throw new Error('A download is already in progress');
@@ -118,8 +124,9 @@ export async function downloadUpdate(
   const ext = path.extname(parsedUrl.pathname) || (process.platform === 'darwin' ? '.dmg' : '.exe');
   const updateDir = path.join(app.getPath('userData'), APP_UPDATE_DOWNLOAD_DIR_NAME);
   const ts = Date.now();
-  const downloadPath = path.join(updateDir, `lobsterai-update-${source}-${ts}${ext}.download`);
-  const finalPath = path.join(updateDir, `lobsterai-update-${source}-${ts}${ext}`);
+  const product = workBotAsset ? 'workbot' : 'lobsterai';
+  const finalPath = path.join(updateDir, `${product}-update-${source}-${ts}${ext}`);
+  const downloadPath = finalPath + '.download';
 
   console.log(`[AppUpdate] Temp path: ${downloadPath}`);
   console.log(`[AppUpdate] Final path: ${finalPath}`);
@@ -146,13 +153,19 @@ export async function downloadUpdate(
   };
 
   try {
-    const response = await session.defaultSession.fetch(url, {
-      signal: controller.signal,
-      // Electron documents Response.url as unreliable for session.fetch().
-      // Reject Windows redirects so the validated input remains the download
-      // source without relying on that field for final-URL provenance.
-      ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
-    });
+    let response: Response;
+    let finalOrigin = validatedWindowsInputUrl?.origin;
+    if (workBotAsset) {
+      resetInactivityTimer();
+      ({ response, finalOrigin } = await fetchWorkBotInstaller(url, workBotAsset, controller.signal));
+    } else {
+      response = await session.defaultSession.fetch(url, {
+        signal: controller.signal,
+        // Electron's Response.url is unreliable. Generic Windows downloads
+        // must still be direct, with no redirects.
+        ...(process.platform === 'win32' ? { redirect: 'error' as const } : {}),
+      });
+    }
 
     console.log(`[AppUpdate] HTTP response: ${response.status} ${response.statusText}`);
 
@@ -165,7 +178,11 @@ export async function downloadUpdate(
     }
 
     const totalHeader = response.headers.get('content-length');
-    const total = totalHeader ? Number(totalHeader) : undefined;
+    if (workBotAsset && (response.status !== 200 || (totalHeader && Number(totalHeader) !== workBotAsset.bytes))) {
+      await response.body.cancel();
+      throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+    }
+    const total = workBotAsset?.bytes ?? (totalHeader ? Number(totalHeader) : undefined);
     console.log(`[AppUpdate] Content-Length: ${totalHeader ?? 'unknown'}`);
 
     let received = 0;
@@ -187,15 +204,21 @@ export async function downloadUpdate(
     emitProgress();
 
     await fs.promises.mkdir(updateDir, { recursive: true });
-    writeStream = fs.createWriteStream(downloadPath);
+    writeStream = fs.createWriteStream(downloadPath, { flags: 'wx' });
 
     const nodeStream = Readable.fromWeb(response.body as any);
+    const digest = workBotAsset ? createHash('sha256') : null;
 
     // Start inactivity timer
     resetInactivityTimer();
 
     nodeStream.on('data', (chunk: Buffer) => {
       received += chunk.length;
+      if (workBotAsset && received > workBotAsset.bytes) {
+        nodeStream.destroy(new Error(APP_UPDATE_FILE_INVALID_ERROR));
+        return;
+      }
+      digest?.update(chunk);
 
       // Reset inactivity timer on each chunk
       resetInactivityTimer();
@@ -222,6 +245,9 @@ export async function downloadUpdate(
 
     // Validate downloaded file
     const stat = await fs.promises.stat(downloadPath);
+    if (workBotAsset && (stat.size !== workBotAsset.bytes || digest?.digest('hex') !== workBotAsset.sha256)) {
+      throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+    }
     console.log(`[AppUpdate] Download complete: ${stat.size} bytes`);
 
     if (stat.size === 0) {
@@ -250,7 +276,7 @@ export async function downloadUpdate(
             windowsInstallerUrlPolicyReceipt: {
               policyVersion: WINDOWS_INSTALLER_URL_POLICY_VERSION,
               inputOrigin: validatedWindowsInputUrl.origin,
-              finalOrigin: validatedWindowsInputUrl.origin,
+              finalOrigin: finalOrigin ?? validatedWindowsInputUrl.origin,
             },
           }
         : {}),
@@ -287,6 +313,8 @@ export async function downloadUpdate(
 }
 
 export interface InstallUpdateOptions {
+  /** A WorkBot release must be reverified while read-locked through process launch. */
+  workBotSha256?: string;
   /** Windows only: forward /NoDefenderExclusion to the installer (enterprise opt-out). */
   noDefenderExclusion?: boolean;
   /** Optional callback invoked as the platform installer advances through stages. */
@@ -942,6 +970,10 @@ export const WINDOWS_UAC_DECLINED_EXIT_CODE = 1223;
  */
 const WINDOWS_INSTALLER_LAUNCH_TIMEOUT_MS = 300_000;
 const WINDOWS_INSTALLER_PATH_ENV = 'LOBSTERAI_UPDATE_INSTALLER_PATH';
+// electron-builder's NSIS APP_GUID for the public com.hihucoco.workbot appId.
+const WORKBOT_REGISTRY_PATH = 'Software\\c6abb6ee-cd07-545d-87c4-c27401ed3c9b';
+const WORKBOT_MANUAL_INSTALL_EXIT = 41;
+const WORKBOT_INVALID_FILE_EXIT = 42;
 
 export interface WindowsPowerShellCandidateOptions {
   systemRoot: string;
@@ -1041,22 +1073,44 @@ export function resolveWindowsPowerShellPath(
  */
 export function buildWindowsInstallerLaunchScript(
   extraArgs: readonly string[] = [],
+  verifiedWorkBot = false,
 ): string {
   const argumentList = [...WINDOWS_UPDATE_INSTALL_ARGS, ...extraArgs]
     .map(arg => `'${arg}'`)
     .join(',');
+  // The assisted NSIS updater reuses the registered location only when a
+  // single scope exists. Never upgrade an unrelated copy from a portable app.
+  const preflight = verifiedWorkBot
+    ? `$exe = $env:WORKBOT_CURRENT_EXECUTABLE; ` +
+      `$root = [System.IO.Path]::GetDirectoryName($exe); ` +
+      `$userPath = [Microsoft.Win32.Registry]::GetValue('HKEY_CURRENT_USER\\${WORKBOT_REGISTRY_PATH}', 'InstallLocation', ''); ` +
+      `$machinePath = [Microsoft.Win32.Registry]::GetValue('HKEY_LOCAL_MACHINE\\${WORKBOT_REGISTRY_PATH}', 'InstallLocation', ''); ` +
+      `if ($userPath -and $machinePath) { exit ${WORKBOT_MANUAL_INSTALL_EXIT} }; ` +
+      `$registered = if ($userPath) { $userPath } else { $machinePath }; ` +
+      `if ([string]::IsNullOrWhiteSpace($registered) -or ` +
+      `[System.IO.Path]::GetFileName($exe) -ine 'WorkBot.exe' -or ` +
+      `$registered.TrimEnd([char]92) -ine $root -or ` +
+      `-not [System.IO.File]::Exists([System.IO.Path]::Combine($root, 'Uninstall WorkBot.exe')) -or ` +
+      `-not [System.IO.File]::Exists([System.IO.Path]::Combine($root, 'resources', 'app.asar'))) ` +
+      `{ exit ${WORKBOT_MANUAL_INSTALL_EXIT} }; ` +
+      `$locked = [System.IO.File]::Open($installer, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read); ` +
+      `$sha = [System.Security.Cryptography.SHA256]::Create(); ` +
+      `$actual = [System.BitConverter]::ToString($sha.ComputeHash($locked)).Replace('-', ''); ` +
+      `if ($actual -ine $env:WORKBOT_INSTALLER_SHA256) { exit ${WORKBOT_INVALID_FILE_EXIT} }; `
+    : '';
   return (
     `$ErrorActionPreference = 'Stop'; ` +
     `$installer = $env:${WINDOWS_INSTALLER_PATH_ENV}; ` +
     `if ([string]::IsNullOrWhiteSpace($installer)) { ` +
     `[Console]::Error.WriteLine('Installer path is missing'); exit 1 }; ` +
-    `try { Start-Process -FilePath $installer -ArgumentList ${argumentList} } ` +
+    `try { ${preflight}Start-Process -FilePath $installer -ArgumentList ${argumentList} } ` +
     `catch { ` +
     `$native = $_.Exception.NativeErrorCode; ` +
     `if ($null -eq $native -and $_.Exception.InnerException) { $native = $_.Exception.InnerException.NativeErrorCode }; ` +
     `[Console]::Error.WriteLine($_.Exception.Message); ` +
     `if ($native -eq ${WINDOWS_UAC_DECLINED_EXIT_CODE}) { exit ${WINDOWS_UAC_DECLINED_EXIT_CODE} }; ` +
-    `exit 1 }`
+    `exit 1 }` +
+    (verifiedWorkBot ? ' finally { if ($sha) { $sha.Dispose() }; if ($locked) { $locked.Dispose() } }' : '')
   );
 }
 
@@ -1114,12 +1168,17 @@ async function installWindowsNsis(
   // kill.
   console.log(`[AppUpdate] Launching Windows installer in update mode: ${exePath}`);
   options?.onStageChange?.(AppUpdateInstallStage.Installing);
-  const extraArgs = options?.noDefenderExclusion === true
+  const digest = options?.workBotSha256;
+  const verifiedWorkBot = digest !== undefined;
+  if (verifiedWorkBot && !/^[a-f0-9]{64}$/.test(digest)) throw new Error(APP_UPDATE_FILE_INVALID_ERROR);
+  const extraArgs = verifiedWorkBot || options?.noDefenderExclusion === true
     ? [WINDOWS_NO_DEFENDER_EXCLUSION_ARG]
     : [];
   const powerShellPath = resolveWindowsPowerShellPath();
   if (powerShellPath) {
     console.log(`[AppUpdate] Using trusted Windows PowerShell: ${powerShellPath}`);
+  } else if (verifiedWorkBot) {
+    throw new Error(APP_UPDATE_MANUAL_REQUIRED_ERROR);
   } else {
     console.warn('[AppUpdate] Trusted Windows PowerShell unavailable; using wizard fallback');
   }
@@ -1130,12 +1189,16 @@ async function installWindowsNsis(
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          buildWindowsInstallerLaunchScript(extraArgs),
+          buildWindowsInstallerLaunchScript(extraArgs, verifiedWorkBot),
         ],
         WINDOWS_INSTALLER_LAUNCH_TIMEOUT_MS,
         {
           ...process.env,
           [WINDOWS_INSTALLER_PATH_ENV]: exePath,
+          ...(verifiedWorkBot ? {
+            WORKBOT_INSTALLER_SHA256: digest,
+            WORKBOT_CURRENT_EXECUTABLE: process.execPath,
+          } : {}),
         },
       )
     : {
@@ -1157,6 +1220,13 @@ async function installWindowsNsis(
     // it would immediately raise a second elevation prompt.
     console.warn('[AppUpdate] update install declined at the UAC prompt');
     throw new Error(APP_UPDATE_ELEVATION_DECLINED_ERROR);
+  }
+
+  if (verifiedWorkBot) {
+    // The wizard fallback cannot keep the file locked during validation.
+    console.error('[AppUpdate] WorkBot preflight or launch failed, code:', launch.code);
+    throw new Error(launch.code === WORKBOT_INVALID_FILE_EXIT
+      ? APP_UPDATE_FILE_INVALID_ERROR : APP_UPDATE_MANUAL_REQUIRED_ERROR);
   }
 
   // PowerShell unavailable or blocked (policy, security software): fall back

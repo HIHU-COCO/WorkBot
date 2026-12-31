@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { EventEmitter } from 'events';
 import fs from 'fs';
 import os from 'os';
@@ -62,7 +63,12 @@ vi.mock('child_process', async (importOriginal) => {
   };
 });
 
-import { APP_UPDATE_ELEVATION_DECLINED_ERROR } from '../../shared/appUpdate/constants';
+import {
+  APP_UPDATE_ELEVATION_DECLINED_ERROR,
+  APP_UPDATE_FILE_INVALID_ERROR,
+  APP_UPDATE_MANUAL_REQUIRED_ERROR,
+  AppUpdateInstallStage,
+} from '../../shared/appUpdate/constants';
 import {
   buildMacSwapInstallCommand,
   buildMacSwapPaths,
@@ -147,6 +153,66 @@ describe('Windows update install', () => {
     // The wizard path must not run: silent launch succeeded.
     expect(mocks.openPath).not.toHaveBeenCalled();
     expect(mocks.showItemInFolder).not.toHaveBeenCalled();
+  });
+
+  test('WorkBot verifies the installed copy and locked bytes before a visible update and restart', async () => {
+    mockSilentLaunchResult(null);
+    const digest = 'a'.repeat(64);
+    const onStageChange = vi.fn();
+    await installUpdate(INSTALLER_PATH, { workBotSha256: digest, onStageChange });
+
+    expect(cpMocks.execFile).toHaveBeenCalledOnce();
+    const [, args, options] = cpMocks.execFile.mock.calls[0] as [string, string[], { env: NodeJS.ProcessEnv }];
+    const script = args[args.length - 1];
+    expect(script).toContain("'--force-run','--updated','/NoDefenderExclusion'");
+    expect(script).not.toContain("'/S'");
+    expect(script).not.toContain(INSTALLER_PATH);
+    expect(script).not.toContain(digest);
+    expect(options.env.WORKBOT_CURRENT_EXECUTABLE).toBe(process.execPath);
+    expect(options.env.WORKBOT_INSTALLER_SHA256).toBe(digest);
+    expect(options.env.LOBSTERAI_UPDATE_INSTALLER_PATH).toBe(INSTALLER_PATH);
+    for (const scope of ['HKEY_CURRENT_USER', 'HKEY_LOCAL_MACHINE']) {
+      expect(script).toContain(`${scope}\\Software\\c6abb6ee-cd07-545d-87c4-c27401ed3c9b', 'InstallLocation'`);
+    }
+    expect(script).toContain('if ($userPath -and $machinePath) { exit 41 }');
+    expect(script).toContain("GetFileName($exe) -ine 'WorkBot.exe'");
+    expect(script).toContain('$registered.TrimEnd([char]92) -ine $root');
+    expect(script).toContain('Uninstall WorkBot.exe');
+    expect(script).toContain("'resources', 'app.asar'");
+    expect(script).toContain('[System.IO.FileShare]::Read');
+    expect(script).toContain('SHA256]::Create()');
+    expect(script).toContain('$sha.ComputeHash($locked)');
+    expect(script).toContain('if ($actual -ine $env:WORKBOT_INSTALLER_SHA256) { exit 42 }');
+    expect(script.indexOf('ComputeHash')).toBeLessThan(script.indexOf('Start-Process'));
+    expect(script.indexOf('Start-Process')).toBeLessThan(script.indexOf('$locked.Dispose()'));
+    expect(onStageChange.mock.calls).toEqual([[AppUpdateInstallStage.Installing], [AppUpdateInstallStage.Relaunching]]);
+    expect(mocks.openPath).not.toHaveBeenCalled();
+    expect(mocks.quit).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    [1, APP_UPDATE_MANUAL_REQUIRED_ERROR],
+    [41, APP_UPDATE_MANUAL_REQUIRED_ERROR],
+    [42, APP_UPDATE_FILE_INVALID_ERROR],
+    [WINDOWS_UAC_DECLINED_EXIT_CODE, APP_UPDATE_ELEVATION_DECLINED_ERROR],
+    ['EACCES', APP_UPDATE_MANUAL_REQUIRED_ERROR],
+  ] as const)('WorkBot stays open without a wizard fallback on launch failure %s', async (code, message) => {
+    mockSilentLaunchResult(Object.assign(new Error('failed'), { code }));
+    await expect(installUpdate(INSTALLER_PATH, { workBotSha256: 'e'.repeat(64) })).rejects.toThrow(message);
+    expect(mocks.openPath).not.toHaveBeenCalled();
+    expect(mocks.showItemInFolder).not.toHaveBeenCalled();
+    expect(mocks.quit).not.toHaveBeenCalled();
+  });
+
+  test('WorkBot rejects invalid digests and missing system PowerShell before attempting launch', async () => {
+    await expect(installUpdate(INSTALLER_PATH, { workBotSha256: '' })).rejects.toThrow(APP_UPDATE_FILE_INVALID_ERROR);
+    vi.mocked(fs.lstatSync).mockImplementation(() => { throw new Error('unavailable'); });
+    await expect(installUpdate(INSTALLER_PATH, { workBotSha256: 'e'.repeat(64) }))
+      .rejects.toThrow(APP_UPDATE_MANUAL_REQUIRED_ERROR);
+    expect(cpMocks.execFile).not.toHaveBeenCalled();
+    expect(mocks.openPath).not.toHaveBeenCalled();
+    expect(mocks.showItemInFolder).not.toHaveBeenCalled();
+    expect(mocks.quit).not.toHaveBeenCalled();
   });
 
   test('maps a declined UAC prompt to the stable marker and stays running', async () => {
@@ -362,6 +428,35 @@ describe('Windows update download URL enforcement', () => {
     expect(mocks.fetch).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(tmpDir, 'updates'))).toBe(false);
   });
+
+  const workBotBytes = 'WorkBot release bytes';
+  const workBotAsset = {
+    bytes: workBotBytes.length,
+    sha: 'd'.repeat(40),
+    sha256: createHash('sha256').update(workBotBytes).digest('hex'),
+  };
+  const workBotUrl = 'https://github.com/HIHU-COCO/WorkBot/releases/download/win-' + workBotAsset.sha + '/WorkBot-Setup-x64.exe';
+
+  test('WorkBot validates the release before making a downloaded file installable', async () => {
+    const cdn = 'https://release-assets.githubusercontent.com/github-production-release-asset/1517677071/asset';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.redirect(cdn))
+      .mockResolvedValueOnce(new Response(workBotBytes));
+    const result = await downloadUpdate(workBotUrl, 'auto', () => {}, workBotAsset);
+    expect(result.windowsInstallerUrlPolicyReceipt).toMatchObject({
+      inputOrigin: 'https://github.com', finalOrigin: new URL(cdn).origin,
+    });
+    expect(path.basename(result.filePath)).toMatch(/^workbot-update-auto-\d+\.exe$/);
+    expect(fs.readFileSync(result.filePath, 'utf8')).toBe(workBotBytes);
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  test.each([workBotBytes.slice(1), workBotBytes + '!', workBotBytes.toUpperCase()])(
+    'WorkBot rejects truncated, oversized and modified installers (%s)', async bytes => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(bytes));
+      await expect(downloadUpdate(workBotUrl, 'auto', () => {}, workBotAsset)).rejects.toThrow('update-file-invalid');
+      expect(fs.readdirSync(path.join(tmpDir, 'updates'))).toEqual([]);
+    },
+  );
 
   test('downloads directly without relying on Electron response.url', async () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});

@@ -5,6 +5,7 @@ import { i18nService } from '../../services/i18n';
 import Modal from '../common/Modal';
 
 interface AppUpdateInstallConfirmDialogProps {
+  workloadUnknown?: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -14,10 +15,12 @@ interface AppUpdateInstallConfirmDialogProps {
  * running: installing quits the app, which cuts that work short.
  */
 const AppUpdateInstallConfirmDialog: React.FC<AppUpdateInstallConfirmDialogProps> = ({
+  workloadUnknown,
   onCancel,
   onConfirm,
 }) => (
   <Modal
+    containFocus
     onClose={onCancel}
     onEscape={onCancel}
     overlayClassName="fixed inset-0 z-[9999] flex items-center justify-center modal-backdrop px-4"
@@ -25,10 +28,11 @@ const AppUpdateInstallConfirmDialog: React.FC<AppUpdateInstallConfirmDialogProps
   >
     <div
       role="alertdialog"
+      tabIndex={-1}
       aria-modal="true"
       aria-labelledby="app-update-install-confirm-title"
       aria-describedby="app-update-install-confirm-message"
-      className="p-6"
+      className="rounded-2xl p-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary/30"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -37,7 +41,7 @@ const AppUpdateInstallConfirmDialog: React.FC<AppUpdateInstallConfirmDialogProps
             aria-hidden="true"
           />
           <h2 id="app-update-install-confirm-title" className="text-base font-semibold leading-6 text-foreground">
-            {i18nService.t('updateInstallConfirmTitle')}
+            {i18nService.t(workloadUnknown ? 'updateInstallUnknownTitle' : 'updateInstallConfirmTitle')}
           </h2>
         </div>
         <button
@@ -52,7 +56,7 @@ const AppUpdateInstallConfirmDialog: React.FC<AppUpdateInstallConfirmDialogProps
       </div>
 
       <p id="app-update-install-confirm-message" className="mt-2.5 text-sm leading-relaxed text-secondary">
-        {i18nService.t('updateInstallConfirmMessage')}
+        {i18nService.t(workloadUnknown ? 'updateInstallUnknownMessage' : 'updateInstallConfirmMessage')}
       </p>
 
       <div className="mt-6 flex items-center justify-end gap-2.5">

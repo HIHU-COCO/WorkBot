@@ -11,6 +11,8 @@ import {
 
 interface ModalProps {
   isOpen?: boolean;
+  /** Keep keyboard interaction inside a prompt opened over an active editor. */
+  containFocus?: boolean;
   onClose: () => void;
   /**
    * Opt-in Escape handling. Runs only while this modal is the topmost one, so a
@@ -32,6 +34,7 @@ interface ModalProps {
  */
 const Modal: React.FC<ModalProps> = ({
   isOpen,
+  containFocus = false,
   onClose,
   onEscape,
   className,
@@ -48,6 +51,17 @@ const Modal: React.FC<ModalProps> = ({
   const onEscapeRef = useRef(onEscape);
   const escapeEnabled = Boolean(onEscape);
   const isVisible = isOpen !== false;
+  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isVisible || !containFocus || !panel.current) return undefined;
+    const previous = document.activeElement;
+    // Do not focus the install button: pressing Enter may still be part of a draft.
+    panel.current.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]')?.focus({ preventScroll: true });
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [containFocus, isVisible]);
 
   useEffect(() => {
     onEscapeRef.current = onEscape;
@@ -91,6 +105,20 @@ const Modal: React.FC<ModalProps> = ({
       }}
     >
       <div
+        ref={panel}
+        onKeyDown={containFocus ? event => {
+          if (event.key !== 'Tab' || !isTopModalEscapeLayer(layerId)) return;
+          const items = event.currentTarget.querySelectorAll<HTMLElement>(
+            'button:enabled, a[href], input:enabled, [tabindex="0"]',
+          );
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (!first || (event.target as HTMLElement).matches('[role="dialog"], [role="alertdialog"]') ||
+              event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+          }
+        } : undefined}
         className={`non-draggable ${className ?? ''}`}
         onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.stopPropagation(); onClick?.(e); }}

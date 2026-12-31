@@ -638,7 +638,7 @@ describe('Windows installer hardening contracts', () => {
     expect(stopMacro).toContain('exit $$unique.Count');
   });
 
-  test('sweeps every process running from the install tree, excluding itself', () => {
+  test('only sweeps processes running from the install tree, excluding itself', () => {
     // Name filters alone miss python-win skill/MCP servers and bundled
     // git/ssh helpers; a survivor under the tree held a handle that failed
     // the old-install replacement in the field (2026-09-01). The sweep is
@@ -664,7 +664,13 @@ describe('Windows installer hardening contracts', () => {
 
     // The unelevated kill loop, the elevated fallback, and the survivor
     // snapshot must all use the same sweep so diagnostics describe the same
-    // process set the kill acted on.
+    // process set the kill acted on. No additional name or wildcard queries
+    // may pull in a different product or another installation of WorkBot.
+    expect(stopMacro.match(/\bGet-Process\b/gi)).toHaveLength(3);
+    expect(stopMacro.match(/Get-Process -ErrorAction SilentlyContinue \| Where-Object /g)).toHaveLength(3);
+    // The elevated helper inherits the normalized root. Both outer scripts
+    // need a trailing separator so WorkBot does not match WorkBot-Other.
+    expect(stopMacro.match(/\$\$root = \$\$root \+ \[char\]92/g)).toHaveLength(2);
     const sweeps = stopMacro.match(
       /`?\$\$fp\.StartsWith\(`?\$\$root, \[System\.StringComparison\]::OrdinalIgnoreCase\)/g,
     );

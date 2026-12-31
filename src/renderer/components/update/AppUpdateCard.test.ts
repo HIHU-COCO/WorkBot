@@ -46,6 +46,14 @@ const renderCard = (
 );
 
 describe('AppUpdateCard', () => {
+  test('a ready WorkBot card offers an update without claiming it restarts immediately', () => {
+    const state = createState(AppUpdateStatus.Ready);
+    state.info!.workBotAsset = { sha: 'a'.repeat(40), sha256: 'b'.repeat(64), bytes: 100 };
+    const html = renderCard(state);
+    expect(html).toContain('立即更新');
+    expect(html).not.toContain('重启完成更新');
+  });
+
   test('renders a neutral high-contrast ready card with meta changelog trigger and single primary CTA', () => {
     const html = renderCard(createState(AppUpdateStatus.Ready));
 
