@@ -111,8 +111,8 @@ describe('WorkBot desktop account service', () => {
     expect(request.mock.calls[3][0]).toBe(site + '/api/logout');
     for (const [, options] of request.mock.calls) expect(options?.redirect).toBe('error');
   });
-  test('binds shared chat to the verified HTTPS issuer and current session only', async () => {
-    const origin = 'https://accounts.workbot.test';
+  const issuers = ['https://accounts.workbot.test', 'https://accounts.workbot.test/workbot'];
+  test.each(issuers)('binds shared chat to the verified issuer %s and current session only', async origin => {
     const endpoint = origin + '/api/workbot/v1/chat/completions';
     const signal = new AbortController().signal;
     const body = new TextEncoder().encode('{}');
