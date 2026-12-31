@@ -7,7 +7,7 @@ export type PhoneAction = typeof PhoneAction[keyof typeof PhoneAction];
 export interface PhoneView {
   phase: 'off' | 'pair' | 'confirm' | 'connected' | 'expired' | 'unavailable' | 'signedOut';
   awake: boolean;
-  code?: string;
+  name?: string;
   check?: string;
   url?: string;
   expires?: number;

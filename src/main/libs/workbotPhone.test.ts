@@ -28,19 +28,22 @@ test('approval is local, replay is idempotent, stale requests and account change
   const awake = vi.fn();
   const submit = vi.fn(async () => 'session');
   const bridge = new WorkBotPhone({
+    identity: () => ({ installationId: randomUUID(), name: 'Work PC', deviceKey: 'a'.repeat(43) }),
     session: () => current ? {
       base: 'https://site.test/workbot', current: () => current,
       async request(data) {
         const { action } = data as { action: string };
-        if (action === 'open') return Response.json({ code: '12345678', ticket: 't'.repeat(43) });
+        if (action === 'capabilities') return Response.json({ enabled: true, protocolVersions: [1], capabilities: ['same_account_access'] });
+        if (action === 'ticket') return new Response(null, { status: 503 });
+        if (action === 'open') return Response.json({ deviceId: randomUUID() });
         if (action === 'approve') approved = true;
-        return Response.json({ check: '1234', approved, pending: command, ttl: 30000 });
+        return Response.json({ requestId: command.id, check: '1234', approved, pending: command, ttl: 30000 });
       },
     } : null,
     submit, read: () => null, awake,
   });
   const initial = await bridge.control('open');
-  expect(initial.url).toBe('https://site.test/workbot/mobile/#12345678');
+  expect(initial.url).toBe('https://site.test/workbot/mobile/');
   await vi.advanceTimersByTimeAsync(1800);
   await bridge.control('awake');
   await bridge.control('approve', 'wrong');

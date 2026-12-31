@@ -15,41 +15,41 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WorkBotConnectionTest {
-    @Test fun onlyRecognizedLinksCanPrefillThePairingCode() {
-        val link = WorkBotConnection()
-        for (value in listOf("https://invalid", "workbot://pair/1234567", "workbot://pair/12345678?key=x"))
-            link.receive(value)
-        assertEquals("", link.code)
-        link.receive("workbot://pair/12345678")
-        assertEquals("12345678", link.code)
-        assertEquals(WorkBotConnection.Stage.LOGIN, link.stage)
-    }
-
     @Test fun nativeLoginPairConfirmStartContinueAndDisconnect() = runBlocking {
         val sends = AtomicInteger()
         var receipt = ""
+        var pairing = ""
         val grant = "z".repeat(43)
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val request = chain.request()
-            val call = JSONObject(Buffer().also { request.body!!.writeTo(it) }.readUtf8())
+            val call = request.body?.let { body -> JSONObject(Buffer().also { body.writeTo(it) }.readUtf8()) } ?: JSONObject()
             val reply = Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK")
             assertEquals("https://portal.invalid", request.header("Origin"))
             if (request.url.encodedPath.endsWith("/login")) {
                 assertNull(request.header("Cookie"))
                 reply.header("Set-Cookie", "wb_session=$grant; Secure; HttpOnly")
             } else assertEquals("wb_session=$grant", request.header("Cookie"))
-            val body = when (call.optString("action")) {
-                "join" -> {
-                    assertEquals("12345678", call.getString("code"))
-                    """{"check":"1234","pairing":"pair"}"""
+            val body = when (request.url.encodedPath.substringAfterLast('/')) {
+                "capabilities" -> """{"enabled":true,"protocolVersions":[1]}"""
+                "register" -> {
+                    assertEquals("mobile", call.getString("kind"))
+                    """{"deviceId":"phone"}"""
+                }
+                "devices" -> {
+                    assertEquals("phone.secret", request.header("X-Remote-Device-Credential"))
+                    """{"items":[{"deviceId":"pc","name":"work","connectionStatus":"online","remoteEnabled":true}]}"""
+                }
+                "access-requests" -> {
+                    pairing = call.getString("requestId")
+                    """{"check":"1234","requestId":"$pairing"}"""
                 }
                 "status" -> {
-                    assertEquals("pair", call.getString("pairing"))
+                    assertEquals(pairing, call.getString("pairing"))
                     val tasks = if (receipt.isEmpty()) "[]" else
                         """[{"id":"s","title":"test","status":"completed","messages":[{"role":"assistant","text":"hello"}]}]"""
-                    """{"pairing":"pair","online":true,"approved":true,"tasks":$tasks,"receipt":{"id":"$receipt","task":"s"}}"""
+                    """{"pairing":"$pairing","online":true,"approved":true,"tasks":$tasks,"receipt":{"id":"$receipt","task":"s"}}"""
                 }
-                "send" -> {
+                "commands" -> {
                     assertEquals(if (sends.getAndIncrement() == 0) "" else "s", call.getString("task"))
                     receipt = call.getString("id")
                     "{}"
@@ -62,9 +62,13 @@ class WorkBotConnectionTest {
         Dispatchers.setMain(Dispatchers.Unconfined)
         suspend fun waitFor(done: () -> Boolean) = withTimeout(6000) { while (!done()) delay(20) }
         try {
-            link.receive("workbot://pair/12345678")
+            link.loadIdentity = { RemoteMobileIdentity("install", "secret") }
             link.email = "qa@example.test"
             link.login("fixture")
+            waitFor { link.devices.isNotEmpty() }
+            assertEquals(WorkBotConnection.Stage.PAIR, link.stage)
+            assertEquals("work", link.devices.single().displayName)
+            link.pair(link.devices.single())
             waitFor { link.stage == WorkBotConnection.Stage.TASKS }
             assertEquals("1234", link.check)
             repeat(2) {

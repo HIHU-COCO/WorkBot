@@ -23,7 +23,7 @@ internal fun WorkBotPairing(link: WorkBotConnection) {
     val enabled = !link.busy && when {
         login -> link.email.isNotBlank() && password.isNotBlank()
         confirming -> true
-        else -> link.code.length == 8
+        else -> true
     }
     Box(Modifier.fillMaxSize().loginBackground(true).safeDrawingPadding().imePadding()
         .verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
@@ -38,7 +38,7 @@ internal fun WorkBotPairing(link: WorkBotConnection) {
             Text(when {
                 login -> "使用与电脑端相同的 WorkBot 邮箱账号。"
                 confirming -> "请核对电脑与手机上的号码，确认一致后在电脑上点「允许连接」。"
-                else -> "在电脑端打开「连接手机」，开启允许连接，然后输入 8 位配对码。"
+                else -> "在电脑端开启「允许手机连接此电脑」，然后选择同一账号下的在线电脑。"
             }, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (login) {
                 OutlinedTextField(link.email, { link.email = it.take(254) }, Modifier.fillMaxWidth(),
@@ -51,18 +51,24 @@ internal fun WorkBotPairing(link: WorkBotConnection) {
             } else if (confirming) {
                 Text(link.check, style = MaterialTheme.typography.displayMedium)
             } else {
-                OutlinedTextField(link.code, { link.code = it.filter { c -> c in '0'..'9' }.take(8) },
-                    Modifier.fillMaxWidth(), label = { Text("配对码") }, enabled = !link.busy,
-                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                if (link.devices.isEmpty()) {
+                    Text("暂未发现在线电脑", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                link.devices.forEach { desktop ->
+                    DevicePickerRow(desktop, "申请连接", RemoteDesktopVisualState.NEEDS_ACCESS, false,
+                        MaterialTheme.colorScheme.primary, largeText = false,
+                        allowAccessRequest = !link.busy && desktop.isOnline && desktop.remoteEnabled,
+                        onClick = { link.pair(desktop) })
+                }
             }
             if (link.notice.isNotBlank()) Text(link.notice, color = MaterialTheme.colorScheme.error)
             Button(enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), onClick = {
                 when {
                     login -> { link.login(password); password = "" }
                     confirming -> link.leave()
-                    else -> link.pair()
+                    else -> link.refresh()
                 }
-            }) { Text(if (link.busy) "请稍候…" else if (login) "登录" else if (confirming) "取消连接" else "请求连接") }
+            }) { Text(if (link.busy) "请稍候…" else if (login) "登录" else if (confirming) "取消连接" else "刷新电脑列表") }
             if (!login && !confirming) TextButton(enabled = !link.busy, onClick = { link.leave(true) }) {
                 Text("切换账号")
             }

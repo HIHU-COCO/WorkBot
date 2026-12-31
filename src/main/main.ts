@@ -852,7 +852,7 @@ import {
 } from './remote/automationOwnership';
 import { payloadHash, sameOwner } from './remote/canonical';
 import { captureDesktopInput, desktopInputCaptureEnabled, resolveStagedDesktopImages } from './remote/desktopInputMetadata';
-import { RemoteIdentityErrorReason } from './remote/installationIdentity';
+import { loadRemoteIdentity, RemoteIdentityErrorReason } from './remote/installationIdentity';
 import { RemoteAccountTransition } from './remote/remoteAccountTransition';
 import { RemoteBridge } from './remote/remoteBridge';
 import { disableRemoteBeforeInitialization, readRemoteDisableIntent } from './remote/remoteDisableIntent';
@@ -12366,6 +12366,11 @@ if (!gotTheLock) {
   const phoneReady = () => !isQuitting && accountRuntimeReady && remoteCredentialsAllowed
     && !isAuthGateBlocked() && !resolveEnterpriseConfigPath() && canAccessCoworkIpcStore();
   phone = new WorkBotPhone({
+    identity: () => {
+      const root = app.getPath('userData');
+      const { installationId, deviceKey } = loadRemoteIdentity(path.join(root, 'workbot-remote'), root, safeStorage);
+      return { installationId, deviceKey, name: os.hostname().slice(0, 80) };
+    },
     session: () => phoneReady() ? workBotSession?.phoneSession() ?? null : null,
     read: id => phoneReady() && canViewCoworkSession(id) ? getCoworkStore().getSession(id, 64) : null,
     async submit(prompt, _turn, sessionId) {

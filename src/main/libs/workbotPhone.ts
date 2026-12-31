@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { REMOTE_PROTOCOL_VERSION, RemoteCapability } from '../../shared/remote/constants';
 import { PhoneAction, type PhoneView } from '../../shared/workbotPhone/constants';
 import type { CoworkSession } from '../coworkStore';
 
@@ -10,6 +11,7 @@ interface Link {
   request(input: object): Promise<Response>;
 }
 interface Deps {
+  identity(): { name: string; installationId: string; deviceKey: string };
   session(): Link | null;
   submit(prompt: string, turn: string, sessionId?: string): Promise<string | undefined>;
   read(id: string): Task | null;
@@ -17,6 +19,9 @@ interface Deps {
 }
 interface Connected extends Link {
   ticket: string;
+  requestId?: string;
+  socket?: WebSocket;
+  retry?: ReturnType<typeof setTimeout>;
   tasks: Map<string, string>;
   results: Map<string, string>;
   lastSuccess: number;
@@ -66,6 +71,8 @@ export class WorkBotPhone {
   close(phase: PhoneView['phase'] = 'off') {
     clearTimeout(this.timer);
     const old = this.link;
+    clearTimeout(old?.retry);
+    old?.socket?.close();
     this.link = undefined;
     this.opening = undefined;
     this.receipt = undefined;
@@ -84,17 +91,24 @@ export class WorkBotPhone {
       const opening = this.deps.session()!;
       this.opening = opening;
       try {
-        const res = await opening.request({ action: 'open' });
+        const discovery = await opening.request({ action: 'capabilities' });
+        const caps = discovery.ok ? await discovery.json() : null;
+        if (!caps?.enabled || !caps.protocolVersions?.includes(REMOTE_PROTOCOL_VERSION) ||
+            !caps.capabilities?.includes(RemoteCapability.SameAccountAccess)) throw new Error('Unsupported remote service');
+        if (this.opening !== opening || !opening.current()) return this.view;
+        const identity = this.deps.identity();
+        const res = await opening.request({ action: 'open', ...identity, kind: 'desktop', protocolVersion: REMOTE_PROTOCOL_VERSION });
         if (!res.ok) throw new Error('mobile unavailable');
-        const { code, ticket } = await res.json();
-        if (!/^[0-9]{8}$/.test(code) || !/^[\w-]{43}$/.test(ticket)) throw new Error('mobile unavailable');
+        const { deviceId } = await res.json();
+        if (!validId(deviceId)) throw new Error('mobile unavailable');
+        const ticket = deviceId + '.' + identity.deviceKey;
         if (this.opening !== opening || !opening.current()) {
           if (opening.current()) void opening.request({ action: 'close', ticket }).catch(() => {});
           return this.view;
         }
         this.link = { ...opening, ticket, tasks: new Map(), results: new Map(), lastSuccess: Date.now() };
-        this.view = { phase: 'pair', code, awake: false, expires: Date.now() + 120000,
-          url: opening.base + '/mobile/#' + code };
+        this.view = { phase: 'pair', name: identity.name, awake: false, url: opening.base + '/mobile/' };
+        void this.connect(this.link);
         void this.poll();
       } catch {
         if (this.opening === opening) this.close('unavailable');
@@ -113,6 +127,41 @@ export class WorkBotPhone {
     return this.view;
   }
 
+  // Match the desktop RemoteBridge handshake. WS carries invalidations, never task data.
+  private async connect(link: Connected) {
+    if (link !== this.link || !link.current()) return;
+    const retry = () => {
+      if (link === this.link) link.retry = setTimeout(() => void this.connect(link), 15000);
+    };
+    try {
+      const res = await link.request({ action: 'ticket', ticket: link.ticket, protocolVersion: REMOTE_PROTOCOL_VERSION, projectionVersion: 4 });
+      if (!res.ok) throw new Error('Ticket unavailable');
+      const data = await res.json();
+      if (link !== this.link || !link.current()) return;
+      const url = new URL(data.wsUrl);
+      const base = new URL(link.base);
+      if (url.protocol !== 'wss:' || url.host !== base.host || url.username || url.password ||
+          url.pathname !== base.pathname.replace(/\/$/, '') + '/api/remote/v1/ws' ||
+          !/^\?ticket=[\w-]{43}$/.test(url.search) || url.hash || !(Date.parse(data.expiresAt) > Date.now())) return;
+      const socket = new WebSocket(url);
+      link.socket = socket;
+      const requestId = randomUUID();
+      socket.onclose = retry;
+      socket.onerror = () => socket.close();
+      socket.onmessage = evt => {
+        if (link !== this.link || !link.current()) return socket.close();
+        try {
+          const frame = JSON.parse(String(evt.data));
+          if (frame.type === 'hello' && frame.protocolVersion === REMOTE_PROTOCOL_VERSION) {
+            socket.send(JSON.stringify({ type: 'subscribe', catalog: true, sessions: [], requestId }));
+          } else if (['access.changed', 'command.changed', 'subscribed'].includes(frame.type) && !this.busy) {
+            void this.poll();
+          }
+        } catch { socket.close(); }
+      };
+    } catch { retry(); }
+  }
+
   private async poll() {
     clearTimeout(this.timer);
     const link = this.link;
@@ -126,6 +175,7 @@ export class WorkBotPhone {
       const confirm = this.confirmation;
       const response = await link.request({
         action: confirm ? 'approve' : 'sync', check: confirm, ticket: link.ticket,
+        ...(confirm ? { decision: 'approve', requestId: link.requestId } : {}),
         ...this.receipt, ...(this.prev !== snapshot ? { tasks } : {}),
       });
       if (link !== this.link) return;
@@ -141,7 +191,9 @@ export class WorkBotPhone {
       if (data.approved !== true) {
         if (this.view.phase === 'connected') return this.close('expired');
         if (typeof data.check === 'string' && /^\d{4}$/.test(data.check)) {
-          this.view = { phase: 'confirm', check: data.check, awake: this.view.awake, expires };
+          if (!validId(data.requestId)) return this.close('expired');
+          link.requestId = data.requestId;
+          this.view = { phase: 'confirm', name: data.mobileName, check: data.check, awake: this.view.awake, expires };
         } else this.view = { ...this.view, expires, reconnecting: false };
         return;
       }
@@ -174,7 +226,7 @@ export class WorkBotPhone {
     } finally {
       this.busy = false;
       if (link === this.link) this.timer = setTimeout(() => void this.poll(),
-        this.receipt || (this.confirmation && !this.view.reconnecting) ? 150 : this.view.phase === 'connected' ? 2300 : 1500);
+        this.receipt || (this.confirmation && !this.view.reconnecting) ? 150 : this.view.phase === 'connected' && link.tasks.size ? 2300 : link.socket?.readyState === 1 ? 7500 : 2000);
     }
   }
 }

@@ -164,9 +164,15 @@ export class WorkBotAccount {
   }
 
   async requestPhone(grant: WorkBotGrant, body: object, signal: AbortSignal) {
-    return this.request(this.origin + '/api/mobile/desktop', {
-      method: 'POST', signal, redirect: 'error', credentials: 'omit', body: JSON.stringify(body),
-      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant) },
+    const { action, ticket, requestId, ...data } = body as Record<string, unknown>;
+    const route = action === 'open' ? '/devices/register' : action === 'ticket' ? '/connection-tickets'
+      : action === 'close' ? '/grants/revoke' : action === 'approve' ? '/access-requests/' + encodeURIComponent(String(requestId)) + '/decision'
+      : action === 'capabilities' ? '/capabilities' : '/desktop/sync';
+    const get = action === 'capabilities';
+    return this.request(this.origin + '/api/remote/v1' + route, {
+      method: get ? 'GET' : 'POST', signal, redirect: 'error', credentials: 'omit', body: get ? undefined : JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json', 'X-WorkBot-Session': this.open(grant),
+        ...(typeof ticket === 'string' ? { 'X-Remote-Device-Credential': ticket } : {}) },
     });
   }
 

@@ -4,8 +4,6 @@ main { max-width: 440px; margin: auto; padding: max(38px,env(safe-area-inset-top
 h1 { margin: 16px 0 8px; font-size: 26px; line-height: 1.4; text-wrap: balance }
 p, small, span { color: #4c5d76 }
 p { margin: 10px auto 24px }
-#pair { background: #fff; border-radius: 18px; padding: 16px; margin-bottom: 24px; border: 1px solid #d7dfec }
-strong { display: block; letter-spacing: .14em; font-size: clamp(26px,8vw,34px); font-variant-numeric: tabular-nums }
 a { text-decoration: none; display: block; margin: 12px auto; min-height: 52px; line-height: 50px; border-radius: 14px; color: #fff; font-weight: 600; background: #2158d5; border: 1px solid #2158d5; touch-action: manipulation }
 a:focus-visible { outline: 3px solid #1562ce; outline-offset: 4px }
 a[hidden] { display: none }
@@ -14,6 +12,6 @@ a[hidden] { display: none }
 @media (prefers-color-scheme: dark) {
   body { color: #f4f7ff; background: #101723 }
   p, small, span { color: #c2cde1 }
-  #pair, #download { background: #192539; border-color: #405375 }
+  #download { background: #192539; border-color: #405375 }
   #download { color: #a6c4ff }
 }

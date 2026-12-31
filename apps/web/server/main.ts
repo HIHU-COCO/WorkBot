@@ -60,7 +60,7 @@ export function createSite(store: Store, options: {
     if (!origins.some(origin => new URL(origin).host === req.headers.host))
       throw new RequestError('origin', 403);
     const path = new URL(req.url || '/', origins[0]).pathname;
-    if (path.startsWith('/mobile/') || path.startsWith('/api/mobile/')) {
+    if (path.startsWith('/mobile/') || path.startsWith('/api/remote/v1/')) {
       if (req.url !== path) throw new RequestError('missing', 404);
       const origin = origins.find(value => new URL(value).host === req.headers.host)!;
       return mobile(req, res, path, origin);
@@ -146,7 +146,7 @@ export function createSite(store: Store, options: {
     if (head) return res.end();
     return pipeline(createReadStream(join(store.files, release.sha)), res);
   }
-  return createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (req, res) => {
+  return mobile.attach(createServer({ requestTimeout: 30000, headersTimeout: 15000 }, (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
@@ -161,7 +161,7 @@ export function createSite(store: Store, options: {
       res.statusCode = known ? error.status : 500;
       send(res, { error: known ? error.message : 'service' });
     });
-  });
+  }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

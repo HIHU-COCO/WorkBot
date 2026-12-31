@@ -865,7 +865,7 @@ class MainActivity : AdaptiveOrientationActivity() {
         appearanceStore = AppAppearanceStore.create(this)
         composerInputMode = ComposerInputModeStore.create(this)
         enableEdgeToEdge()
-        if (intent.action == Intent.ACTION_VIEW) workBotLink.receive(intent.dataString)
+        workBotLink.attach(applicationContext)
         intent.data = null
         setContent {
             languageStore.language
@@ -1069,7 +1069,7 @@ class MainActivity : AdaptiveOrientationActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (BuildConfig.WORKBOT_ORIGIN.isNotEmpty()) {
-            if (intent.action == Intent.ACTION_VIEW) workBotLink.receive(intent.dataString)
+            if (intent.action == Intent.ACTION_VIEW) workBotLink.refresh()
             intent.data = null
             return
         }

@@ -50,6 +50,7 @@ internal class RemoteRealtime(context: Context,
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
     private var client: RemoteDevicesClient? = null
+    private var issueTicket: (() -> String)? = null
     private var clientEpoch = -1
     private var readScope: String? = null
     private var socket: WebSocket? = null
@@ -112,6 +113,18 @@ internal class RemoteRealtime(context: Context,
         client = value
         clientEpoch = value.connectionEpoch
         readScope = value.sessionReadScope
+        startTransport(value::connectionTicket)
+    }
+
+    // WorkBot authenticates independently but uses the same socket, subscriptions,
+    // heartbeat, reconnect and HTTP reconciliation as the standard remote client.
+    fun startWithTicket(provider: () -> String) {
+        stop()
+        startTransport(provider)
+    }
+
+    private fun startTransport(provider: () -> String) {
+        issueTicket = provider
         active = true
         blocked = false
         if (!networkListening) {
@@ -137,6 +150,7 @@ internal class RemoteRealtime(context: Context,
         socket?.close(1000, null)
         socket = null
         client = null
+        issueTicket = null
         clientEpoch = -1
         readScope = null
         pingId = null
@@ -168,7 +182,7 @@ internal class RemoteRealtime(context: Context,
     }
 
     private fun connect() {
-        val current = client ?: return
+        val current = issueTicket ?: return
         if (!active || blocked) return
         if (networkListening && connectivity.activeNetwork == null) {
             waitingForNetwork = true
@@ -176,9 +190,9 @@ internal class RemoteRealtime(context: Context,
         }
         val ticketGeneration = ++generation
         Thread {
-            val ticket = runCatching { current.connectionTicket() }
+            val ticket = runCatching { current() }
             handler.post {
-                if (ticketGeneration != generation || !active || client !== current) return@post
+                if (ticketGeneration != generation || !active || issueTicket !== current) return@post
                 val failure = ticket.exceptionOrNull()
                 if (failure is RemoteApiException && failure.httpStatus == 401) {
                     emit("auth.required", null, null)

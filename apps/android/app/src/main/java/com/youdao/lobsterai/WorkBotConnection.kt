@@ -1,6 +1,8 @@
 package com.youdao.lobsterai
 
+import android.content.Context
 import androidx.compose.runtime.*
+import kotlinx.coroutines.channels.Channel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -24,7 +26,23 @@ internal class WorkBotConnection(
     enum class Stage { LOGIN, PAIR, CHECK, TASKS }
     var stage by mutableStateOf(Stage.LOGIN)
         private set
-    var code by mutableStateOf("")
+    var devices by mutableStateOf(emptyList<RemoteDesktop>())
+    internal var loadIdentity: ((String) -> RemoteMobileIdentity)? = null
+    private var realtime: RemoteRealtime? = null
+    private val invalidations = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var credential = ""
+    private var deviceName = "Android"
+    private var pendingRequest = ""
+    private var requestingDesktop = ""
+
+    fun attach(context: Context) {
+        if (realtime != null) return
+        loadIdentity = RemoteMobileIdentityStore(context)::getOrCreate
+        deviceName = android.os.Build.MODEL.take(80).ifBlank { "Android" }
+        realtime = RemoteRealtime(context) { _, _, _, _ -> refresh() }
+    }
+    fun refresh() { invalidations.trySend(Unit) }
+    override fun onCleared() { realtime?.stop(); invalidations.close() }
     var check by mutableStateOf("")
     var busy by mutableStateOf(false)
     var notice by mutableStateOf("")
@@ -35,7 +53,7 @@ internal class WorkBotConnection(
     var drafts = mutableStateMapOf<String, String>()
     var awaiting by mutableStateOf(false)
     var showConnection by mutableStateOf(false)
-    private var token = ""
+    @Volatile private var token = ""
     private var pairing = ""
     private var commandId = ""
     private var sentAt = 0L
@@ -45,11 +63,14 @@ internal class WorkBotConnection(
     private class Failure(val status: Int) : IOException()
     private suspend fun post(route: String, input: JSONObject): JSONObject {
         val cookie = token
-        val request = Request.Builder().url(endpoint + "/api/" + route)
+        val builder = Request.Builder().url(endpoint + "/api/" + route)
             .header("Origin", endpoint.toHttpUrl().newBuilder().encodedPath("/").build().toString().trimEnd('/'))
             .header("X-WorkBot", "1")
             .apply { if (cookie.isNotEmpty()) header("Cookie", "wb_session=" + cookie) }
-            .post(input.toString().toRequestBody("application/json".toMediaType())).build()
+        if (route.startsWith("remote/") && credential.isNotEmpty())
+            builder.header("X-Remote-Device-Credential", credential)
+        val request = if (route == "remote/v1/devices" || route == "remote/v1/capabilities") builder.get().build()
+            else builder.post(input.toString().toRequestBody("application/json".toMediaType())).build()
         val (body, grant) = withContext(Dispatchers.IO) {
             http.newCall(request).execute().use {
                 if (!it.isSuccessful) throw Failure(it.code)
@@ -62,13 +83,43 @@ internal class WorkBotConnection(
         }
         return body
     }
-    private suspend fun action(name: String, data: JSONObject = JSONObject()) =
-        post("mobile/phone", data.put("action", name).put("pairing", pairing))
+    private suspend fun action(name: String, data: JSONObject = JSONObject()): JSONObject {
+        val route = when (name) {
+            "send" -> "commands"
+            "leave" -> "grants/revoke"
+            "status" -> "sessions/status"
+            else -> error("Unsupported action")
+        }
+        return post("remote/v1/$route", data.put("pairing", pairing))
+    }
 
-    fun receive(raw: String?) {
-        val value = Regex("workbot://pair/([0-9]{8})").matchEntire(raw.orEmpty())?.groupValues?.get(1) ?: return
-        if (stage == Stage.LOGIN || stage == Stage.PAIR) { code = value; notice = "" }
-        else showConnection = true
+    private suspend fun register() {
+        val caps = post("remote/v1/capabilities", JSONObject())
+        require(caps.getBoolean("enabled") && caps.getJSONArray("protocolVersions").getInt(0) == 1)
+        val subject = endpoint + "|" + email.trim().lowercase()
+        val identity = withContext(Dispatchers.IO) {
+            loadIdentity?.invoke(subject) ?: error("Android identity store unavailable")
+        }
+        val data = post("remote/v1/devices/register", JSONObject().apply {
+            put("installationId", identity.installationId)
+            put("deviceKey", identity.deviceKey)
+            put("kind", "mobile"); put("name", deviceName); put("platform", "android")
+            put("appVersion", BuildConfig.VERSION_NAME); put("protocolVersion", 1)
+        })
+        credential = data.getString("deviceId") + "." + identity.deviceKey
+        val device = credential
+        realtime?.startWithTicket {
+            runBlocking {
+                check(credential == device)
+                val ticket = post("remote/v1/connection-tickets", JSONObject().put("protocolVersion", 1).put("projectionVersion", 4))
+                val url = java.net.URI(ticket.getString("wsUrl"))
+                val site = java.net.URI(endpoint)
+                require(credential == device && url.scheme == "wss" && url.rawAuthority == site.rawAuthority &&
+                    url.path == site.path + "/api/remote/v1/ws" && url.rawQuery.orEmpty().matches(Regex("ticket=[a-zA-Z0-9_-]{43}")) &&
+                    url.fragment == null && ticket.getInt("protocolVersion") == 1)
+                url.toString()
+            }
+        }
     }
 
     private fun reset(logout: Boolean) {
@@ -76,7 +127,9 @@ internal class WorkBotConnection(
         polling?.cancel()
         if (logout) { token = ""; email = "" }
         stage = if (logout) Stage.LOGIN else Stage.PAIR
-        code = ""; pairing = ""; check = ""; selected = ""; commandId = ""
+        realtime?.stop()
+        credential = ""; devices = emptyList(); pendingRequest = ""; requestingDesktop = ""
+        pairing = ""; check = ""; selected = ""; commandId = ""
         busy = false; online = false; awaiting = false; showConnection = false
         drafts.clear(); tasks = emptyList()
     }
@@ -87,9 +140,11 @@ internal class WorkBotConnection(
                 reset(true); "登录已失效，请重新登录。"
             }
             403 -> "请使用个人 WorkBot 账号，并在电脑端允许本次连接。"
-            404 -> "配对码已过期或两端账号不一致。"
+            404 -> "电脑已离线或已关闭连接，请刷新列表。"
             409 -> "电脑暂时忙碌，请稍后重试。"
-            410 -> { reset(false); "连接已结束，请在电脑端重新获取配对码。" }
+            410 -> { reset(false)
+                observe()
+                "连接已结束，请重新选择电脑。" }
             429 -> "操作频繁或已达本次连接上限，请稍后再试。"
             else -> "连接失败，请检查网络和电脑端状态。"
         }
@@ -104,7 +159,7 @@ internal class WorkBotConnection(
             finally {
                 if (epoch == generation) {
                     busy = false
-                    if (pairing.isNotEmpty()) observe()
+                    if (stage != Stage.LOGIN) observe()
                 }
             }
         }
@@ -112,14 +167,20 @@ internal class WorkBotConnection(
     fun login(password: String) = runAction {
         post("login", JSONObject().put("email", email.trim()).put("password", password))
         stage = Stage.PAIR
-        if (code.length == 8) join()
     }
-    private suspend fun join() {
-        val data = action("join", JSONObject().put("code", code))
-        pairing = data.getString("pairing"); check = data.getString("check")
-        code = ""; stage = Stage.CHECK
+    fun pair(desktop: RemoteDesktop) = runAction {
+        require(stage == Stage.PAIR && desktop in devices && desktop.isOnline && desktop.remoteEnabled)
+        if (requestingDesktop != desktop.id || pendingRequest.isEmpty()) {
+            pendingRequest = UUID.randomUUID().toString()
+            requestingDesktop = desktop.id
+        }
+        val data = post("remote/v1/devices/${desktop.id}/access-requests", JSONObject()
+            .put("requestId", pendingRequest)
+            .put("permissions", org.json.JSONArray().put("sessions:read").put("sessions:control")))
+        check(data.getString("requestId") == pendingRequest)
+        pairing = pendingRequest; check = data.getString("check")
+        stage = Stage.CHECK
     }
-    fun pair() = runAction { join() }
     fun leave(logout: Boolean = false) = runAction {
         if (pairing.isNotEmpty()) {
             try { action("leave") } catch (e: Failure) { if (e.status != 410 && !logout) throw e }
@@ -129,6 +190,7 @@ internal class WorkBotConnection(
             try { post("logout", JSONObject()) } catch (_: IOException) { notice = "本机已退出，请在电脑端确认断开。" }
         }
         reset(logout)
+        if (!logout) observe()
     }
 
     fun send() {
@@ -145,8 +207,15 @@ internal class WorkBotConnection(
     }
     private fun observe() {
         polling = viewModelScope.launch {
-            while (isActive && pairing.isNotEmpty()) {
+            while (isActive && stage != Stage.LOGIN) {
                 try {
+                    if (stage == Stage.PAIR) {
+                        if (credential.isEmpty()) register()
+                        val items = post("remote/v1/devices", JSONObject()).getJSONArray("items")
+                        devices = List(items.length()) { readRemoteDesktop(items.getJSONObject(it)) }
+                        withTimeoutOrNull(12000L) { invalidations.receive() }
+                        continue
+                    }
                     val state = action("status")
                     if (notice == "连接失败，请检查网络和电脑端状态。") notice = ""
                     if (state.getString("pairing") != pairing) throw Failure(410)
@@ -170,7 +239,7 @@ internal class WorkBotConnection(
                 } catch (e: Exception) {
                     online = false; failure(e)
                 }
-                delay(if (awaiting || stage == Stage.CHECK) 1400 else 2700)
+                withTimeoutOrNull(if (awaiting || stage == Stage.CHECK) 2400L else 12000L) { invalidations.receive() }
             }
         }
     }

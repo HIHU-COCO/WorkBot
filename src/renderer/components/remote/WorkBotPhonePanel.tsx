@@ -54,12 +54,12 @@ export function WorkBotPhonePanel({ onLogin }: { onLogin: () => void }) {
         {state?.phase === 'pair' && (
           <>
             <p className="leading-5 text-secondary">{t('wbPhoneAppCode')}</p>
-            <p className="select-text text-[22px] font-semibold tabular-nums tracking-widest">{state.code?.slice(0, 4)} {state.code?.slice(4)}</p>
-            <p className="text-xs text-secondary">{t('wbPhoneExpires').replace('{n}', String(seconds))}</p>
+            <strong className="break-all text-base">{state.name}</strong>
           </>
         )}
         {state?.phase === 'confirm' && (
           <>
+            <p className="break-all text-secondary">{state.name}</p>
             <strong className="text-[26px] tabular-nums tracking-widest">{state.check}</strong>
             <p className="text-xs leading-5 text-secondary">{t('wbPhoneConsent')}</p>
             <div className="flex w-full gap-2">
