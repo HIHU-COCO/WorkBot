@@ -17,4 +17,4 @@
 4. 执行 `systemctl daemon-reload` 和 `systemctl enable --now workbot-voice`。把 `workbot-voice.nginx` 中的 location 加入账号域名的 HTTPS server 块，确认其优先于通用 API 路由。执行 `nginx -t`，通过后重载 Nginx。
 5. 用空的 POST 请求检查 `/api/workbot/voice/asr`，未登录应返回 HTTP 401。确认中继可用后，在桌面端启动环境设置 `WORKBOT_VOICE_ENABLED=1` 并重启 WorkBot。默认关闭。
 
-在仓库根目录运行 `node --test apps/web/deploy/voice/relay.test.mjs` 可验证配置、会话校验、录音封装和朗读分段。测试只使用本地模拟服务。
+在仓库根目录运行 `npm --prefix apps/web ci` 安装依赖。运行 `npm --prefix apps/web test -- deploy/voice/relay.test.mjs` 可单独验证配置、会话校验、录音封装和朗读分段。测试只使用本地模拟服务，也会随 `npm --prefix apps/web test` 一起执行。

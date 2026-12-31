@@ -1,7 +1,7 @@
-import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {randomBytes} from 'node:crypto';
+import {test} from 'vitest';
 import {createRelay,production,voiceConfig} from './relay.mjs';
 
 test('deployment specifies HTTPS targets and an account Host, never a remote account address', () => {
@@ -52,7 +52,7 @@ test('verified WorkBot session only; PCM to WAV; ordered MP3; no forwarding the 
   }
  });
  relay.listen(0,'127.0.0.1');await once(relay,'listening');
- t.after(()=>relay.close());
+ t.onTestFinished(() => relay[Symbol.asyncDispose]());
  const post=(path,body,key=session,extra={})=>fetch('http://127.0.0.1:'+relay.address().port+'/api/workbot/voice/'+path,{method:'POST',headers:{'content-type':path==='asr'?'application/octet-stream':'application/json','X-WorkBot-Session':key,...extra},body});
  const pcm=Buffer.alloc(32000,40);
  assert.equal((await post('asr',pcm,'',{cookie:'wb_session='+session})).status,401);
