@@ -13,6 +13,7 @@ import {
   routes,
   t,
   usePanel,
+  windowsInstaller,
 } from './shared';
 
 const guides = isPages
@@ -26,7 +27,7 @@ const guides = isPages
 
 ## 在电脑上启动 WorkBot
 
-目前可从 [WorkBot 源码仓库](${project}) 启动桌面开发版。请先按仓库说明准备 Node.js 和 npm，在项目根目录执行以下命令。
+${windowsInstaller ? `在 Windows x64 电脑上[下载安装包](${windowsInstaller})。此版本未签名，请确认下载来源，退出已有客户端后再安装。\n\n` : ''}开发者可从 [WorkBot 源码仓库](${project}) 获取代码。请先按仓库说明准备 Node.js 和 npm，在项目根目录执行以下命令。
 
 \`\`\`sh
 npm install
@@ -40,7 +41,7 @@ Open [Explore](${routes.demo}), choose Data analysis and edit the example. Selec
 
 ## Run WorkBot on your computer
 
-Get the desktop source from [the WorkBot repository](${project}). Install the Node.js and npm versions listed there. In the project root run the following commands.
+${windowsInstaller ? `[Download the Windows x64 installer](${windowsInstaller}). This build is unsigned. Check the source and quit the running client before installing.\n\n` : ''}Developers can get the source from [the WorkBot repository](${project}). Install the Node.js and npm versions listed there. In the project root run the following commands.
 
 \`\`\`sh
 npm install
@@ -91,7 +92,7 @@ Keep the computer and client available at run time. See the [schedule preview]($
         t(
           `## 安装桌面端
 
-在[下载中心](/download-list)选择适用的系统。Windows 使用 x64 安装程序。安装前请确认来源，按需比对下载文件的 SHA-256。尚未发布的平台不会显示下载按钮。
+在[下载中心](/download-list)选择适用的系统。Windows 使用 x64 安装程序。安装前请确认下载来源。尚未发布的平台不会显示下载按钮。
 
 ## 创建第一个任务
 
@@ -103,7 +104,7 @@ Keep the computer and client available at run time. See the [schedule preview]($
 建议先用副本练习，确认输出正确后再处理原文件。`,
           `## Install the desktop app
 
-Choose your operating system in [Downloads](/download-list). Use the x64 installer on Windows. Check the source and compare the SHA-256 if necessary.
+Choose your operating system in [Downloads](/download-list). Use the x64 installer on Windows. Check the download source before installing.
 
 ## Create a task
 
@@ -248,7 +249,7 @@ export default function Resources({ state }: PageProps) {
             })}
           </div>
         )}
-        {!log && <h2>{t('历史版本与校验值', 'Versions and checksums')}</h2>}
+        {!log && <h2>{t('历史版本', 'Version history')}</h2>}
         {!state.releases.length && <p>{t('尚无发布记录。', 'No releases yet.')}</p>}
         {state.releases.map(r => (
           <article key={r.id} className="card">
@@ -259,10 +260,6 @@ export default function Resources({ state }: PageProps) {
               <small>{date(r.created)}</small>
             </div>
             <p>{en ? r.en : r.zh}</p>
-            <details>
-              <summary>SHA-256</summary>
-              <code>{r.sha}</code>
-            </details>
             <Download item={r} />
           </article>
         ))}

@@ -13,6 +13,11 @@ export const date = (time: number) =>
   });
 export const isPages = import.meta.env.MODE === 'pages';
 export const project = 'https://github.com/HIHU-COCO/WorkBot';
+const revision = import.meta.env.VITE_WORKBOT_WINDOWS_REVISION;
+export const windowsInstaller =
+  isPages && revision && /^[0-9a-f]{40}$/.test(revision)
+    ? `${project}/releases/download/win-${revision}/WorkBot-Setup-x64.exe`
+    : null;
 export const root = import.meta.env.BASE_URL;
 export const routes = {
   home: root,

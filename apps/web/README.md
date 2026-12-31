@@ -15,12 +15,17 @@
 
 在 Node.js 24.22.3 或更高版本下运行 `npm ci`、`npm run build:pages` 和 `npm run test:pages`。测试默认启动本地静态预览。可将环境变量 `WB_BROWSER` 指向 Chromium 或 Chrome，将 `WB_PUBLIC_URL` 设为 `https://hihu-coco.github.io/WorkBot/` 以检查线上版本。
 
-### 发布与回滚
+### Windows 公开版发布与回滚
 
-1. 在独立目录检出该仓库的 `gh-pages` 分支并快进到最新提交。GitHub Pages 的发布来源为该分支根目录。
-2. 只同步 `dist-pages/` 的内容，包括 `.nojekyll`、`index.html`、`mark.svg`、`docs/index.html` 和构建生成的 `assets/`。检查文件列表，移除过时的带哈希资源。不要提交本机的 dist、.local、SQLite 数据、安装包、环境变量或密钥。
-3. 提交并推送 `gh-pages`。确认 GitHub Pages 构建成功后运行线上检查。合并源码 PR 不会自动发布。
-4. 回滚时在 `gh-pages` 上用 `git revert` 撤销对应发布提交，推送并复测。
+主仓库每次更新 `main` 都会运行 [发布工作流](../../.github/workflows/workbot-web.yml)。也可在 Actions 中选择 `main` 手动运行。拉取请求只验证构建和测试，不发布。仓库应允许 Actions 写入 Releases、`gh-pages` 分支和 Pages，并将 Pages 来源保持为 `gh-pages` 根目录。
+
+1. 在只读任务中测试网站和桌面端，构建 Windows x64 普通离线版。安装包未签名，不含内网专用设置或团队密钥。此流程不会更新内网下载中心、桌面自动更新服务或 macOS 安装包。
+2. 构建和测试都通过后，用提交号生成独立的 `win-<完整提交号>` 标签，在 GitHub Releases 上传 `WorkBot-Setup-x64.exe`。同一提交重跑时复用已发布文件。主分支如已有更新，旧任务不会再同步官网。
+3. 匿名下载并核对文件后，把测试过的静态文件同步到 `gh-pages`，请求 Pages 构建并核对线上首页。官网和帮助页指向同一版本。安装包留在 Releases，网站不展示文件摘要。
+
+本地预览下载入口时，把 `VITE_WORKBOT_WINDOWS_REVISION` 设为已发布版本对应的 40 位小写提交号，再运行 `npm run build:pages` 和 `npm run test:pages`。未设置时保留在线体验与入门指南。可对照[公开首页](docs/windows-download.png)和[更新日志](docs/changelog.png)检查移动端布局。
+
+若发布成功但官网同步失败，请重跑失败的任务。需要回滚下载入口时，在 `gh-pages` 上用 `git revert` 撤销对应发布提交并推送，确认官网恢复旧版下载后再处理有问题的 Release。
 
 独立部署后台的参考配置见 [deploy](deploy/README.md)。该配置要求独立域名和入口认证，不用于 GitHub Pages。
 

@@ -1,4 +1,4 @@
-name: WorkBot web
+name: WorkBot web and Windows release
 
 on:
   pull_request:
@@ -7,9 +7,11 @@ on:
       - '.github/workflows/workbot-web.yml'
   push:
     branches: [main]
-    paths:
-      - 'apps/web/**'
-      - '.github/workflows/workbot-web.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: workbot-release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -44,3 +46,138 @@ jobs:
         run: |
           npm run build:pages
           npm run test:pages
+      - name: Test the exact Windows download link before deployment
+        env:
+          VITE_WORKBOT_WINDOWS_REVISION: ${{ github.sha }}
+        run: |
+          npm run build:pages
+          npm run test:pages
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: public-site
+          path: apps/web/dist-pages/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: git config --global core.longpaths true
+      - run: npm ci --no-audit --no-fund
+      - run: npm test -- tests/workbotSharedDeepseek.test.ts tests/workbotTeamPackaging.test.ts tests/electronBuilderAppFiles.test.ts
+      # Regular offline installer only. No private profile, relay or signing secrets.
+      - run: npm run dist:win -- --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Select the single public x64 installer
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -LiteralPath release -File -Filter '*.exe')
+          if ($files.Count -ne 1 -or $files[0].Name -notmatch '^WorkBot-Setup-x64-[0-9.]+-official\.exe$' -or $files[0].Length -lt 1MB) {
+            throw 'Expected one full WorkBot Windows x64 installer'
+          }
+          Copy-Item -LiteralPath $files[0].FullName -Destination WorkBot-Setup-x64.exe
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: windows-installer
+          path: WorkBot-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    if: github.repository == 'HIHU-COCO/WorkBot' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: published
+      - name: Publish this revision once and verify the public download
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "A newer main commit is queued. Skipping this release."
+            exit 0
+          fi
+          tag="win-$GITHUB_SHA"
+          asset=WorkBot-Setup-x64.exe
+          url="https://github.com/$GH_REPO/releases/download/$tag/$asset"
+          # The browser test validates the resolved href. Vite may emit it as a template.
+          grep -Fq "$GITHUB_SHA" site/assets/*.js
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" "installer/$asset" --target "$GITHUB_SHA" --latest \
+              --title "WorkBot Windows x64 · ${GITHUB_SHA:0:9}" \
+              --notes "Windows x64 离线安装包，未进行代码签名。安装前请确认来源并退出已有客户端。"
+          fi
+          # Reruns reuse the published binary. Never replace a user's existing download.
+          test "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          digest=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq \
+            '.assets[] | select(.name == "WorkBot-Setup-x64.exe" and .state == "uploaded") | .digest')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          curl --proto '=https' --fail --location --silent --show-error --retry 4 --retry-all-errors \
+            --max-time 300 --output "$RUNNER_TEMP/public.exe" "$url"
+          echo "${digest#sha256:}  $RUNNER_TEMP/public.exe" | sha256sum --check
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+      - name: Sync the existing gh-pages site and request a Pages build
+        if: steps.release.outputs.ready == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then exit 0; fi
+          test "$(gh api "repos/$GH_REPO/pages" --jq '.source.branch')" = gh-pages
+          git -C published rm -rq --ignore-unmatch -- assets
+          cp -R site/. published/
+          git -C published add -- .nojekyll index.html mark.svg docs/index.html assets
+          if ! git -C published diff --cached --quiet; then
+            git -C published config user.name 'github-actions[bot]'
+            git -C published config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C published commit -m "chore(pages): publish Windows build ${GITHUB_SHA:0:9}"
+            git -C published push origin HEAD:gh-pages
+          fi
+          # A push made with GITHUB_TOKEN does not itself trigger a Pages build.
+          gh api --method POST "repos/$GH_REPO/pages/builds" --silent
+          for attempt in {1..24}; do
+            if curl -fsSL "https://hihu-coco.github.io/WorkBot/?build=$GITHUB_SHA" | cmp -s site/index.html -; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The public site did not serve the expected build."
+          exit 1

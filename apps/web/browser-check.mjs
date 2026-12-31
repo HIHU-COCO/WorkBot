@@ -205,12 +205,18 @@ try {
   await click('登录');
   await see('你好，New name');
   await shot('account');
-  await goto('/docs');
+  const checkReleasePage = async (path, expected) => {
+    await goto(path);
+    await see(expected);
+    const text = await p.locator('main').textContent();
+    assert.doesNotMatch(text, /SHA-?256|校验值|checksums?/i);
+    assert.ok(!text.includes(sha));
+  };
+  await checkReleasePage('/docs', '安装桌面端');
   await click('定时任务');
   await see('每周整理工作记录');
-  await goto('/changelog');
-  await see('本地测试版');
-  await goto('/download-list');
+  await checkReleasePage('/changelog', '本地测试版');
+  await checkReleasePage('/download-list', '历史版本');
   const [file] = await Promise.all([
     p.waitForEvent('download'),
     p.locator('a[download],.platforms a.button').first().click(),
@@ -226,6 +232,9 @@ try {
     await p.setViewportSize({ width, height: 830 });
     await fit('en home');
   }
+  await checkReleasePage('/docs', 'Install the desktop app');
+  await checkReleasePage('/changelog', 'Local test build');
+  await checkReleasePage('/download-list', 'Version history');
   await goto('/portal/pricing');
   await see('Redeem');
   await p.setViewportSize({ width: 360, height: 800 });

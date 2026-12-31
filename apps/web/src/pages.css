@@ -229,6 +229,9 @@ pre {
 .docs article p a {
   text-decoration: underline;
 }
+.docs code {
+  word-break: break-all;
+}
 .download {
   max-width: 1040px;
 }
@@ -261,18 +264,6 @@ pre {
 }
 .download .button {
   font-size: 14px;
-}
-details {
-  margin-bottom: 20px;
-  color: var(--muted);
-  font-size: 14px;
-}
-summary {
-  cursor: pointer;
-  padding: 6px 0;
-}
-code {
-  word-break: break-all;
 }
 @media (max-width: 960px) {
   .workspace {
