@@ -1992,6 +1992,12 @@ contextBridge.exposeInMainWorld('electron', {
   auth: {
     getAccessState: (): Promise<AuthAccessState> => ipcRenderer.invoke(AuthIpcChannel.GetAccessState),
     workBotOrigin: () => ipcRenderer.invoke(AuthIpcChannel.WorkBotOrigin),
+    requestWorkBotLogin: (): Promise<boolean> => ipcRenderer.invoke(AuthIpcChannel.RequestWorkBotLogin),
+    onWorkBotLoginRequested: (callback: () => void) => {
+      const handler = () => callback();
+      ipcRenderer.on(AuthIpcChannel.WorkBotLoginRequested, handler);
+      return () => ipcRenderer.removeListener(AuthIpcChannel.WorkBotLoginRequested, handler);
+    },
     workBotSignIn: (input: import('../shared/auth/workbotAccount').WorkBotSignIn) =>
       ipcRenderer.invoke(AuthIpcChannel.WorkBotSignIn, input),
     login: (loginUrl?: string) => ipcRenderer.invoke(AuthIpcChannel.Login, { loginUrl }),

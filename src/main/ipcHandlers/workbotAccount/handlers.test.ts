@@ -27,16 +27,30 @@ function fixture() {
   const hasOtherAccount = vi.fn(() => false);
   const signIn = vi.spyOn(client, 'signIn').mockResolvedValue({ grant, user });
   const logout = vi.spyOn(client, 'logout').mockResolvedValue();
+  const showLogin = vi.fn(() => true);
   const auth = registerWorkBotAccountHandlers({
+    showLogin,
     client, attempt, onExpired, onVerified, read: () => stored, hasOtherAccount,
     save, stopBrowser: async () => {}, mainWindowId: () => 3,
     ipcMain: { handle: (name, run) => { handlers.set(name, run); } },
   });
   const submit = (event = sender) => handlers.get(AuthIpcChannel.WorkBotSignIn)!(event, {});
-  return { client, signIn, auth, submit, attempt, user, grant, save, onVerified, onExpired, hasOtherAccount, sender, logout };
+  const request = (event = sender) => handlers.get(AuthIpcChannel.RequestWorkBotLogin)!(event);
+  return { client, signIn, auth, submit, attempt, user, grant, save, onVerified, onExpired, hasOtherAccount, sender, logout, request, showLogin };
 }
 
 describe('desktop WorkBot session boundaries', () => {
+  test('a companion may request the main form without receiving login privileges', async () => {
+    const { request, showLogin, sender, submit, hasOtherAccount, signIn } = fixture();
+    const companion = { ...sender, sender: { ...sender.sender, id: 4 } } as IpcMainInvokeEvent;
+    expect(request(companion)).toBe(true);
+    await expect(submit(companion)).resolves.toMatchObject({ success: false });
+    expect(request({ ...sender, senderFrame: null } as IpcMainInvokeEvent)).toBe(false);
+    hasOtherAccount.mockReturnValue(true);
+    expect(request()).toBe(false);
+    expect(showLogin).toHaveBeenCalledOnce();
+    expect(signIn).not.toHaveBeenCalled();
+  });
   test('only the primary renderer frame may initiate email login', async () => {
     const { submit, sender, hasOtherAccount, signIn } = fixture();
     await expect(submit({ ...sender, senderFrame: null } as IpcMainInvokeEvent)).resolves.toMatchObject({ success: false });

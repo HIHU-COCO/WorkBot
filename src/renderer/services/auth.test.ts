@@ -289,6 +289,27 @@ describe('auth-scoped renderer requests', () => {
   });
 });
 
+const managedEnterprise = { getConfig: async () => ({ success: true, config: { name: 'Managed', version: '1' } }) };
+
+describe('login policy', () => {
+  test.each([
+    { success: true, config: { ui: { login: 'hide' } } },
+    { success: false, config: null },
+  ])('does not start a login when policy is unavailable or login is hidden', async policy => {
+    const requestWorkBotLogin = vi.fn();
+    const login = vi.fn();
+    const fetch = vi.fn();
+    vi.stubGlobal('window', { electron: {
+      enterprise: { getConfig: async () => policy }, auth: { login, requestWorkBotLogin }, api: { fetch },
+    } });
+    await expect(authService.login()).resolves.toMatchObject({ success: false });
+    expect(requestWorkBotLogin).not.toHaveBeenCalled();
+    expect(login).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(browserLoginSession.getSnapshot()).toBeNull();
+  });
+});
+
 describe('browser login cancellation and callback ordering', () => {
   const setup = () => {
     const apiFetch = vi.fn().mockResolvedValue({
@@ -298,7 +319,7 @@ describe('browser login cancellation and callback ordering', () => {
     const exchange = vi.fn().mockResolvedValue({ success: false });
     const cancelLogin = vi.fn().mockResolvedValue({ success: true });
     vi.stubGlobal('window', {
-      electron: { api: { fetch: apiFetch }, auth: { login, exchange, cancelLogin }, log: { fromRenderer: vi.fn() } },
+      electron: { enterprise: managedEnterprise, api: { fetch: apiFetch }, auth: { login, exchange, cancelLogin }, log: { fromRenderer: vi.fn() } },
     });
     return { apiFetch, login, exchange, cancelLogin };
   };
@@ -369,6 +390,7 @@ describe('login diagnostics', () => {
     vi.spyOn(console, 'debug').mockImplementation(() => {});
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: {
           fetch: vi.fn().mockResolvedValue({
             ok: true,
@@ -403,6 +425,7 @@ describe('login diagnostics', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: {
           fetch: vi.fn().mockResolvedValue({
             ok: true,
@@ -435,6 +458,7 @@ describe('login diagnostics', () => {
     const manualUrl = 'https://lobsterai.youdao.com/portal#/login?source=electron&state=s';
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: {
           fetch: vi.fn().mockResolvedValue({
             ok: true,
@@ -467,6 +491,7 @@ describe('login diagnostics', () => {
     let resolveLogin: (value: { success: boolean; redirectUrl: string }) => void = () => {};
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: {
           fetch: vi.fn().mockResolvedValue({
             ok: true,
@@ -479,8 +504,8 @@ describe('login diagnostics', () => {
     });
 
     const pending = authService.login();
-    expect(browserLoginSession.getSnapshot()?.status).toBe(BrowserLoginStatus.Opening);
     await vi.waitFor(() => expect(window.electron.auth.login).toHaveBeenCalled());
+    expect(browserLoginSession.getSnapshot()?.status).toBe(BrowserLoginStatus.Opening);
     resolveLogin({ success: true, redirectUrl: loginUrl });
     await pending;
     expect(browserLoginSession.getSnapshot()).toEqual({ status: BrowserLoginStatus.Waiting, url: loginUrl });
@@ -501,6 +526,7 @@ describe('login diagnostics', () => {
     const login = vi.fn().mockResolvedValue({ success: true });
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: { fetch: vi.fn(() => new Promise(() => {})) },
         auth: { login, cancelLogin: vi.fn().mockResolvedValue({ success: true }) },
         log: { fromRenderer: vi.fn() },
@@ -528,6 +554,7 @@ describe('login diagnostics', () => {
     const login = vi.fn().mockResolvedValue({ success: true });
     vi.stubGlobal('window', {
       electron: {
+        enterprise: managedEnterprise,
         api: { fetch },
         auth: { login, cancelLogin: vi.fn().mockResolvedValue({ success: true }) },
         log: { fromRenderer: vi.fn() },

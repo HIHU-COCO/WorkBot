@@ -25,13 +25,11 @@ interface SelectionLoginRequiredProps {
   translationQuota?: LanguageToolQuota;
 }
 
-/**
- * Says what signing in unlocks and keeps the card open through the browser sign-in, so the request
- * continues once the user is back. Uses the same portal resolution and callback flow as the main window.
- */
+/** Keep the request available while the user signs in from the main window or a managed browser flow. */
 export default function SelectionLoginRequired({ source, tool, feature, contextId, resume, translationQuota }: SelectionLoginRequiredProps) {
   const [opening, setOpening] = useState(false);
-  const [waiting, setWaiting] = useState(false);
+  const [waitMessage, setWaitMessage] = useState<string | null>(null);
+  const waiting = waitMessage !== null;
   const [failed, setFailed] = useState(false);
   const journey = useRef<{ key: string; id: string } | null>(null);
   const reason = translationQuota ? CompanionAnalyticsReason.AnonymousTranslationDailyLimit : undefined;
@@ -40,7 +38,7 @@ export default function SelectionLoginRequired({ source, tool, feature, contextI
     const key = `${contextId}:${tool}:${reason ?? ''}`;
     if (journey.current?.key === key) return;
     journey.current = { key, id: crypto.randomUUID() };
-    setWaiting(false);
+    setWaitMessage(null);
     setFailed(false);
     reportCompanionAnalytics({
       action: CompanionAnalyticsAction.Action, source, interactionType: CompanionAnalyticsInteraction.LoginShown,
@@ -54,7 +52,7 @@ export default function SelectionLoginRequired({ source, tool, feature, contextI
     setOpening(true);
     setFailed(false);
     try {
-      // Pin the card before the browser takes focus, or it closes and loses the request.
+      // Pin the card before focus moves to the sign-in window.
       await window.electron.desktopCompanion.startLogin({
         tool, journeyId: journey.current?.id, ...(resume ? { resume } : {}),
         ...(reason ? { reason } : {}),
@@ -62,10 +60,10 @@ export default function SelectionLoginRequired({ source, tool, feature, contextI
       await configService.init();
       const result = await authService.login();
       setFailed(!result.success);
-      setWaiting(result.success);
+      setWaitMessage(result.success ? (result.redirectUrl ? 'desktopToolsLoginWaiting' : 'wbMainWindowLogin') : null);
     } catch {
       setFailed(true);
-      setWaiting(false);
+      setWaitMessage(null);
     } finally {
       setOpening(false);
     }
@@ -85,7 +83,7 @@ export default function SelectionLoginRequired({ source, tool, feature, contextI
         <strong>{title}</strong>
         <span role={failed ? 'alert' : waiting ? 'status' : undefined}>
           {state === 'waiting' && <span className="sel-dots" aria-hidden="true"><i /><i /><i /></span>}
-          {failed ? t('desktopToolsLoginFailed') : waiting ? t('desktopToolsLoginWaiting') : benefit}
+          {failed ? t('desktopToolsLoginFailed') : waitMessage ? t(waitMessage) : benefit}
         </span>
       </div>
       <button type="button" className="sel-login-button" data-waiting={waiting} disabled={opening}

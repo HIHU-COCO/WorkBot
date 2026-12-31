@@ -2461,6 +2461,8 @@ let lastAuthGateSessionChangeReason: AuthSessionChangeReason | null = null;
 let authGateLifecycle: AuthGateLifecycleCoordinator | null = null;
 
 let workBotSession: ReturnType<typeof registerWorkBotAccountHandlers> | undefined;
+// Missing WorkBot configuration must never opt a personal installation into browser SSO.
+let enterpriseBrowserLogin = false;
 const getAuthAccessState = (): AuthAccessState => {
   if (!store) {
     const loginRequired = resolvedAuthAccessPolicy === AuthAccessPolicy.LoginRequired;
@@ -2476,7 +2478,7 @@ const getAuthAccessState = (): AuthAccessState => {
   return evaluateAuthAccessState({
     policy: resolvedAuthAccessPolicy,
     enterpriseLoginHidden: enterpriseConfig?.ui?.login === 'hide',
-    hasCredentials: isWorkBotGrant(credentials) ? !!workBotSession?.active(credentials) : Boolean(credentials),
+    hasCredentials: isWorkBotGrant(credentials) ? !!workBotSession?.active(credentials) : enterpriseBrowserLogin && !!credentials,
     lastSessionChangeReason: lastAuthGateSessionChangeReason,
     privacyAgreed: store.get<boolean>('privacy_agreed') === true,
   });
@@ -5415,7 +5417,7 @@ if (!gotTheLock) {
 
   const authLoginAttempt = new AuthLoginAttempt();
   const authCallbackRouter = new AuthCallbackRouter({
-    acceptsCallback: () => authLoginAttempt.acceptsCallback(),
+    acceptsCallback: () => enterpriseBrowserLogin && authLoginAttempt.acceptsCallback(),
     getTarget: () => {
       if (!mainWindow || mainWindow.isDestroyed()) return null;
       return mainWindow.webContents;
@@ -5978,7 +5980,7 @@ if (!gotTheLock) {
   // Pending profile responses can recheck the session and cached user after teardown.
   const isAuthStoreClosed = () => isQuitting && !store?.getDatabase().open;
   const getAuthTokens = (): { accessToken: string; refreshToken: string } | null => {
-    if (isAuthStoreClosed()) return null;
+    if (!enterpriseBrowserLogin || isAuthStoreClosed()) return null;
     const value = getStore().get<{ accessToken: string; refreshToken: string }>(AccountStoreKey.Tokens);
     // A WorkBot website session must never become a legacy API Bearer token.
     return isWorkBotGrant(value) ? null : value || null;
@@ -9219,6 +9221,12 @@ if (!gotTheLock) {
     ipcMain, attempt: authLoginAttempt, read: getWorkBotGrant,
     client: accountOrigin && !resolveEnterpriseConfigPath() ? new WorkBotAccount(accountOrigin, safeStorage) : null,
     mainWindowId: () => mainWindow?.webContents.id,
+    showLogin: () => {
+      if (enterpriseBrowserLogin || !mainWindow || mainWindow.isDestroyed()) return false;
+      focusMainWindow('WorkBot sign-in');
+      mainWindow.webContents.send(AuthIpcChannel.WorkBotLoginRequested);
+      return true;
+    },
     hasOtherAccount: () => !!getAuthTokens(),
     stopBrowser: async () => { authCallbackRouter.clearPending(); await stopAuthLocalCallback(); },
     save: (grant, user) => {
@@ -9245,6 +9253,7 @@ if (!gotTheLock) {
   });
 
   ipcMain.handle(AuthIpcChannel.Login, async (_event, { loginUrl }: { loginUrl?: string } = {}) => {
+    if (!enterpriseBrowserLogin) return { success: false, reason: AuthLoginFailureReason.Cancelled };
     const generation = authLoginAttempt.begin();
     authCallbackRouter.clearPending();
     await Promise.all([stopAuthLocalCallback(), authLoginAttempt.waitForExchange()]);
@@ -9336,7 +9345,7 @@ if (!gotTheLock) {
   };
 
   ipcMain.handle(AuthIpcChannel.Exchange, (_event, { code }: { code: string }) => authLoginAttempt.runExchange(async (loginAttempt) => {
-    if (getWorkBotGrant()) return { success: false, error: t('authAccountChanged') };
+    if (!enterpriseBrowserLogin || getWorkBotGrant()) return { success: false, error: t('authAccountChanged') };
     const startingTokens = getAuthTokens();
     const startingScopePending = getStore().get<boolean>(remoteScopePendingKey) === true;
     const startingUser = getAuthUser();
@@ -17625,7 +17634,7 @@ if (!gotTheLock) {
       try {
         const imStoreInstance = getIMGatewayManager().getIMStore();
         const mcpStoreInstance = getMcpRuntime().getStore();
-        syncEnterpriseConfig(
+        const manifest = syncEnterpriseConfig(
           enterpriseConfigPath,
           store,
           imStoreInstance,
@@ -17708,6 +17717,7 @@ if (!gotTheLock) {
             }
           },
         );
+        enterpriseBrowserLogin = !!manifest && manifest.ui?.login !== 'hide';
       } catch (error) {
         console.error('[Enterprise] config sync failed:', error);
       }
