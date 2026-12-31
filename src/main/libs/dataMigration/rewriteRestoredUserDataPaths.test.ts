@@ -25,6 +25,14 @@ afterEach(() => {
 });
 
 describe('rewriteUserDataPathString', () => {
+  test.each(['WorkBot', 'LobsterAI'])('restores a %s archive into an isolated WorkBot profile', (root) => {
+    expect(rewriteUserDataPathString('/old/' + root + '/workspaces/main/MEMORY.md', {
+      sourceUserDataPath: '/old/' + root,
+      targetUserDataPath: '/new/WorkBot',
+      targetPathStyle: 'posix',
+    })).toBe('/new/WorkBot/workspaces/main/MEMORY.md');
+  });
+
   test('rewrites managed userData subdirs strictly rooted at sourceUserDataPath', () => {
     const options = {
       sourceUserDataPath: '/Users/alice/Library/Application Support/LobsterAI',
@@ -155,7 +163,7 @@ describe('rewriteUserDataPathString', () => {
     ).toBe('D:\\LobsterData\\Profile\\generated-images\\s1\\pic.png');
   });
 
-  test('fallback matches the persisted data directory independently of the display name', () => {
+  test('fallback recognizes the original legacy directory without assuming every WorkBot project is app data', () => {
     const options = { targetUserDataPath: '/new/profile', targetPathStyle: 'posix' as const };
     expect(rewriteUserDataPathString('/old/LobsterAI/workspaces/main/MEMORY.md', options))
       .toBe('/new/profile/workspaces/main/MEMORY.md');

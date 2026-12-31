@@ -7,11 +7,13 @@ export function publicAccountOrigin(value) {
   if (!value || !URL.canParse(value)) throw new Error(message);
   const url = new URL(value);
   const host = url.hostname;
-  if (url.protocol !== 'https:' || (value !== url.origin && value !== url.origin + '/')
+  if (/(?:^|\.)youdao\.com$/.test(host)) throw new Error(message);
+  const base = url.origin + (url.pathname === '/' ? '' : '/workbot');
+  if (url.protocol !== 'https:' || (value !== base && value !== base + '/')
     || isIP(host) || host.length > 253 || !host.includes('.')
     || !host.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
     || /(?:^|\.)(?:localhost|local|internal|home\.arpa|example|invalid|test|example\.(?:com|org|net)|github\.(?:com|io))$/.test(host)) {
     throw new Error(message);
   }
-  return url.origin;
+  return base;
 }

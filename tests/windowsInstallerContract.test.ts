@@ -623,7 +623,7 @@ describe('Windows installer hardening contracts', () => {
     expect(stopMacro).toContain('StrCmp $R2 "5" StopLobsterAIProcessesLogSurvivors');
     expect(stopMacro).toContain('StrCmp $R2 "1223" StopLobsterAIProcessesLogSurvivors');
     expect(stopMacro).toContain(
-      String.raw`SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\LobsterAI\install-timing.log")`,
+      String.raw`SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\WorkBot\install-timing.log")`,
     );
     expect(stopMacro).toContain(
       'SetEnvironmentVariable(t "LOBSTERAI_STOP_ATTEMPT_ID", t "$lobsterInstallerAttemptId")',
@@ -940,7 +940,7 @@ describe('Windows installer hardening contracts', () => {
     const restoreEnd = installerInclude.indexOf('SkipSkillRestore:', restoreStart);
     const restore = installerInclude.slice(restoreStart, restoreEnd);
     expect(restore).toContain(
-      'IfFileExists "$APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillRestoreAttemptBackupReady',
+      'IfFileExists "$APPDATA\\WorkBot\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillRestoreAttemptBackupReady',
     );
     expect(restore).toContain('"legacy-restore-backup-missing"');
     expect(restore).toContain('Write-Output (\\"name-conflict:\\"');
@@ -1055,14 +1055,14 @@ describe('Windows installer hardening contracts', () => {
     for (const variant of ['MOVE_EN', 'MOVE_ZH']) {
       const text = dialogText(variant);
       expect(text).toContain('$INSTDIR\\resources\\SKILLs');
-      expect(text).toContain('%APPDATA%\\LobsterAI\\SKILLs');
+      expect(text).toContain('%APPDATA%\\WorkBot\\SKILLs');
       expect(text).toContain('$lobsterLegacySkillNames');
       expect(text).toContain('$lobsterLegacySkillsStatus');
     }
     for (const variant of ['RETRY_EN', 'RETRY_ZH']) {
       const text = dialogText(variant);
       expect(text).not.toContain('$lobsterLegacySkillNames');
-      expect(text).toContain('$APPDATA\\LobsterAI\\install-timing.log');
+      expect(text).toContain('$APPDATA\\WorkBot\\install-timing.log');
       expect(text).toContain('$lobsterLegacySkillsStatus');
     }
   });
@@ -1070,7 +1070,7 @@ describe('Windows installer hardening contracts', () => {
   test('re-checks the attempt manifest after a verified backup before replacing the old install', () => {
     const backupComplete = installerInclude.indexOf('phase=skill-backup-complete');
     const postcheck = installerInclude.indexOf(
-      'IfFileExists "$APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillBackupValidated',
+      'IfFileExists "$APPDATA\\WorkBot\\skills-backup\\$lobsterInstallerAttemptId\\backup-manifest.json" SkillBackupValidated',
     );
     const postcheckLog = installerInclude.indexOf(
       'phase=skill-backup-manifest-postcheck-missing',
@@ -1118,7 +1118,7 @@ describe('Windows installer hardening contracts', () => {
     expect(degraded).toContain('action=continue-with-attempt-backup-preserved');
     expect(degraded).toContain('action=continue-no-backup-found');
     expect(degraded).toContain(
-      'The recovery backup was preserved at $APPDATA\\LobsterAI\\skills-backup\\$lobsterInstallerAttemptId',
+      'The recovery backup was preserved at $APPDATA\\WorkBot\\skills-backup\\$lobsterInstallerAttemptId',
     );
     expect(degraded).not.toContain('was not deleted');
   });
@@ -1137,11 +1137,11 @@ describe('Windows installer hardening contracts', () => {
       init.indexOf('FileOpen $9'),
     );
     expect(init).toContain(
-      'FileOpen $9 "$APPDATA\\LobsterAI\\install-timing.log" a',
+      'FileOpen $9 "$APPDATA\\WorkBot\\install-timing.log" a',
     );
     expect(init).toContain('FileSeek $9 0 END');
     expect(init).not.toContain(
-      'FileOpen $9 "$APPDATA\\LobsterAI\\install-timing.log" w',
+      'FileOpen $9 "$APPDATA\\WorkBot\\install-timing.log" w',
     );
     expect(init).toContain('StrCpy $lobsterInvocationSource "unknown"');
     expect(init).toContain('${If} ${isUpdated}');
@@ -1247,6 +1247,24 @@ describe('Windows installer hardening contracts', () => {
     expect(installerInclude).toContain(
       'StrCmp $lobsterOldInstallRollbackStatus "success" 0 LobsterRollbackDone',
     );
+  });
+
+  test('omits the uninstall analytics variables and both consumers in public Windows builds', () => {
+    const nsis = repoFile('scripts/nsis-installer.nsh');
+    expect(nsis).toMatch(/!if "\$\{APP_ID\}" != "com\.hihucoco\.workbot"\s+!define WORKBOT_UNINSTALL_ANALYTICS\s+!include "[^"]+nsis-uninstall-analytics\.nsh"\s+!endif/);
+    for (const action of ['Prepare', 'Report']) {
+      expect(nsis).toMatch(new RegExp(
+        '!ifdef WORKBOT_UNINSTALL_ANALYTICS\\s+!insertmacro Lobster' + action + 'UninstallAnalytics\\s+!endif',
+      ));
+    }
+  });
+
+  test('does not write installer logs or skills to the original client profile', () => {
+    for (const name of ['nsis-installer.nsh', 'nsis-uninstall-analytics.nsh']) {
+      const contents = repoFile('scripts/' + name);
+      expect(contents).not.toMatch(/(?:\$APPDATA|%APPDATA%)\\LobsterAI\b/i);
+      expect(contents).toContain('$APPDATA\\WorkBot');
+    }
   });
 
   test('preserves userData on uninstall by default', () => {

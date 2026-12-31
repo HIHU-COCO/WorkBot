@@ -26,6 +26,15 @@ function response() {
 }
 
 describe('WorkBot account origin at startup', () => {
+  test('never uses a legacy login server as the WorkBot email issuer', () => {
+    for (const host of ['youdao.com', 'lobsterai-server.youdao.com', 'LOBSTERAI.youdao.com']) {
+      vi.stubGlobal('__WORKBOT_PUBLIC_ACCOUNT_ORIGIN__', 'https://' + host);
+      vi.stubEnv('WORKBOT_ACCOUNT_ORIGIN', site);
+      expect(getWorkBotAccountOrigin(true)).toBeNull();
+      expect(resolveWorkBotOrigin('https://' + host + '/workbot')).toBeNull();
+    }
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -60,6 +69,21 @@ describe('WorkBot desktop account service', () => {
     expect(resolveWorkBotOrigin(site)).toBe(site);
     expect(resolveWorkBotOrigin('https://workbot.example.test/')).toBe('https://workbot.example.test');
     expect(() => new WorkBotAccount('http://example.test', mockCipher())).toThrow();
+  });
+  test('keeps the mount path in requests and uses the HTTPS origin for POST', async () => {
+    const host = 'https://workbot.example.test';
+    const base = host + '/workbot';
+    expect(resolveWorkBotOrigin(base + '/')).toBe(base);
+    expect(resolveWorkBotOrigin(base + '/portal')).toBeNull();
+    expect(resolveWorkBotOrigin(host + '/a/../workbot')).toBeNull();
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(response())
+      .mockResolvedValueOnce(Response.json({ user: profile }));
+    const client = new WorkBotAccount(base, mockCipher(), request);
+    const { grant } = await client.signIn(input, new AbortController().signal);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([base + '/api/login', base + '/api/state']);
+    expect(new Headers(request.mock.calls[0][1]?.headers).get('Origin')).toBe(host);
+    expect(grant.origin).toBe(base);
   });
   test.each([false, true])('verifies state, isolates credentials and can restore then revoke (register=%s)', async register => {
     const cipher = mockCipher();

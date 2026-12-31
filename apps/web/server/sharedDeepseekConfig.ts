@@ -16,7 +16,7 @@ export interface SharedDeepseekConfig {
 // unrelated login, chat, or provider data. The release build does not import this module.
 function readDesktopProvider(appData: string | undefined) {
   if (!appData) throw new Error('Missing APPDATA');
-  const db = new DatabaseSync(join(appData, 'LobsterAI', 'lobsterai.sqlite'), { readOnly: true });
+  const db = new DatabaseSync(join(appData, 'WorkBot', 'lobsterai.sqlite'), { readOnly: true });
   try {
     const row = db.prepare(`
       SELECT json_extract(value, '$.providers.deepseek.baseUrl') AS baseUrl,

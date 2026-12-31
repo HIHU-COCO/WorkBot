@@ -12,7 +12,7 @@ if (-not (Get-Command Read-DiagnosticTail -ErrorAction SilentlyContinue)) {
 $offline = [bool]$LogDirectory
 if (-not $offline) {
     if ($env:OS -ne 'Windows_NT') { throw 'This collector requires Windows.' }
-    $LogDirectory = Join-Path $env:APPDATA 'LobsterAI\logs'
+    $LogDirectory = Join-Path $env:APPDATA 'WorkBot\logs'
 }
 $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $runRoot = Join-Path ([IO.Path]::GetTempPath()) ('lobsterai-hang-' + $runId)
@@ -166,8 +166,8 @@ function Export-MainTiming {
 function Read-InstallTiming {
     $files = @((Join-Path $LogDirectory 'install-timing.log'))
     if (-not $offline) {
-        $files += Join-Path $env:APPDATA 'LobsterAI\install-timing.log'
-        $files += Join-Path $env:ProgramData 'LobsterAI\install-timing.log'
+        $files += Join-Path $env:APPDATA 'WorkBot\install-timing.log'
+        $files += Join-Path $env:ProgramData 'WorkBot\install-timing.log'
     }
     foreach ($file in $files) {
         if (-not [IO.File]::Exists($file)) { continue }

@@ -26,7 +26,7 @@ afterEach(() => {
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-windows-profiles-'));
   roots.push(root);
-  const userData = path.join(root, 'LobsterAI');
+  const userData = path.join(root, 'WorkBot');
   const other = path.join(root, 'unrelated');
   fs.mkdirSync(userData);
   fs.mkdirSync(other);
@@ -145,7 +145,7 @@ test.each(['darwin', 'linux'])('an unsupported profile check cannot authorize id
 
 test('probes key ring entries first and resolves files across multiple historical keys', async () => {
   const userData = fixture();
-  const identityDir = path.join(path.dirname(userData), 'LobsterAI-remote-identity', 'profile');
+  const identityDir = path.join(path.dirname(userData), 'WorkBot-remote-identity', 'profile');
   fs.mkdirSync(identityDir, { recursive: true });
   fs.writeFileSync(path.join(userData, 'Local State'), JSON.stringify({ os_crypt: { encrypted_key: 'K3-current' } }));
   fs.writeFileSync(path.join(identityDir, REMOTE_OS_CRYPT_KEY_RING_FILE), JSON.stringify({

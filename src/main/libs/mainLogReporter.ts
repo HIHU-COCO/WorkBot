@@ -8,6 +8,7 @@ import {
   LogReporterProduct,
   LogReporterStoreKey,
 } from '../../shared/analytics/constants';
+import { IS_PUBLIC_WINDOWS } from '../appConstants';
 import type { SqliteStore } from '../sqliteStore';
 import { getKeyfromAttribution } from './keyfromAttribution';
 
@@ -191,6 +192,7 @@ export class MainLogReporter {
   }
 
   private isUsageAnalyticsEnabled(): boolean {
+    if (IS_PUBLIC_WINDOWS) return false;
     try {
       const config = this.options.store.get<{ usageAnalyticsEnabled?: boolean }>(
         LogReporterStoreKey.AppConfig,
@@ -255,6 +257,7 @@ export function freezeMainLogEvent(params: MainLogEventParams, context: MainLogU
 export async function sendFrozenMainLogEvent(event: FrozenMainLogEvent, options: {
   fetch: MainLogReporterOptions['fetch']; signal: AbortSignal; timeoutMs?: number; now?: () => number;
 }): Promise<FrozenLogSendResult> {
+  if (IS_PUBLIC_WINDOWS) return { outcome: FrozenLogOutcome.Rejected };
   try {
     const target = new URL(event.url), expected = new URL(LogReporterEndpoint.YoudaoAnalyzer);
     if (target.origin !== expected.origin || target.pathname !== expected.pathname || target.username || target.password

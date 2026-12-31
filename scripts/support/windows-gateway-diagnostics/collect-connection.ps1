@@ -33,7 +33,7 @@ $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + ([guid]::NewGuid().ToStrin
 $runRoot = Join-Path ([IO.Path]::GetTempPath()) ('lobsterai-connection-diagnostic-' + $runId)
 $reportDir = Join-Path $runRoot 'report'
 $workDir = Join-Path $runRoot 'probe-work'
-$userData = Join-Path $env:APPDATA 'LobsterAI'
+$userData = Join-Path $env:APPDATA 'WorkBot'
 $openclawBase = Join-Path $userData 'openclaw'
 $stateDir = Join-Path $openclawBase 'state'
 $errors = New-Object 'System.Collections.Generic.List[object]'
@@ -1109,7 +1109,7 @@ try {
                 $logIndex += Copy-LogTail $log.FullName ('openclaw-' + $number + '-' + $log.Name) 8388608
             }
         }
-        foreach ($timing in @((Join-Path $userData 'install-timing.log'), (Join-Path $env:ProgramData 'LobsterAI\install-timing.log'))) {
+        foreach ($timing in @((Join-Path $userData 'install-timing.log'), (Join-Path $env:ProgramData 'WorkBot\install-timing.log'))) {
             if (Test-Path -LiteralPath $timing) { $logIndex += Copy-LogTail $timing ('install-timing-' + $(if ($timing.StartsWith($env:ProgramData)) { 'programdata' } else { 'user' }) + '.log') 1048576 }
         }
         $newestMain = @(Get-ChildItem -LiteralPath (Join-Path $userData 'logs') -Filter 'main-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)

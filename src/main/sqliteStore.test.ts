@@ -27,10 +27,11 @@ vi.mock('electron', () => ({
 }));
 
 import { CoworkSystemMessageKind } from '../common/coworkSystemMessages';
-import { DB_FILENAME } from './appConstants';
+import { APP_DATA_DIR_NAME, DB_FILENAME } from './appConstants';
 import { CoworkStore } from './coworkStore';
 import { buildExternalDshMessageId,DshExternalMessagePartKind } from './libs/agentEngine/dshExternalEventTranslator';
 import { deriveForkToolUseId } from './libs/coworkForkToolUseIds';
+import { resolveDesktopUserDataDirectory } from './libs/developmentProtocolContext';
 import { LocalDshSessionBindingStore } from './libs/dsh/localDshSessionBindingStore';
 import { LocalDshSessionDeletions } from './libs/dsh/localDshSessionDeletions';
 import { EXTERNAL_SESSION_ORDER_REPAIR_KEY, FORK_TOOL_USE_ID_REPAIR_KEY, ORPHANED_DSH_RUNS_REPAIR_KEY, SqliteStore } from './sqliteStore';
@@ -49,6 +50,44 @@ const createTempUserDataPath = (): string => {
   tempDirs.push(dir);
   return dir;
 };
+
+test('WorkBot starts empty alongside the previous profile and reopens only its own data', async () => {
+  const appData = createTempUserDataPath();
+  const legacy = path.join(appData, 'LobsterAI');
+  const current = resolveDesktopUserDataDirectory(appData, APP_DATA_DIR_NAME, 'WorkBot.exe');
+  fs.mkdirSync(legacy);
+  const previous = await SqliteStore.create(legacy);
+  try {
+    const store = new CoworkStore(previous.getDatabase());
+    const session = store.createSession('Original', legacy);
+    store.addMessage(session.id, { type: 'user', content: 'Legacy history' });
+    previous.set('auth_tokens', { provider: 'legacy-test' });
+  } finally {
+    previous.close();
+  }
+  const originalDb = fs.readFileSync(path.join(legacy, DB_FILENAME));
+
+  fs.mkdirSync(current);
+  const fresh = await SqliteStore.create(current);
+  try {
+    const db = fresh.getDatabase();
+    expect(db.pragma('quick_check', { simple: true })).toBe('ok');
+    expect(db.prepare('SELECT count(*) FROM cowork_sessions').pluck().get()).toBe(0);
+    expect(db.prepare('SELECT count(*) FROM cowork_messages').pluck().get()).toBe(0);
+    expect(fresh.get('auth_tokens')).toBeUndefined();
+    new CoworkStore(db).createSession('WorkBot only', current);
+  } finally {
+    fresh.close();
+  }
+
+  const reopened = await SqliteStore.create(current);
+  try {
+    expect(reopened.getDatabase().prepare('SELECT title FROM cowork_sessions').pluck().all()).toEqual(['WorkBot only']);
+  } finally {
+    reopened.close();
+  }
+  expect(fs.readFileSync(path.join(legacy, DB_FILENAME)).equals(originalDb)).toBe(true);
+});
 
 const createLegacyDatabase = (userDataPath: string): void => {
   const db = new Database(path.join(userDataPath, DB_FILENAME));

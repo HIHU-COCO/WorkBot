@@ -41,7 +41,7 @@ async function probe(origin, path, status, accepts) {
   // Native HTTPS does not follow redirects or retain cookies between probes.
   const req = request(origin + path, {
     method: post ? 'POST' : 'GET',
-    headers: post ? { Origin: origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' } : {},
+    headers: post ? { Origin: new URL(origin).origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' } : {},
     lookup: publicLookup, agent: false, rejectUnauthorized: true, signal,
   });
   const response = once(req, 'response');
@@ -60,6 +60,10 @@ async function probe(origin, path, status, accepts) {
       if (body.length > 1024 * 1024) return false;
     }
     const cookies = res.headers['set-cookie'] ?? [];
+    if (new URL(origin).pathname === '/workbot' && path === '/api/logout'
+        && (cookies.length !== 1 || !/;\s*Path=\/workbot\/(?:;|$)/.test(cookies[0]) || /;\s*Domain=/i.test(cookies[0]))) {
+      return false;
+    }
     return accepts(JSON.parse(body), cookies);
   } finally {
     res.destroy();

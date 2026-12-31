@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { RemoteInitializationFailure, RemoteSecurityJournalFile } from '../../shared/remote/constants';
+import { APP_DATA_DIR_NAME } from '../appConstants';
 import { decryptProfileValue } from './remoteProfileCipher';
 
 export interface RemoteIdentity {
@@ -102,7 +103,7 @@ export function parseIdentity(value: string): RemoteIdentity {
 export function identityDirectory(appData: string, userData: string): string {
   try {
     const profile = createHash('sha256').update(fs.realpathSync(userData)).digest('hex');
-    return path.join(appData, 'LobsterAI-remote-identity', profile);
+    return path.join(appData, `${APP_DATA_DIR_NAME}-remote-identity`, profile);
   } catch { throw new RemoteIdentityError(RemoteInitializationFailure.LocalStorageUnavailable); }
 }
 
@@ -167,7 +168,7 @@ export function remoteIdentityRoot(appData: string, namespace: unknown): string 
   if (typeof namespace !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(namespace)) {
     throw new RemoteIdentityError(RemoteInitializationFailure.IdentityInvalid);
   }
-  return path.join(appData, 'LobsterAI-remote-restores', namespace);
+  return path.join(appData, `${APP_DATA_DIR_NAME}-remote-restores`, namespace);
 }
 
 /** A restore may inspect OS-bound evidence, but must never create or rotate an identity. */

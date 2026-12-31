@@ -21,8 +21,8 @@ afterEach(() => {
 function fixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'remote-os-crypt-backup-'));
   cleanup.push(root);
-  const userData = path.join(root, 'LobsterAI');
-  const identityDir = path.join(root, 'LobsterAI-remote-identity', 'profile-hash');
+  const userData = path.join(root, 'WorkBot');
+  const identityDir = path.join(root, 'WorkBot-remote-identity', 'profile-hash');
   fs.mkdirSync(userData, { recursive: true });
   fs.mkdirSync(identityDir, { recursive: true });
   return { root, userData, identityDir };

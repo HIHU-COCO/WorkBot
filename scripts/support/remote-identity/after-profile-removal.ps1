@@ -13,7 +13,7 @@ if ($windowsHost) {
         $AppData -match '(^|\\)\.{1,2}(\\|$)') { exit 1 }
 }
 $AppData = $AppData.TrimEnd([IO.Path]::DirectorySeparatorChar)
-$profilePath = [IO.Path]::Combine($AppData, 'LobsterAI')
+$profilePath = [IO.Path]::Combine($AppData, 'WorkBot')
 
 Add-Type -TypeDefinition @'
 using System;
@@ -118,7 +118,7 @@ try {
 } finally { $sha.Dispose() }
 
 function Remove-ProfileIdentity($parent) {
-    $root = [IO.Path]::Combine($parent, 'LobsterAI-remote-identity')
+    $root = [IO.Path]::Combine($parent, 'WorkBot-remote-identity')
     if (![ProfileCleanup]::PlainDirectory($root)) { return }
     $target = [IO.Path]::Combine($root, $profileHash)
     if ([ProfileCleanup]::PlainDirectory($target)) {
@@ -128,7 +128,7 @@ function Remove-ProfileIdentity($parent) {
 }
 
 Remove-ProfileIdentity $AppData
-$restores = [IO.Path]::Combine($AppData, 'LobsterAI-remote-restores')
+$restores = [IO.Path]::Combine($AppData, 'WorkBot-remote-restores')
 if ([ProfileCleanup]::PlainDirectory($restores)) {
     foreach ($name in [ProfileCleanup]::Names($restores)) {
         if ($name -cnotmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { continue }

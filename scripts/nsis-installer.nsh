@@ -1,7 +1,11 @@
 !include "FileFunc.nsh"
 ; Windows makensis splits !include paths only on "\" (it enumerates the parent
 ; directory to support wildcards), so a "/" here fails with "could not find".
-!include "${__FILEDIR__}\nsis-uninstall-analytics.nsh"
+; Keep both the variables and their readers out of the public uninstaller.
+!if "${APP_ID}" != "com.hihucoco.workbot"
+  !define WORKBOT_UNINSTALL_ANALYTICS
+  !include "${__FILEDIR__}\nsis-uninstall-analytics.nsh"
+!endif
 !include "${__FILEDIR__}\nsis-uninstall-remote-identity.nsh"
 
 ; Build-time payload size metadata, generated into build-tar/ by
@@ -112,17 +116,17 @@ Var lobsterHiddenExecLaunchError
 ; Skills backup abort dialog. Users hit it on in-app updates, so it has to say,
 ; in their language, that nothing was lost and what to do next. The concrete
 ; fix is to move the listed folders out of the install tree into the per-user
-; skills root (%APPDATA%\LobsterAI\SKILLs, the root OpenClaw actually loads):
+; skills root (%APPDATA%\WorkBot\SKILLs, the root OpenClaw actually loads):
 ; the skills keep working and later updates no longer need the legacy backup.
 ; Without the folder list (the helper failed before it could enumerate them)
 ; the user cannot tell which folders are theirs, so only retry/support advice
 ; is given. The status code stays in every variant for support.
 !define LOBSTER_LANGID_SIMPCHINESE "2052"
 !define LOBSTER_LANGID_TRADCHINESE "1028"
-!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_ZH "WorkBot 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：安装目录里有你自己添加的技能。升级前要先把它们备份好，这次备份没有成功，为了不丢失这些技能，升级已自动停止。$\r$\n$\r$\n请按下面的步骤处理后再升级：$\r$\n1. 打开这个文件夹：$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. 把下面这些文件夹剪切（不是复制）到 %APPDATA%\LobsterAI\SKILLs 里：$\r$\n    $lobsterLegacySkillNames$\r$\n3. 回到 WorkBot，重新升级。$\r$\n$\r$\n小提示：$\r$\n• 在文件资源管理器顶部的地址栏粘贴 %APPDATA%\LobsterAI\SKILLs 并回车，就能打开第 2 步的文件夹。$\r$\n• 如果那里已经有同名文件夹，把安装目录里的这一份移到桌面即可。$\r$\n• 按 Ctrl+C 可以复制这段提示，方便粘贴路径。$\r$\n$\r$\n移动后这些技能照常可用，以后升级也不会再因为这个原因停止。$\r$\n错误代码：$lobsterLegacySkillsStatus"
-!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_ZH "WorkBot 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：升级前需要检查并备份安装目录里你自己添加的技能，这一步没有完成，为了不丢失数据，升级已自动停止。$\r$\n$\r$\n请重启电脑后再升级一次。如果还是出现这个提示，请截图本窗口联系客服，并提供这个文件：$\r$\n    $APPDATA\LobsterAI\install-timing.log$\r$\n$\r$\n错误代码：$lobsterLegacySkillsStatus"
-!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_EN "WorkBot was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: some skills you added yourself are stored in the WorkBot installation folder. They have to be backed up before an update, the backup did not succeed, and the update stopped so those skills are not lost.$\r$\n$\r$\nTo update, move them out first:$\r$\n1. Open this folder:$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. Cut (not copy) these folders into %APPDATA%\LobsterAI\SKILLs:$\r$\n    $lobsterLegacySkillNames$\r$\n3. Go back to WorkBot and update again.$\r$\n$\r$\nTips:$\r$\n• To open the folder in step 2, paste %APPDATA%\LobsterAI\SKILLs into the File Explorer address bar and press Enter.$\r$\n• If a folder with the same name is already there, move the one from the installation folder to your desktop instead.$\r$\n• Press Ctrl+C to copy this message, paths included.$\r$\n$\r$\nYour skills keep working after the move, and future updates will not stop for this reason again.$\r$\nError code: $lobsterLegacySkillsStatus"
-!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_EN "WorkBot was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: before an update, WorkBot has to check for and back up skills you added to its installation folder. That step did not complete, so the update stopped to keep your data safe.$\r$\n$\r$\nRestart your computer and update again. If you still see this message, take a screenshot of it and contact support with this file:$\r$\n    $APPDATA\LobsterAI\install-timing.log$\r$\n$\r$\nError code: $lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_ZH "WorkBot 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：安装目录里有你自己添加的技能。升级前要先把它们备份好，这次备份没有成功，为了不丢失这些技能，升级已自动停止。$\r$\n$\r$\n请按下面的步骤处理后再升级：$\r$\n1. 打开这个文件夹：$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. 把下面这些文件夹剪切（不是复制）到 %APPDATA%\WorkBot\SKILLs 里：$\r$\n    $lobsterLegacySkillNames$\r$\n3. 回到 WorkBot，重新升级。$\r$\n$\r$\n小提示：$\r$\n• 在文件资源管理器顶部的地址栏粘贴 %APPDATA%\WorkBot\SKILLs 并回车，就能打开第 2 步的文件夹。$\r$\n• 如果那里已经有同名文件夹，把安装目录里的这一份移到桌面即可。$\r$\n• 按 Ctrl+C 可以复制这段提示，方便粘贴路径。$\r$\n$\r$\n移动后这些技能照常可用，以后升级也不会再因为这个原因停止。$\r$\n错误代码：$lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_ZH "WorkBot 这次没有升级成功，但当前版本和数据都没有受影响，可以继续正常使用。$\r$\n$\r$\n原因：升级前需要检查并备份安装目录里你自己添加的技能，这一步没有完成，为了不丢失数据，升级已自动停止。$\r$\n$\r$\n请重启电脑后再升级一次。如果还是出现这个提示，请截图本窗口联系客服，并提供这个文件：$\r$\n    $APPDATA\WorkBot\install-timing.log$\r$\n$\r$\n错误代码：$lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_MOVE_EN "WorkBot was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: some skills you added yourself are stored in the WorkBot installation folder. They have to be backed up before an update, the backup did not succeed, and the update stopped so those skills are not lost.$\r$\n$\r$\nTo update, move them out first:$\r$\n1. Open this folder:$\r$\n    $INSTDIR\resources\SKILLs$\r$\n2. Cut (not copy) these folders into %APPDATA%\WorkBot\SKILLs:$\r$\n    $lobsterLegacySkillNames$\r$\n3. Go back to WorkBot and update again.$\r$\n$\r$\nTips:$\r$\n• To open the folder in step 2, paste %APPDATA%\WorkBot\SKILLs into the File Explorer address bar and press Enter.$\r$\n• If a folder with the same name is already there, move the one from the installation folder to your desktop instead.$\r$\n• Press Ctrl+C to copy this message, paths included.$\r$\n$\r$\nYour skills keep working after the move, and future updates will not stop for this reason again.$\r$\nError code: $lobsterLegacySkillsStatus"
+!define LOBSTER_SKILL_BACKUP_ABORT_RETRY_EN "WorkBot was not updated. Your current version and data are unchanged, and you can keep using it.$\r$\n$\r$\nWhy: before an update, WorkBot has to check for and back up skills you added to its installation folder. That step did not complete, so the update stopped to keep your data safe.$\r$\n$\r$\nRestart your computer and update again. If you still see this message, take a screenshot of it and contact support with this file:$\r$\n    $APPDATA\WorkBot\install-timing.log$\r$\n$\r$\nError code: $lobsterLegacySkillsStatus"
 
 ; -- Design invariant --
 ; Nothing destructive may run before the user confirms the wizard (or the
@@ -536,7 +540,7 @@ FunctionEnd
   System::Call 'kernel32::GetTickCount()i .r7'
   ; The survivor helper below and every log write in this macro need the
   ; directory, including on the helper-not-found path.
-  CreateDirectory "$APPDATA\LobsterAI"
+  CreateDirectory "$APPDATA\WorkBot"
   StrCmp $lobsterTrustedPowerShellPath "" StopLobsterAIProcessesDone
   ; The path-prefix sweep and on-demand elevated fallback need the install root,
   ; this process id, and silent mode. All travel through the child environment,
@@ -645,7 +649,7 @@ FunctionEnd
   ; string interpolation: the log path contains the user profile directory,
   ; which may hold shell metacharacters. Helper exit code = survivor count at
   ; re-check time; 0 means the blockers died right after the verdict.
-  System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\LobsterAI\install-timing.log")i'
+  System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "$APPDATA\WorkBot\install-timing.log")i'
   System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_ATTEMPT_ID", t "$lobsterInstallerAttemptId")i'
   Push '"$lobsterTrustedPowerShellPath" -NoProfile -NonInteractive -Command "\
     $$ts = Get-Date -Format \"yyyy-MM-dd HH:mm:ss\";\
@@ -670,7 +674,7 @@ FunctionEnd
   Pop $1
   System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_LOG_PATH", t "")i'
   System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_ATTEMPT_ID", t "")i'
-  FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+  FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $9 0 END
   !insertmacro GetTimestamp $8
   !ifdef BUILD_UNINSTALLER
@@ -691,7 +695,7 @@ FunctionEnd
   System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_STOP_SILENT", t "")i'
   System::Call 'kernel32::GetTickCount()i .r6'
   IntOp $5 $6 - $7
-  FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+  FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $9 0 END
   !insertmacro GetTimestamp $8
   !ifdef BUILD_UNINSTALLER
@@ -737,8 +741,8 @@ FunctionEnd
   ${If} ${Silent}
     StrCpy $lobsterUiMode "silent"
   ${EndIf}
-  CreateDirectory "$APPDATA\LobsterAI"
-  FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+  CreateDirectory "$APPDATA\WorkBot"
+  FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $9 0 END
   !insertmacro GetTimestamp $8
   FileWrite $9 "$8 phase=custom-init-start attempt_id=$lobsterInstallerAttemptId installer_version=${VERSION} invocation_source=$lobsterInvocationSource updated_flag=$lobsterUpdatedFlag ui_mode=$lobsterUiMode silent_source=$lobsterSilentSource launcher_fallback=$lobsterLauncherFallback instdir=$INSTDIR appdata=$APPDATA$\r$\n"
@@ -938,7 +942,7 @@ FunctionEnd
     IfFileExists "$INSTDIR\.lobsterai-staging" 0 LobsterStagingRelocateCreateFailed
     StrCpy $appPackageStagingDir "$INSTDIR\.lobsterai-staging"
     DetailPrint "[Installer] Staging installation payload on the install drive"
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-drive-selected attempt_id=$lobsterInstallerAttemptId drive=$3 mode=install-dir free_mb=$5 needed_mb=$6 plugins_drive=$4 plugins_free_mb=$2 plugins_needed_mb=$1 staging=$appPackageStagingDir$\r$\n"
@@ -949,7 +953,7 @@ FunctionEnd
     ; Could not create the relocated staging directory. Keep the default so
     ; behavior matches previous installers; payload validation still stops a
     ; truncated staging tree afterwards.
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-drive-selected attempt_id=$lobsterInstallerAttemptId drive=$4 mode=plugins-dir result=relocate-create-failed free_mb=$2 needed_mb=$1$\r$\n"
@@ -960,7 +964,7 @@ FunctionEnd
     StrCmp $7 "preflight" LobsterStagingSelected
     ; Never turn a failed probe into an install blocker. Extraction plus the
     ; staged-payload validation remain the authority on success.
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-drive-selected attempt_id=$lobsterInstallerAttemptId drive=$4 mode=plugins-dir result=query-failed free_mb=$2 needed_mb=$1$\r$\n"
@@ -968,19 +972,19 @@ FunctionEnd
     Goto LobsterStagingSelected
 
     LobsterStagingNoRoom:
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-preflight-insufficient attempt_id=$lobsterInstallerAttemptId plugins_drive=$4 plugins_free_mb=$2 staging_needed_mb=$1 install_drive=$3 install_free_mb=$5 install_needed_mb=$6 action=abort-install$\r$\n"
     FileClose $9
     !insertmacro customBeforeInstallerQuit "staging-space-insufficient"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+4E0D}${U+8DB3}${U+FF0C}${U+65E0}${U+6CD5}${U+5B89}${U+88C5} WorkBot${U+3002}${U+8BF7}${U+6E05}${U+7406}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+540E}${U+91CD}${U+8BD5}${U+3002}$\r$\n$\r$\nThere is not enough free disk space to install WorkBot: drive $4 has $2 MB free but staging the installation needs about $1 MB, and installing to drive $3 would need about $6 MB free there. Free up disk space and run the installer again. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+4E0D}${U+8DB3}${U+FF0C}${U+65E0}${U+6CD5}${U+5B89}${U+88C5} WorkBot${U+3002}${U+8BF7}${U+6E05}${U+7406}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+540E}${U+91CD}${U+8BD5}${U+3002}$\r$\n$\r$\nThere is not enough free disk space to install WorkBot: drive $4 has $2 MB free but staging the installation needs about $1 MB, and installing to drive $3 would need about $6 MB free there. Free up disk space and run the installer again. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
     SetErrorLevel 2
     Quit
 
     LobsterStagingDefaultOk:
     StrCmp $7 "preflight" LobsterStagingSelected
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-drive-selected attempt_id=$lobsterInstallerAttemptId drive=$4 mode=plugins-dir free_mb=$2 needed_mb=$1$\r$\n"
@@ -1010,7 +1014,7 @@ FunctionEnd
     StrCmp $appPackageStagingDir "" LobsterStagingCleanupDone
     StrCmp $appPackageStagingDir "$PLUGINSDIR" LobsterStagingCleanupDone
     RMDir /r "$appPackageStagingDir"
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=staging-relocated-cleanup attempt_id=$lobsterInstallerAttemptId staging=$appPackageStagingDir$\r$\n"
@@ -1078,13 +1082,13 @@ FunctionEnd
 
     ${If} $1 == "ok"
     ${OrIf} $1 == "size-query-failed"
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=payload-staging-validated attempt_id=$lobsterInstallerAttemptId mode=${MODE} result=$1 root=$0 asar_bytes=$2 expected_bytes=$3$\r$\n"
       FileClose $9
     ${Else}
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=payload-staging-validation-failed attempt_id=$lobsterInstallerAttemptId mode=${MODE} reason=$1 root=$0 found_bytes=$2 expected_bytes=$3 action=abort-install$\r$\n"
@@ -1092,7 +1096,7 @@ FunctionEnd
       ; Never commit a partial app: restore the previous installation first,
       ; then report. /SD keeps silent (/S) installs from blocking on the box.
       !insertmacro customBeforeInstallerQuit "payload-staging-validation-failed"
-      MessageBox MB_OK|MB_ICONEXCLAMATION "${U+5B89}${U+88C5}${U+5305}${U+6570}${U+636E}${U+4E0D}${U+5B8C}${U+6574}${U+FF1A}${U+53EF}${U+80FD}${U+662F}${U+4E34}${U+65F6}${U+76EE}${U+5F55}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+4E0D}${U+8DB3}${U+6216}${U+5B89}${U+88C5}${U+5305}${U+4E0B}${U+8F7D}${U+4E0D}${U+5B8C}${U+6574}${U+3002}${U+8BF7}${U+6E05}${U+7406}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+540E}${U+91CD}${U+8BD5}${U+FF0C}${U+6216}${U+91CD}${U+65B0}${U+4E0B}${U+8F7D}${U+5B89}${U+88C5}${U+5305}${U+3002}$\r$\n$\r$\nThe WorkBot installation stopped because the unpacked installer data is incomplete ($1). This usually means the drive holding the temporary directory ran out of space during extraction, or the installer download was truncated. Free up disk space on the temp drive or download the installer again. No partial application was committed. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${U+5B89}${U+88C5}${U+5305}${U+6570}${U+636E}${U+4E0D}${U+5B8C}${U+6574}${U+FF1A}${U+53EF}${U+80FD}${U+662F}${U+4E34}${U+65F6}${U+76EE}${U+5F55}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+4E0D}${U+8DB3}${U+6216}${U+5B89}${U+88C5}${U+5305}${U+4E0B}${U+8F7D}${U+4E0D}${U+5B8C}${U+6574}${U+3002}${U+8BF7}${U+6E05}${U+7406}${U+78C1}${U+76D8}${U+7A7A}${U+95F4}${U+540E}${U+91CD}${U+8BD5}${U+FF0C}${U+6216}${U+91CD}${U+65B0}${U+4E0B}${U+8F7D}${U+5B89}${U+88C5}${U+5305}${U+3002}$\r$\n$\r$\nThe WorkBot installation stopped because the unpacked installer data is incomplete ($1). This usually means the drive holding the temporary directory ran out of space during extraction, or the installer download was truncated. Free up disk space on the temp drive or download the installer again. No partial application was committed. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SetErrorLevel 2
       Quit
     ${EndIf}
@@ -1168,7 +1172,7 @@ FunctionEnd
       StrCpy $lobsterOldAppRelaunchError "old-footprint-not-verified"
 
     LobsterOldAppRelaunchLog:
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=old-app-relaunch attempt_id=$lobsterInstallerAttemptId status=$lobsterOldAppRelaunchStatus result=$lobsterOldAppRelaunchError source=$lobsterOldInstallOriginalPath args=none$\r$\n"
@@ -1212,7 +1216,7 @@ FunctionEnd
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
 
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=old-install-rollback-start attempt_id=$lobsterInstallerAttemptId reason=$lobsterOldInstallRollbackReason source=$lobsterOldInstallOriginalPath backup=$lobsterOldInstallBackupPath displaced=$lobsterOldInstallFailedPath$\r$\n"
@@ -1287,7 +1291,7 @@ FunctionEnd
     IfFileExists "$lobsterOldInstallBackupPath\*.*" 0 LobsterRollbackBackupChecked
       StrCpy $3 "true"
     LobsterRollbackBackupChecked:
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=old-install-rollback-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterOldInstallRollbackStatus reason=$lobsterOldInstallRollbackReason error=$lobsterOldInstallRollbackError elapsed_ms=$5 source_exists=$2 backup_exists=$3 displaced=$lobsterOldInstallFailedPath$\r$\n"
@@ -1322,7 +1326,7 @@ FunctionEnd
     Push $8
     Push $9
     !insertmacro EnsureInstallerAttemptId
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=installer-quit attempt_id=$lobsterInstallerAttemptId reason=${REASON} ui_mode=$lobsterUiMode rename_status=$lobsterOldInstallRenameStatus$\r$\n"
@@ -1377,12 +1381,12 @@ FunctionEnd
     IntCmp $2 -1 0 LobsterWriteProbeClose LobsterWriteProbeClose
       ; Only abort on ERROR_ACCESS_DENIED (5); other transient errors fail open.
       IntCmp $1 5 0 LobsterWriteProbeDone LobsterWriteProbeDone
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=install-target-unwritable attempt_id=$lobsterInstallerAttemptId instdir=$INSTDIR probe_dir=$0 win32_error=$1 action=abort-install$\r$\n"
       FileClose $9
-      MessageBox MB_OK|MB_ICONEXCLAMATION "${U+65E0}${U+6CD5}${U+5199}${U+5165}${U+5B89}${U+88C5}${U+76EE}${U+5F55} $INSTDIR${U+FF08}${U+6743}${U+9650}${U+4E0D}${U+8DB3}${U+FF09}${U+3002}${U+8BF7}${U+53F3}${U+952E}${U+5B89}${U+88C5}${U+5305}${U+9009}${U+62E9}${U+201C}${U+4EE5}${U+7BA1}${U+7406}${U+5458}${U+8EAB}${U+4EFD}${U+8FD0}${U+884C}${U+201D}${U+FF0C}${U+6216}${U+9009}${U+62E9}${U+5176}${U+4ED6}${U+6709}${U+5199}${U+5165}${U+6743}${U+9650}${U+7684}${U+5B89}${U+88C5}${U+76EE}${U+5F55}${U+540E}${U+91CD}${U+8BD5}${U+3002}$\r$\n$\r$\nCannot write to the installation folder $INSTDIR (access denied). Right-click the installer and choose Run as administrator, or choose a folder you have permission to write to and try again. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "${U+65E0}${U+6CD5}${U+5199}${U+5165}${U+5B89}${U+88C5}${U+76EE}${U+5F55} $INSTDIR${U+FF08}${U+6743}${U+9650}${U+4E0D}${U+8DB3}${U+FF09}${U+3002}${U+8BF7}${U+53F3}${U+952E}${U+5B89}${U+88C5}${U+5305}${U+9009}${U+62E9}${U+201C}${U+4EE5}${U+7BA1}${U+7406}${U+5458}${U+8EAB}${U+4EFD}${U+8FD0}${U+884C}${U+201D}${U+FF0C}${U+6216}${U+9009}${U+62E9}${U+5176}${U+4ED6}${U+6709}${U+5199}${U+5165}${U+6743}${U+9650}${U+7684}${U+5B89}${U+88C5}${U+76EE}${U+5F55}${U+540E}${U+91CD}${U+8BD5}${U+3002}$\r$\n$\r$\nCannot write to the installation folder $INSTDIR (access denied). Right-click the installer and choose Run as administrator, or choose a folder you have permission to write to and try again. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SetErrorLevel 5
       Quit
 
@@ -1440,7 +1444,7 @@ FunctionEnd
     ; The fresh decision is read-only and precedes every external helper,
     ; process stop, legacy Skills action, old uninstaller and directory rename.
     !insertmacro DetectFreshOrPossibleExisting
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=install-preflight-complete attempt_id=$lobsterInstallerAttemptId installer_version=${VERSION} invocation_source=$lobsterInvocationSource updated_flag=$lobsterUpdatedFlag ui_mode=$lobsterUiMode launcher_fallback=$lobsterLauncherFallback scenario=$lobsterInstallScenario instdir=$INSTDIR$\r$\n"
@@ -1472,14 +1476,14 @@ FunctionEnd
     LegacySkillsSourcePreflightInvalid:
       StrCpy $lobsterLegacySkillsStatus "legacy-source-invalid"
     LegacySkillsSourcePreflightLogged:
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=legacy-skills-source-preflight attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsStatus source=$INSTDIR\resources\SKILLs$\r$\n"
     FileClose $9
 
     !insertmacro ResolveTrustedPowerShell
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=system-tool-resolved attempt_id=$lobsterInstallerAttemptId tool=powershell status=$lobsterTrustedPowerShellStatus source=$lobsterTrustedPowerShellSource path=$lobsterTrustedPowerShellPath$\r$\n"
@@ -1487,18 +1491,18 @@ FunctionEnd
 
     !insertmacro stopLobsterAIProcesses
     StrCmp $lobsterTargetProcessesStopStatus "success" TargetProcessesStopped
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=install-failed-before-mutation attempt_id=$lobsterInstallerAttemptId failure_kind=process-stop-failed raw_status=$lobsterTargetProcessesStopStatus exit=$R2 action=old-install-untouched$\r$\n"
       FileClose $9
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update stopped before replacing the previous version because the old application processes could not be confirmed stopped. Please close WorkBot and retry. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update stopped before replacing the previous version because the old application processes could not be confirmed stopped. Please close WorkBot and retry. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SetErrorLevel 2
       Quit
     TargetProcessesStopped:
 
     ; -- Backup user-created skills to AppData before extraction overwrites them --
-    ; Copy non-bundled skills to %APPDATA%\LobsterAI\skills-backup\ so they are
+    ; Copy non-bundled skills to %APPDATA%\WorkBot\skills-backup\ so they are
     ; preserved when NSIS extracts the new version over the existing install.
     ; The backup is restored in customInstall after extraction completes.
     ; Must run before the $INSTDIR rename below -- it reads from $INSTDIR.
@@ -1530,7 +1534,7 @@ FunctionEnd
     SkillBackupSourceReady:
     DetailPrint "[Installer] Backing up user-created skills"
     ClearErrors
-    FileOpen $R0 "$APPDATA\LobsterAI\skill-migrate.log" w
+    FileOpen $R0 "$APPDATA\WorkBot\skill-migrate.log" w
     IfErrors BackupLogOpenFailed
       !insertmacro GetTimestamp $8
       FileWrite $R0 "$8 phase=backup-start attempt_id=$lobsterInstallerAttemptId instdir=$INSTDIR appdata=$APPDATA$\r$\n"
@@ -1541,7 +1545,7 @@ FunctionEnd
 
     ReadRegStr $4 SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_SOURCE", t "$INSTDIR\resources\SKILLs")i'
-    System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_BACKUP_ROOT", t "$APPDATA\LobsterAI\skills-backup")i'
+    System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_BACKUP_ROOT", t "$APPDATA\WorkBot\skills-backup")i'
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_INSTALL_ATTEMPT_ID", t "$lobsterInstallerAttemptId")i'
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_OLD_VERSION", t "$4")i'
     InitPluginsDir
@@ -1676,10 +1680,10 @@ FunctionEnd
     SkillBackupResultLog:
     System::Call 'kernel32::GetTickCount()i .r6'
     IntOp $5 $6 - $7
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
-    FileWrite $9 "$8 phase=skill-backup-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsStatus exit=$R2 elapsed_ms=$5 backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+    FileWrite $9 "$8 phase=skill-backup-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsStatus exit=$R2 elapsed_ms=$5 backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
     FileClose $9
 
     ; User-created skills live inside the installation tree. If their backup
@@ -1693,15 +1697,15 @@ FunctionEnd
       ; disk immediately before any destructive step. If it vanished (e.g.
       ; antivirus quarantine), fail closed now while the old install is still
       ; intact instead of discovering the loss at restore time.
-      IfFileExists "$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json" SkillBackupValidated
+      IfFileExists "$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json" SkillBackupValidated
       StrCpy $lobsterLegacySkillsStatus "legacy-backup-verify-failed"
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
-      FileWrite $9 "$8 phase=skill-backup-manifest-postcheck-missing attempt_id=$lobsterInstallerAttemptId manifest=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json$\r$\n"
+      FileWrite $9 "$8 phase=skill-backup-manifest-postcheck-missing attempt_id=$lobsterInstallerAttemptId manifest=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json$\r$\n"
       FileClose $9
     SkillBackupFailedAbort:
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=skill-backup-failed-abort attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsStatus exit=$R2 action=old-install-preserved$\r$\n"
@@ -1781,7 +1785,7 @@ FunctionEnd
     InitPluginsDir
     SetOutPath "$PLUGINSDIR"
 
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=old-install-rename-start attempt_id=$lobsterInstallerAttemptId instdir=$lobsterOldInstallOriginalPath registered_instdir=$lobsterOldInstallRegisteredPath current_directory=$lobsterOldInstallCurrentDirectory install_mode=$installMode$\r$\n"
@@ -1841,7 +1845,7 @@ FunctionEnd
       Goto OldInstallRenameComplete
 
     OldInstallRenameAttemptFailed:
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-install-rename-attempt attempt_id=$lobsterInstallerAttemptId attempt=$lobsterOldInstallRenameAttempts result=failed win32_error=$lobsterOldInstallRenameError$\r$\n"
@@ -1862,12 +1866,12 @@ FunctionEnd
       ; rollback could not restore a single authoritative old tree. Freeze the
       ; attempt with every recovery source preserved; never fall through into
       ; stock uninstall/install while filesystem ownership is ambiguous.
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-install-rename-verification-abort attempt_id=$lobsterInstallerAttemptId outcome=recovery-required rollback_status=$lobsterOldInstallRollbackStatus rollback_error=$lobsterOldInstallRollbackError source=$lobsterOldInstallOriginalPath backup=$lobsterOldInstallBackupPath$\r$\n"
       FileClose $9
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the previous installation move could not be verified and automatic recovery did not complete. No recovery copy was deleted. Restart Windows before retrying. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the previous installation move could not be verified and automatic recovery did not complete. No recovery copy was deleted. Restart Windows before retrying. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SetErrorLevel 3
       Quit
 
@@ -1875,12 +1879,12 @@ FunctionEnd
       ; lobsterRollbackOldInstall has already restored and, when its strict
       ; gates allow it, relaunched the old application. This attempt must end
       ; here instead of invoking the stock uninstaller against that live tree.
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-install-rename-verification-abort attempt_id=$lobsterInstallerAttemptId outcome=restored rollback_status=$lobsterOldInstallRollbackStatus relaunch_status=$lobsterOldAppRelaunchStatus source=$lobsterOldInstallOriginalPath$\r$\n"
       FileClose $9
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the previous installation move could not be verified. The previous version was restored. Please retry the installation. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the previous installation move could not be verified. The previous version was restored. Please retry the installation. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SetErrorLevel 2
       Quit
 
@@ -1896,7 +1900,7 @@ FunctionEnd
     IfFileExists "$lobsterOldInstallBackupPath\*.*" 0 OldInstallRenameBackupChecked
       StrCpy $3 "true"
     OldInstallRenameBackupChecked:
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=old-install-rename-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterOldInstallRenameStatus reason=$lobsterOldInstallRenameReason attempts=$lobsterOldInstallRenameAttempts win32_error=$lobsterOldInstallRenameError elapsed_ms=$5 source_exists=$2 backup_exists=$3 backup_path=$lobsterOldInstallBackupPath cleanup_mode=deferred$\r$\n"
@@ -1908,7 +1912,7 @@ FunctionEnd
       StrCpy $lobsterLegacySkillsStatus "legacy-not-applicable-fresh-install"
       StrCpy $lobsterOldInstallRenameStatus "not-required"
       StrCpy $lobsterOldInstallRenameReason "fresh-install"
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=fresh-install-old-flow-skipped attempt_id=$lobsterInstallerAttemptId process_stop=skipped legacy_skills=skipped old_staging=skipped$\r$\n"
@@ -1922,7 +1926,9 @@ FunctionEnd
     !insertmacro EnsureInstallerAttemptId
     !insertmacro ResolveTrustedPowerShell
     !insertmacro stopLobsterAIProcesses
-    !insertmacro LobsterPrepareUninstallAnalytics
+    !ifdef WORKBOT_UNINSTALL_ANALYTICS
+      !insertmacro LobsterPrepareUninstallAnalytics
+    !endif
   !endif
 !macroend
 
@@ -1945,7 +1951,7 @@ FunctionEnd
     ${AndIf} $lobsterOldUninstallCandidatePathNormalized == $lobsterOldInstallOriginalPathNormalized
       ClearErrors
       StrCpy $R0 0
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-uninstaller-skipped attempt_id=$lobsterInstallerAttemptId root=${ROOT_KEY} reason=rename-success registered_instdir=$lobsterOldUninstallCandidatePath backup_path=$lobsterOldInstallBackupPath$\r$\n"
@@ -1953,7 +1959,7 @@ FunctionEnd
     ${Else}
       System::Call 'kernel32::GetTickCount()i .r4'
       StrCpy $lobsterOldUninstallStartTick $4
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-uninstaller-start attempt_id=$lobsterInstallerAttemptId root=${ROOT_KEY} registered_instdir=$lobsterOldUninstallCandidatePath rename_status=$lobsterOldInstallRenameStatus$\r$\n"
@@ -1970,7 +1976,7 @@ FunctionEnd
       CustomOldUninstallerReturned_${ROOT_KEY}:
       System::Call 'kernel32::GetTickCount()i .r6'
       IntOp $5 $6 - $lobsterOldUninstallStartTick
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-uninstaller-returned attempt_id=$lobsterInstallerAttemptId root=${ROOT_KEY} status=$lobsterOldUninstallLaunchStatus exit=$R0 elapsed_ms=$5$\r$\n"
@@ -1994,7 +2000,7 @@ FunctionEnd
 
       System::Call 'kernel32::GetTickCount()i .r6'
       IntOp $5 $6 - $lobsterOldUninstallStartTick
-      FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $9 0 END
       !insertmacro GetTimestamp $8
       FileWrite $9 "$8 phase=old-uninstaller-complete attempt_id=$lobsterInstallerAttemptId root=${ROOT_KEY} status=handled exit=$R0 elapsed_ms=$5$\r$\n"
@@ -2017,7 +2023,7 @@ FunctionEnd
     !insertmacro EnsureInstallerAttemptId
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterWebAcquireStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-acquire-start attempt_id=$lobsterInstallerAttemptId$\r$\n"
@@ -2034,7 +2040,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterWebAcquireStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-acquire-complete attempt_id=$lobsterInstallerAttemptId source=${SOURCE} elapsed_ms=$1 file=$packageFile$\r$\n"
@@ -2052,7 +2058,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterWebVerifyStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-verify-start attempt_id=$lobsterInstallerAttemptId attempt=$webDownloadAttempt$\r$\n"
@@ -2069,7 +2075,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterWebVerifyStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-verify-complete attempt_id=$lobsterInstallerAttemptId attempt=$webDownloadAttempt result=${RESULT} elapsed_ms=$1$\r$\n"
@@ -2090,7 +2096,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterWebDownloadStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-download-start attempt_id=$lobsterInstallerAttemptId attempt=$webDownloadAttempt mode=${MODE} arch=$packageArch url=$packageUrl dest=$PLUGINSDIR\package.7z$\r$\n"
@@ -2112,7 +2118,7 @@ FunctionEnd
     StrCpy $2 "${STATUS}"
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterWebDownloadStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=web-package-download-exit attempt_id=$lobsterInstallerAttemptId attempt=$webDownloadAttempt mode=${MODE} elapsed_ms=$1 status=$2$\r$\n"
@@ -2130,7 +2136,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterPackageMaterializeStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-materialize-start attempt_id=$lobsterInstallerAttemptId arch=$packageArch dest=$appPackageStagingDir\app-$packageArch.${COMPRESSION_METHOD}$\r$\n"
@@ -2147,7 +2153,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterPackageMaterializeStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-materialize-complete attempt_id=$lobsterInstallerAttemptId arch=$packageArch elapsed_ms=$1$\r$\n"
@@ -2164,7 +2170,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterPackageExtractStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-7z-extract-start attempt_id=$lobsterInstallerAttemptId mode=${MODE} arch=$packageArch source=${SOURCE} dest=$OUTDIR$\r$\n"
@@ -2181,7 +2187,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterPackageExtractStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-7z-extract-complete attempt_id=$lobsterInstallerAttemptId mode=${MODE} arch=$packageArch result=${RESULT} elapsed_ms=$1$\r$\n"
@@ -2202,7 +2208,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterPackageCopyStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-copy-start attempt_id=$lobsterInstallerAttemptId attempt=$R1 source=$appPackageStagingDir\7z-out dest=$OUTDIR$\r$\n"
@@ -2219,7 +2225,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterPackageCopyStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=payload-copy-complete attempt_id=$lobsterInstallerAttemptId attempt=$R1 result=${RESULT} elapsed_ms=$1$\r$\n"
@@ -2236,7 +2242,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     StrCpy $lobsterInstallerCacheCopyStartTick $0
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=installer-cache-copy-start attempt_id=$lobsterInstallerAttemptId kind=${KIND}$\r$\n"
@@ -2272,7 +2278,7 @@ FunctionEnd
       Call lobsterQueryFreeMegabytes
       Pop $3
     ${EndIf}
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     ${If} "${RESULT}" == "error"
@@ -2292,7 +2298,7 @@ FunctionEnd
   !macro customEstimatedSizeKnown VALUE
     Push $8
     Push $9
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=estimated-size-scan-skipped attempt_id=$lobsterInstallerAttemptId source=build-estimate value_kb=${VALUE}$\r$\n"
@@ -2316,7 +2322,7 @@ FunctionEnd
     Push $9
     System::Call 'kernel32::GetTickCount()i .r0'
     IntOp $1 $0 - $lobsterEstimatedSizeScanStartTick
-    FileOpen $9 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $9 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $9 0 END
     !insertmacro GetTimestamp $8
     FileWrite $9 "$8 phase=estimated-size-scan-complete attempt_id=$lobsterInstallerAttemptId value_kb=$lobsterEstimatedSizeValue elapsed_ms=$1$\r$\n"
@@ -2331,10 +2337,10 @@ FunctionEnd
 !macro customBeforeRegistryAddInstallInfo
   ; -- Install Timing Log --
   ; Write timestamps to help diagnose slow installation phases.
-  ; Log file: %APPDATA%\LobsterAI\install-timing.log
+  ; Log file: %APPDATA%\WorkBot\install-timing.log
 
-  CreateDirectory "$APPDATA\LobsterAI"
-  FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+  CreateDirectory "$APPDATA\WorkBot"
+  FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $2 0 END
   !insertmacro GetTimestamp $8
   FileWrite $2 "$8 phase=app-files-install-complete attempt_id=$lobsterInstallerAttemptId$\r$\n"
@@ -2361,7 +2367,7 @@ FunctionEnd
   ; fixed skills-backup directory.
   StrCmp $lobsterLegacySkillsStatus "legacy-backup-succeeded" 0 SkipSkillRestore
   System::Call 'kernel32::GetTickCount()i .r7'
-  IfFileExists "$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json" SkillRestoreAttemptBackupReady
+  IfFileExists "$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId\backup-manifest.json" SkillRestoreAttemptBackupReady
     StrCpy $R2 "backup-missing"
     StrCpy $1 "current-attempt-backup-manifest-missing"
     StrCpy $lobsterLegacySkillsRestoreStatus "legacy-restore-backup-missing"
@@ -2369,15 +2375,15 @@ FunctionEnd
 
   SkillRestoreAttemptBackupReady:
     DetailPrint "[Installer] Restoring user-created skills"
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
-    FileWrite $2 "$8 phase=skill-restore-start attempt_id=$lobsterInstallerAttemptId backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+    FileWrite $2 "$8 phase=skill-restore-start attempt_id=$lobsterInstallerAttemptId backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
     FileClose $2
 
     StrCmp $lobsterTrustedPowerShellPath "" SkillRestoreHelperMissing
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_SOURCE", t "$lobsterOldInstallOriginalPath\resources\SKILLs")i'
-    System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_BACKUP_ROOT", t "$APPDATA\LobsterAI\skills-backup")i'
+    System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_BACKUP_ROOT", t "$APPDATA\WorkBot\skills-backup")i'
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_SKILL_DESTINATION", t "$INSTDIR\resources\SKILLs")i'
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_INSTALL_ATTEMPT_ID", t "$lobsterInstallerAttemptId")i'
     Push '"$lobsterTrustedPowerShellPath" -NoProfile -NonInteractive -Command "\
@@ -2468,16 +2474,16 @@ FunctionEnd
       StrCpy $lobsterLegacySkillsRestoreStatus "legacy-restore-failed"
     System::Call 'kernel32::GetTickCount()i .r6'
     IntOp $5 $6 - $7
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
-    FileWrite $2 "$8 phase=skill-restore-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus exit=$R2 elapsed_ms=$5 backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+    FileWrite $2 "$8 phase=skill-restore-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus exit=$R2 elapsed_ms=$5 backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
     FileWrite $2 "$8 phase=skill-restore-output attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus text=$1$\r$\n"
     FileClose $2
 
     StrCmp $R2 "0" SkillRestoreValidated
     StrCmp $R2 "20" SkillRestoreConflictPreserved
-      FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $2 0 END
       !insertmacro GetTimestamp $8
       FileWrite $2 "$8 phase=skill-restore-failed attempt_id=$lobsterInstallerAttemptId status=legacy-restore-failed action=attempt-backup-preserved rename_status=$lobsterOldInstallRenameStatus$\r$\n"
@@ -2490,10 +2496,10 @@ FunctionEnd
       StrCmp $lobsterOldInstallRenameStatus "success" 0 SkillRestoreFailurePreserved
       !insertmacro customRollbackOldInstall "skill-restore-failed"
       StrCmp $lobsterOldInstallRollbackStatus "success" SkillRestoreRollbackSucceeded
-        MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not restore user skills, and automatic rollback did not complete. No recovery copy was deleted. Previous files: $lobsterOldInstallBackupPath. Partial update: $lobsterOldInstallFailedPath. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not restore user skills, and automatic rollback did not complete. No recovery copy was deleted. Previous files: $lobsterOldInstallBackupPath. Partial update: $lobsterOldInstallFailedPath. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
         Goto SkillRestoreAbort
       SkillRestoreRollbackSucceeded:
-        MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not restore user skills, so the previous version was restored. Please retry the update. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not restore user skills, so the previous version was restored. Please retry the update. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       SkillRestoreAbort:
       SetErrorLevel 2
       Quit
@@ -2505,23 +2511,23 @@ FunctionEnd
       ; recovery. The dialog must state exactly what survives: when no backup
       ; exists for this attempt, do not claim one was preserved.
       StrCmp $lobsterLegacySkillsRestoreStatus "legacy-restore-backup-missing" SkillRestoreDegradedBackupMissing
-      FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $2 0 END
       !insertmacro GetTimestamp $8
-      FileWrite $2 "$8 phase=skill-restore-degraded attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus action=continue-with-attempt-backup-preserved backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+      FileWrite $2 "$8 phase=skill-restore-degraded attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus action=continue-with-attempt-backup-preserved backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
       FileClose $2
-      MessageBox MB_OK|MB_ICONEXCLAMATION "WorkBot will finish installing, but legacy user skills could not be restored automatically ($lobsterLegacySkillsRestoreStatus). The recovery backup was preserved at $APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "WorkBot will finish installing, but legacy user skills could not be restored automatically ($lobsterLegacySkillsRestoreStatus). The recovery backup was preserved at $APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       Goto SkillRestoreValidated
 
     SkillRestoreDegradedBackupMissing:
       ; No backup exists for this attempt, so nothing could be restored and
       ; there is no preserved copy to point the user at.
-      FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $2 0 END
       !insertmacro GetTimestamp $8
-      FileWrite $2 "$8 phase=skill-restore-degraded attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus action=continue-no-backup-found backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+      FileWrite $2 "$8 phase=skill-restore-degraded attempt_id=$lobsterInstallerAttemptId status=$lobsterLegacySkillsRestoreStatus action=continue-no-backup-found backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
       FileClose $2
-      MessageBox MB_OK|MB_ICONEXCLAMATION "WorkBot will finish installing, but the recovery backup for legacy user skills was not found, so no skills were restored ($lobsterLegacySkillsRestoreStatus). Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "WorkBot will finish installing, but the recovery backup for legacy user skills was not found, so no skills were restored ($lobsterLegacySkillsRestoreStatus). Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       Goto SkillRestoreValidated
 
     SkillRestoreConflictPreserved:
@@ -2529,10 +2535,10 @@ FunctionEnd
       ; copy to be overwritten or deleted. Finish installing the verified new
       ; app, retain the entire attempt backup, and expose a typed state for
       ; user-context import/manual recovery.
-      FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+      FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
       FileSeek $2 0 END
       !insertmacro GetTimestamp $8
-      FileWrite $2 "$8 phase=skill-restore-conflict-preserved attempt_id=$lobsterInstallerAttemptId status=name-conflict action=attempt-backup-preserved backup=$APPDATA\LobsterAI\skills-backup\$lobsterInstallerAttemptId$\r$\n"
+      FileWrite $2 "$8 phase=skill-restore-conflict-preserved attempt_id=$lobsterInstallerAttemptId status=name-conflict action=attempt-backup-preserved backup=$APPDATA\WorkBot\skills-backup\$lobsterInstallerAttemptId$\r$\n"
       FileClose $2
     SkillRestoreValidated:
   SkipSkillRestore:
@@ -2568,7 +2574,7 @@ FunctionEnd
     StrCmp $lobsterOldInstallRenameStatus "success" 0 NewInstallPrevalidateLog
       StrCpy $lobsterOldInstallRenameStatus "prevalidated"
     NewInstallPrevalidateLog:
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
     FileWrite $2 "$8 phase=new-install-prevalidated attempt_id=$lobsterInstallerAttemptId status=$lobsterNewInstallValidationStatus reason=$lobsterNewInstallValidationReason rename_status=$lobsterOldInstallRenameStatus registration=pending backup_path=$lobsterOldInstallBackupPath$\r$\n"
@@ -2576,7 +2582,7 @@ FunctionEnd
     Goto NewInstallPrevalidateDone
 
   NewInstallPrevalidateFailed:
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
     FileWrite $2 "$8 phase=new-install-prevalidation-failed attempt_id=$lobsterInstallerAttemptId status=$lobsterNewInstallValidationStatus reason=$lobsterNewInstallValidationReason rename_status=$lobsterOldInstallRenameStatus registration=not-written backup_path=$lobsterOldInstallBackupPath$\r$\n"
@@ -2584,13 +2590,13 @@ FunctionEnd
     StrCmp $lobsterOldInstallRenameStatus "success" 0 NewInstallPrevalidateAbort
     !insertmacro customRollbackOldInstall "new-install-validation-failed"
     StrCmp $lobsterOldInstallRollbackStatus "success" NewInstallPrevalidateRollbackSucceeded
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not be validated, and automatic rollback did not complete. No recovery copy was deleted. Previous files: $lobsterOldInstallBackupPath. Partial update: $lobsterOldInstallFailedPath. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not be validated, and automatic rollback did not complete. No recovery copy was deleted. Previous files: $lobsterOldInstallBackupPath. Partial update: $lobsterOldInstallFailedPath. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       Goto NewInstallPrevalidateAbortAfterMessage
     NewInstallPrevalidateRollbackSucceeded:
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not be validated, so the previous version was restored. Please retry the update. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot update could not be validated, so the previous version was restored. Please retry the update. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
       Goto NewInstallPrevalidateAbortAfterMessage
     NewInstallPrevalidateAbort:
-      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the new application could not be validated ($lobsterNewInstallValidationReason). New registration and shortcuts were not written. Details: $APPDATA\LobsterAI\install-timing.log" /SD IDOK
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The WorkBot installation stopped because the new application could not be validated ($lobsterNewInstallValidationReason). New registration and shortcuts were not written. Details: $APPDATA\WorkBot\install-timing.log" /SD IDOK
     NewInstallPrevalidateAbortAfterMessage:
     SetErrorLevel 2
     Quit
@@ -2689,7 +2695,7 @@ FunctionEnd
     StrCpy $0 "write-failed"
   ; SHCNE_ASSOCCHANGED: Explorer re-reads the associations.
   System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
-  FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+  FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $2 0 END
   !insertmacro GetTimestamp $8
   FileWrite $2 "$8 phase=open-with-registration attempt_id=$lobsterInstallerAttemptId status=$0 app=${APP_EXECUTABLE_FILENAME}$\r$\n"
@@ -2716,7 +2722,7 @@ FunctionEnd
   StrCmp $lobsterNewInstallValidationStatus "success" 0 InstallFinalizeInvariantFailed
   StrCmp $lobsterOldInstallRenameStatus "prevalidated" 0 InstallFinalizeNoRename
     StrCpy $lobsterOldInstallRenameStatus "committed"
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
     FileWrite $2 "$8 phase=old-install-commit-complete attempt_id=$lobsterInstallerAttemptId status=$lobsterNewInstallValidationStatus reason=$lobsterNewInstallValidationReason registration=written backup_path=$lobsterOldInstallBackupPath$\r$\n"
@@ -2744,7 +2750,7 @@ FunctionEnd
       StrCpy $0 "helper-not-found"
     OldInstallCleanupDispatchDone:
     System::Call 'Kernel32::SetEnvironmentVariable(t "LOBSTERAI_OLD_CLEANUP_PATH", t "")i'
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
     FileWrite $2 "$8 phase=old-install-cleanup-scheduled attempt_id=$lobsterInstallerAttemptId dispatch=$0 backup_path=$lobsterOldInstallBackupPath target=exact-current-backup cleanup_mode=async-exec-after-commit$\r$\n"
@@ -2756,7 +2762,7 @@ FunctionEnd
     ; The version-pinned template contract guarantees the pre-registry hook.
     ; Fail visibly if that contract is ever broken instead of silently
     ; finalizing an unvalidated tree.
-    FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+    FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
     FileSeek $2 0 END
     !insertmacro GetTimestamp $8
     FileWrite $2 "$8 phase=install-finalize-invariant-failed attempt_id=$lobsterInstallerAttemptId validation_status=$lobsterNewInstallValidationStatus rename_status=$lobsterOldInstallRenameStatus$\r$\n"
@@ -2766,7 +2772,7 @@ FunctionEnd
 
   InstallFinalizeComplete:
   !insertmacro LobsterRegisterOpenWith
-  FileOpen $2 "$APPDATA\LobsterAI\install-timing.log" a
+  FileOpen $2 "$APPDATA\WorkBot\install-timing.log" a
   FileSeek $2 0 END
   !insertmacro GetTimestamp $8
   FileWrite $2 "$8 phase=install-complete attempt_id=$lobsterInstallerAttemptId scenario=$lobsterInstallScenario$\r$\n"
@@ -2783,5 +2789,7 @@ FunctionEnd
 !macro customUnInstall
   !insertmacro LobsterCleanRemovedProfileIdentity
   !insertmacro LobsterUnregisterOpenWith
-  !insertmacro LobsterReportUninstallAnalytics
+  !ifdef WORKBOT_UNINSTALL_ANALYTICS
+    !insertmacro LobsterReportUninstallAnalytics
+  !endif
 !macroend

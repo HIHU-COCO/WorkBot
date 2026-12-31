@@ -137,7 +137,7 @@ try {
 
     Write-Host '[3/5] 筛选启动及修复日志'
     [void](New-Item -ItemType Directory -Path (Join-Path $reportDir 'logs'))
-    $userData = Join-Path $env:APPDATA 'LobsterAI'
+    $userData = Join-Path $env:APPDATA 'WorkBot'
     $logRoots = @($userData, (Join-Path $userData 'logs'), (Join-Path $userData 'openclaw\logs'), (Join-Path $env:TEMP 'openclaw'))
     if ($AppPath) { $logRoots += Join-Path ([IO.Path]::GetPathRoot($AppPath)) 'tmp\openclaw' }
     $logIndex = @()

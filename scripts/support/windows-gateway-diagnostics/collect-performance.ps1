@@ -20,7 +20,7 @@ $runId = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + ([guid]::NewGuid().ToStrin
 $runRoot = Join-Path ([IO.Path]::GetTempPath()) ('lobsterai-perf-diagnostic-' + $runId)
 $reportDir = Join-Path $runRoot 'report'
 $helperHome = Join-Path $runRoot 'helper-home'
-$userData = Join-Path $env:APPDATA 'LobsterAI'
+$userData = Join-Path $env:APPDATA 'WorkBot'
 $openclawBase = Join-Path $userData 'openclaw'
 $stateDir = Join-Path $openclawBase 'state'
 # Written on the same volume and folder policy as the engine state; removed at the end.
@@ -773,7 +773,7 @@ try {
         $installTiming = Join-Path $userData 'install-timing.log'
         if (Test-Path -LiteralPath $installTiming) { $logIndex += Copy-LogTail $installTiming 'install-timing.log' 1048576 }
         # Per-machine installs write later phases, including the Defender exclusion result, here.
-        $machineInstallTiming = Join-Path $env:ProgramData 'LobsterAI\install-timing.log'
+        $machineInstallTiming = Join-Path $env:ProgramData 'WorkBot\install-timing.log'
         if (Test-Path -LiteralPath $machineInstallTiming) { $logIndex += Copy-LogTail $machineInstallTiming 'install-timing-programdata.log' 1048576 }
         $repairRoot = Join-Path $openclawBase 'repair-backups'
         if (Test-Path -LiteralPath $repairRoot -PathType Container) {
