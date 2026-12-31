@@ -63,7 +63,7 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-build
           path: release/*.dmg
@@ -104,7 +104,7 @@ jobs:
         if: github.repository == 'HIHU-COCO/WorkBot' && github.event_name == 'push'
         run: node scripts/verify-workbot-account-package.mjs
       
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-build
           path: release/*.exe
@@ -135,7 +135,7 @@ jobs:
       - name: Build Linux
         run: npm run dist:linux
       
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-build
           path: |
