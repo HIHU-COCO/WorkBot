@@ -238,6 +238,7 @@ export function registerKitHandlers(deps: KitHandlerDeps): void {
     console.log(`[KitStore] fetching from: ${url}`);
     try {
       const response = await net.fetch(url, {
+        credentials: 'omit',
         signal: AbortSignal.timeout(KIT_STORE_REQUEST_TIMEOUT_MS),
       });
       if (!response.ok) {

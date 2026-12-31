@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { OPENCLAW_PLUGIN_INDEX_MANAGED_KEYS } from '../../shared/openclawEngine/constants';
+import { IS_PUBLIC_WINDOWS } from '../appConstants';
 import type { IMStore } from '../im/imStore';
 import type { PopoInstanceConfig } from '../im/types';
 import type { SqliteStore } from '../sqliteStore';
@@ -293,6 +294,8 @@ function stripMergedChannelTopLevelAccountCredentialFields(config: Record<string
  * Returns the directory path if manifest.json is found, null otherwise.
  */
 export function resolveEnterpriseConfigPath(): string | null {
+  // A restored profile must not switch the public email client to browser SSO.
+  if (IS_PUBLIC_WINDOWS) return null;
   const configPath = path.join(app.getPath('userData'), ENTERPRISE_CONFIG_DIR);
   const manifestPath = path.join(configPath, MANIFEST_FILE);
   if (fs.existsSync(manifestPath)) {

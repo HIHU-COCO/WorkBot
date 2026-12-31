@@ -294,6 +294,7 @@ describe('kit catalog availability', () => {
     expect(JSON.parse(result.data!).data.value.kits.map((kit: { id: string }) => kit.id))
       .toEqual(['online-kit', SkinPackKitId.BuiltIn, ComputerUseKitId.BuiltIn]);
     expect(net.fetch).toHaveBeenCalledWith('https://example.invalid/kits.json', {
+      credentials: 'omit',
       signal: expect.any(AbortSignal),
     });
   });

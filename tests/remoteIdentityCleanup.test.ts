@@ -39,15 +39,15 @@ test.for([
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'identity cleanup-')));
   try {
     const appData = path.join(home, 'Library', 'Application Support');
-    const profile = path.join(appData, 'LobsterAI');
-    const other = path.join(appData, 'other');
+    const profile = path.join(appData, 'WorkBot');
+    const other = path.join(appData, 'LobsterAI');
     fs.mkdirSync(profile, { recursive: true });
     fs.mkdirSync(other);
     const roots = [appData, remoteIdentityRoot(appData, randomUUID())];
     // A redirected restore namespace must never cause deletion outside this app's roots.
     const redirected = path.join(home, 'redirected');
     const outside = loadRemoteIdentity(redirected, profile, cipher);
-    fs.mkdirSync(path.join(appData, 'LobsterAI-remote-restores'), { recursive: true });
+    fs.mkdirSync(path.join(appData, 'WorkBot-remote-restores'), { recursive: true });
     fs.symlinkSync(redirected, remoteIdentityRoot(appData, randomUUID()), 'junction');
     const original = roots.map(root => loadRemoteIdentity(root, profile, cipher));
     const retained = roots.map(root => loadRemoteIdentity(root, other, cipher));
@@ -76,8 +76,8 @@ test.runIf(process.platform === 'win32')('PowerShell verifies long paths before 
   const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'identity long-')));
   try {
     const appData = path.join(home, '用户 资料'.repeat(23), 'Application Support '.repeat(6).trim());
-    const profile = path.join(appData, 'LobsterAI');
-    const other = path.join(appData, 'other');
+    const profile = path.join(appData, 'WorkBot');
+    const other = path.join(appData, 'LobsterAI');
     fs.mkdirSync(profile, { recursive: true });
     fs.mkdirSync(other);
     expect(profile.length).toBeGreaterThan(260);

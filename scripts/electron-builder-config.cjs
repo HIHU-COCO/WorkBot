@@ -2,7 +2,13 @@
 
 const path = require('path');
 
-const config = require('../electron-builder.json');
+const config = structuredClone(require('../electron-builder.json'));
+
+// Public Windows installers must never reuse the legacy uninstall key or OAuth scheme.
+if (process.platform === 'win32' && process.env.WORKBOT_PUBLIC_ACCOUNT_ORIGIN && process.env.WORKBOT_TEAM_BUILD !== '1') {
+  config.appId = 'com.hihucoco.workbot';
+  config.protocols = [];
+}
 const { BuildEnv, PackagingEnv } = require('./build-env.cjs');
 const { readBuildKeyfrom } = require('./build-keyfrom.cjs');
 const { configureMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');

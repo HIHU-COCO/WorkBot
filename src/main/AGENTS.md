@@ -82,8 +82,8 @@ move its name to a constant; do not migrate the rest as drive-by work.
 
 ## Data And State Locations
 
-`userData` is `<appData>/LobsterAI`: `%APPDATA%/LobsterAI` on Windows,
-`~/Library/Application Support/LobsterAI` on macOS, `~/.config/LobsterAI` on
+`userData` is `<appData>/WorkBot`: `%APPDATA%/WorkBot` on Windows,
+`~/Library/Application Support/WorkBot` on macOS, `~/.config/WorkBot` on
 Linux. Development runs use the same directory as the installed app unless a
 dev user-data dir is passed at launch (`DevelopmentProtocolSwitch.UserDataDir`
 in `libs/developmentProtocolContext.ts`).
@@ -141,8 +141,8 @@ own tables.
 
 ## Logs
 
-- Main logs: `main-YYYY-MM-DD.log` in `%APPDATA%/LobsterAI/logs/` (Windows),
-  `~/Library/Logs/LobsterAI/` (macOS), or `~/.config/LobsterAI/logs/` (Linux).
+- Main logs: `main-YYYY-MM-DD.log` in `%APPDATA%/WorkBot/logs/` (Windows),
+  `~/Library/Logs/WorkBot/` (macOS), or `~/.config/WorkBot/logs/` (Linux).
   Kept 7 days; 80 MB per file, overflow rotates to `.old.log`.
 - Search the main log for `[dsh-logger]` to find Cordis info, warn, and error
   records from the DSH host. Log export includes the same main log and picks up

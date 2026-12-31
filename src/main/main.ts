@@ -290,7 +290,7 @@ import { CoreSkillId } from '../shared/skills/constants';
 import { isUrlOnDomain } from '../shared/url/hostname';
 import { AccountStoreKey, mediaScopeForIdentity, readAccountIdentity, remoteOwnerForIdentity } from './accountIdentity';
 import { AgentManager } from './agentManager';
-import { APP_DATA_DIR_NAME, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME } from './appConstants';
+import { APP_DATA_DIR_NAME, APP_NAME, APP_USER_MODEL_ID, DB_FILENAME, IS_PUBLIC_WINDOWS } from './appConstants';
 import {
   createLocalFileProtocolResponse,
   getLocalFileProtocolPath,
@@ -789,6 +789,7 @@ import { WebSearchHost } from './libs/webSearchHost';
 import { type LoopbackFirewallRepairResult, repairWindowsLoopbackFirewall } from './libs/windowsLoopbackFirewall';
 import { getWorkBotAccountOrigin, isWorkBotGrant, WorkBotAccount } from './libs/workbotAccount';
 import { runWorkBotChatMedia, workBotChatJobDetails } from './libs/workbotChatMedia';
+import { blockLegacyService } from './libs/workbotPublicPrivacy';
 import { checkWorkBotUpdate, installedWorkBotBuild } from './libs/workbotUpdate';
 import { getLogFilePath, initLogger } from './logger';
 import { McpRuntime } from './mcp/mcpRuntime';
@@ -2362,6 +2363,12 @@ if (enableVerboseLogging) {
 
 // 配置网络服务
 app.on('ready', () => {
+  if (IS_PUBLIC_WINDOWS) {
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ['*://*.youdao.com/*'] },
+      (details, done) => done({ cancel: blockLegacyService(details.url) }),
+    );
+  }
   // 配置网络服务重启策略
   app.configureHostResolver({
     enableBuiltInResolver: true,
@@ -5424,7 +5431,7 @@ if (!gotTheLock) {
       isDev,
       serverUrl: DEV_SERVER_URL,
     }));
-  } else {
+  } else if (!IS_PUBLIC_WINDOWS) {
     app.setAsDefaultProtocolClient('lobsterai');
   }
 
@@ -18152,7 +18159,7 @@ if (!gotTheLock) {
       libraryIndexService?.start();
       usageTitleSync.start();
 
-      startUninstallAnalytics({
+      if (!IS_PUBLIC_WINDOWS) startUninstallAnalytics({
         isPackaged: app.isPackaged,
         platform: process.platform,
         executablePath: app.getPath('exe'),

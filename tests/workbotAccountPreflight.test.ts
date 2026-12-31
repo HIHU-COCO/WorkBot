@@ -58,17 +58,22 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-test('checks anonymous state, both empty forms and logout without creating or reusing a session', async () => {
-  await checkWorkBotAccount(origin);
+test.each([origin, origin + '/workbot'])('checks anonymous state, empty forms and logout at %s', async base => {
+  if (base !== origin) pending[3].headers['set-cookie'] = [clearCookie.replace('Path=/', 'Path=/workbot/')];
+  await checkWorkBotAccount(base);
   expect(pending).toHaveLength(0);
   expect(bodies).toEqual([undefined, '{}', '{}', '{}']);
   expect(transport.lookup).toHaveBeenCalledWith(new URL(origin).hostname, expect.objectContaining({ all: true }), expect.any(Function));
   expect(transport.request.mock.calls.map(([url, options]) => [url, options.method, options.headers])).toEqual([
-    [origin + '/api/state', 'GET', {}],
+    [base + '/api/state', 'GET', {}],
     ...['login', 'register', 'logout'].map(action => [
-      origin + '/api/' + action, 'POST', { Origin: origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' },
+      base + '/api/' + action, 'POST', { Origin: origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' },
     ]),
   ]);
+});
+
+test('rejects a site-wide session cookie on a shared domain', async () => {
+  await expect(checkWorkBotAccount(origin + '/workbot')).rejects.toThrow('preflight failed at /api/logout');
 });
 
 test.each([undefined, '', 'http://accounts.workbot-ci.com', 'https://127.0.0.1', 'https://host.github.io'])(

@@ -3,7 +3,11 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
-import { checkCoworkWorkingDirectory, CoworkWorkingDirectoryIssue } from './coworkWorkingDirectory';
+import { checkCoworkWorkingDirectory, CoworkWorkingDirectoryIssue, getDefaultCoworkProjectDirectory } from './coworkWorkingDirectory';
+
+test('uses a separate default project folder for WorkBot', () => {
+  expect(getDefaultCoworkProjectDirectory()).toBe(path.join(os.homedir(), 'WorkBot', 'project'));
+});
 
 describe('checkCoworkWorkingDirectory', () => {
   let root: string;

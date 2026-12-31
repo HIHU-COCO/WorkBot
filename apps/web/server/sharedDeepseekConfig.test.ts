@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -27,7 +27,7 @@ afterEach(() => {
 test('only reads an enabled DeepSeek entry from the operator profile on explicit opt-in', () => {
   const dir = root();
   dirs.push(dir);
-  const folder = join(dir, 'LobsterAI');
+  const folder = join(dir, 'WorkBot');
   mkdirSync(folder);
   const db = new DatabaseSync(join(folder, 'lobsterai.sqlite'));
   const desktop = { APPDATA: dir, WORKBOT_SHARED_DEEPSEEK_SOURCE: 'desktop' };
@@ -52,6 +52,9 @@ test('only reads an enabled DeepSeek entry from the operator profile on explicit
   } finally {
     db.close();
   }
+  // Never fall back to the original client's enabled provider.
+  renameSync(folder, join(dir, 'LobsterAI'));
+  expect(() => loadSharedDeepseekConfig(desktop)).toThrow();
 });
 
 test('fails closed on missing or malformed settings without including secrets in errors', () => {

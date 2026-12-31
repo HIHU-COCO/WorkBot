@@ -12,7 +12,7 @@ import {
   DSH_PROFILE_NAME,
   WORKSPACES_DIR_NAME,
 } from '../../../shared/dshEngine/hostConstants';
-import { APP_DATA_DIR_NAME, APP_NAME, DB_FILENAME } from '../../appConstants';
+import { APP_DATA_DIR_NAME, APP_NAME, DB_FILENAME, LEGACY_ARCHIVE_ROOT } from '../../appConstants';
 import { readInstalledProfilePlugins } from '../../ipcHandlers/dshHost/pluginOperations';
 import {
   type CollectedMigrationFile,
@@ -29,8 +29,8 @@ import {
 
 // The archive format follows the persisted profile, independent of the display name.
 export const CURRENT_ARCHIVE_ROOT = APP_DATA_DIR_NAME;
-// The first renamed builds also exported archives with the display name as the root.
-const SUPPORTED_ARCHIVE_ROOTS: readonly string[] = [CURRENT_ARCHIVE_ROOT, 'WorkBot'];
+// Only an explicit import may read backups produced before profile separation.
+const SUPPORTED_ARCHIVE_ROOTS: readonly string[] = [CURRENT_ARCHIVE_ROOT, LEGACY_ARCHIVE_ROOT];
 export const MANIFEST_FILE_NAME = '.lobsterai-migration.json';
 export const ARCHIVE_FORMAT = 'lobsterai-data-migration';
 export const ARCHIVE_ENGINE = 'dsh';

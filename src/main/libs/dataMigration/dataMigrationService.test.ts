@@ -41,7 +41,9 @@ test('new backup and rollback filenames identify WorkBot', () => {
 });
 
 const makeTempDir = (): string => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lobsterai-data-migration-test-'));
+  // Match Electron's full AppData path. Windows TEMP can be an 8.3 alias, which
+  // makes the runtime treat its managed plugins as belonging to a different profile.
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'lobsterai-data-migration-test-'));
   tempRoots.push(dir);
   return dir;
 };
@@ -333,13 +335,13 @@ test('createMigrationArchive excludes cache and log data and writes a manifest',
   createMigrationArchiveSync({ userDataPath: userData, outputPath: archivePath });
 
   const entries = listArchiveEntries(archivePath);
-  expect(entries).toContain('LobsterAI/.lobsterai-migration.json');
-  expect(entries).toContain(`LobsterAI/${DB_FILENAME}`);
-  expect(entries).toContain('LobsterAI/SKILLs/demo/SKILL.md');
-  expect(entries).toContain('LobsterAI/skins/registry.json');
-  expect(entries).toContain('LobsterAI/dsh-profile/profiles/lobsterai/package.json');
-  expect(entries).toContain('LobsterAI/dsh-profile/sessions/proj-1/s1/session.v4.jsonl.zstd');
-  expect(entries).toContain('LobsterAI/dsh-profile/credentials/telegram-allowFrom.json');
+  expect(entries).toContain('WorkBot/.lobsterai-migration.json');
+  expect(entries).toContain(`WorkBot/${DB_FILENAME}`);
+  expect(entries).toContain('WorkBot/SKILLs/demo/SKILL.md');
+  expect(entries).toContain('WorkBot/skins/registry.json');
+  expect(entries).toContain('WorkBot/dsh-profile/profiles/lobsterai/package.json');
+  expect(entries).toContain('WorkBot/dsh-profile/sessions/proj-1/s1/session.v4.jsonl.zstd');
+  expect(entries).toContain('WorkBot/dsh-profile/credentials/telegram-allowFrom.json');
   // Legacy OpenClaw and all non-whitelisted caches/runtime state must be excluded
   expect(entries.some(entry => entry.includes('/openclaw/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/external-browser/'))).toBe(false);
@@ -364,10 +366,10 @@ test('createMigrationArchive excludes cache and log data and writes a manifest',
   expect(entries.some(entry => entry.includes('/Network/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/Session Storage/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/Shared Dictionary/'))).toBe(false);
-  expect(entries.some(entry => entry.startsWith('LobsterAI/mcp-packages/'))).toBe(false);
+  expect(entries.some(entry => entry.startsWith('WorkBot/mcp-packages/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/backups/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/logs/'))).toBe(false);
-  expect(entries.some(entry => entry.startsWith('LobsterAI/updates/'))).toBe(false);
+  expect(entries.some(entry => entry.startsWith('WorkBot/updates/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/runtimes/'))).toBe(false);
   expect(entries.some(entry => entry.includes('/sqlite-backups/'))).toBe(false);
   expect(entries.some(entry => entry.endsWith('/install-timing.log'))).toBe(false);
@@ -381,7 +383,7 @@ test('createMigrationArchive excludes cache and log data and writes a manifest',
 
   const extractRoot = extractArchive(archivePath);
   const manifest = JSON.parse(
-    fs.readFileSync(path.join(extractRoot, 'LobsterAI', '.lobsterai-migration.json'), 'utf8'),
+    fs.readFileSync(path.join(extractRoot, 'WorkBot', '.lobsterai-migration.json'), 'utf8'),
   ) as {
     format?: string;
     version?: number;
@@ -393,7 +395,7 @@ test('createMigrationArchive excludes cache and log data and writes a manifest',
   expect(manifest.format).toBe('lobsterai-data-migration');
   expect(manifest.version).toBe(3);
   expect(manifest.engine).toBe('dsh');
-  expect(manifest.archiveRoot).toBe('LobsterAI');
+  expect(manifest.archiveRoot).toBe('WorkBot');
   expect(manifest.sqlite?.rowCounts?.scheduled_task_meta).toBe(1);
   expect(manifest.sqlite?.tableContentChecksums?.im_config).toBeTruthy();
   expect(manifest.dshState?.exists).toBe(true);
@@ -403,7 +405,7 @@ test('createMigrationArchive excludes cache and log data and writes a manifest',
 
 test('createMigrationArchive replaces the live sqlite database with the snapshot', () => {
   const root = makeTempDir();
-  const userData = path.join(root, 'LobsterAI');
+  const userData = path.join(root, 'WorkBot');
   const archivePath = path.join(root, 'backup.tar.gz');
   const sqliteSnapshotPath = path.join(root, 'snapshot.sqlite');
 
@@ -418,9 +420,9 @@ test('createMigrationArchive replaces the live sqlite database with the snapshot
   });
 
   const extractRoot = extractArchive(archivePath);
-  expect(readSqliteString(path.join(extractRoot, 'LobsterAI', DB_FILENAME), 'SELECT value FROM kv WHERE key = ?', ['auth_tokens']))
+  expect(readSqliteString(path.join(extractRoot, 'WorkBot', DB_FILENAME), 'SELECT value FROM kv WHERE key = ?', ['auth_tokens']))
     .toContain('snapshot-refresh');
-  expect(fs.existsSync(path.join(extractRoot, 'LobsterAI', `${DB_FILENAME}-wal`))).toBe(false);
+  expect(fs.existsSync(path.join(extractRoot, 'WorkBot', `${DB_FILENAME}-wal`))).toBe(false);
 });
 
 test('assertDataMigrationSqliteSnapshotMatchesLiveSync rejects stale snapshots that lost agents and provider keys', () => {
@@ -447,23 +449,23 @@ test('createMigrationArchive rejects a source without a sqlite database', () => 
   expect(fs.existsSync(archivePath)).toBe(false);
 });
 
-test('preview and restore accept backups exported under the temporary WorkBot root', async () => {
+test('preview and restore accept backups exported under the legacy LobsterAI root', async () => {
   const root = makeTempDir();
   const source = path.join(root, 'source', 'LobsterAI');
-  const target = path.join(root, 'target', 'LobsterAI');
+  const target = path.join(root, 'target', 'WorkBot');
   const original = path.join(root, 'original.tar.gz');
-  const archivePath = path.join(root, 'workbot.tar.gz');
+  const archivePath = path.join(root, 'legacy.tar.gz');
   writeSqliteFixture(path.join(source, DB_FILENAME), 'source');
   createMigrationArchiveSync({ userDataPath: source, outputPath: original });
 
   const cwd = extractArchive(original);
-  fs.renameSync(path.join(cwd, 'LobsterAI'), path.join(cwd, 'WorkBot'));
-  const manifestPath = path.join(cwd, 'WorkBot', '.lobsterai-migration.json');
+  fs.renameSync(path.join(cwd, 'WorkBot'), path.join(cwd, 'LobsterAI'));
+  const manifestPath = path.join(cwd, 'LobsterAI', '.lobsterai-migration.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  writeFile(manifestPath, JSON.stringify({ ...manifest, archiveRoot: 'WorkBot' }));
-  tar.create({ sync: true, gzip: true, file: archivePath, cwd }, ['WorkBot']);
+  writeFile(manifestPath, JSON.stringify({ ...manifest, archiveRoot: 'LobsterAI' }));
+  tar.create({ sync: true, gzip: true, file: archivePath, cwd }, ['LobsterAI']);
 
-  expect(inspectMigrationArchiveSync(archivePath).root).toBe('WorkBot');
+  expect(inspectMigrationArchiveSync(archivePath).root).toBe('LobsterAI');
   expect((await previewMigrationArchive(archivePath)).success).toBe(true);
   const result = performDataMigrationRestoreSync({
     userDataPath: target,
@@ -506,7 +508,7 @@ test('inspectMigrationArchive rejects legacy Windows PowerShell archive root', (
     cwd: root,
   }, ['AppData']);
 
-  expect(() => inspectMigrationArchiveSync(archivePath)).toThrow(/does not contain LobsterAI user data/);
+  expect(() => inspectMigrationArchiveSync(archivePath)).toThrow(/does not contain WorkBot user data/);
 });
 
 test('inspectMigrationArchive rejects archives without a migration manifest', () => {
@@ -542,7 +544,7 @@ test('inspectMigrationArchive rejects archives whose manifest does not match sql
 
   createMigrationArchiveSync({ userDataPath: sourceUserData, outputPath: archivePath });
   const extractRoot = extractArchive(archivePath);
-  const manifestPath = path.join(extractRoot, 'LobsterAI', '.lobsterai-migration.json');
+  const manifestPath = path.join(extractRoot, 'WorkBot', '.lobsterai-migration.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
     sqlite?: { checksumSha256?: string };
   };
@@ -553,7 +555,7 @@ test('inspectMigrationArchive rejects archives whose manifest does not match sql
     gzip: true,
     file: tamperedArchivePath,
     cwd: extractRoot,
-  }, ['LobsterAI']);
+  }, ['WorkBot']);
 
   expect(() => inspectMigrationArchiveSync(tamperedArchivePath)).toThrow(/sqlite checksum mismatch/);
 });
@@ -814,27 +816,27 @@ test('performPendingDataMigrationRestoreSync replaces data in place and preserve
 
   createMigrationArchiveSync({ userDataPath: sourceUserData, outputPath: archivePath });
   const extractRoot = extractArchive(archivePath);
-  writeFile(path.join(extractRoot, 'LobsterAI', 'backups', 'sqlite', 'snapshots', 'lobsterai-latest.sqlite'), 'legacy-source-backup');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'sqlite-backups', 'lobsterai-latest.sqlite'), 'legacy-source-legacy-backup');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'cowork', 'bin', 'node.cmd'), 'legacy-source-shim');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'install-timing.log'), 'legacy-source-install-log');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'skill-migrate.log'), 'legacy-source-skill-migrate-log');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'Dictionaries', 'source.bdic'), 'legacy-source-dictionary');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'Local Storage', 'leveldb', 'source.log'), 'legacy-source-local-storage');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'Preferences'), 'legacy-source-preferences');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'Session Storage', 'leveldb', 'source.log'), 'legacy-source-session-storage');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'openclaw', 'logs', 'gateway-2026-06-10.log'), 'legacy-source-gateway-log');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'openclaw', 'mcp-packages', 'demo', 'node_modules', 'native.node'), 'legacy-source-native');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'mcp-packages', 'demo', 'node_modules', 'native.node'), 'source-top-level-native');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'openclaw', 'state', 'logs', 'commands.log'), 'legacy-source-commands-log');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'runtimes', 'python', 'python.exe'), 'legacy-source-runtime');
-  writeFile(path.join(extractRoot, 'LobsterAI', 'updates', 'old-installer.dmg'), 'source-update');
+  writeFile(path.join(extractRoot, 'WorkBot', 'backups', 'sqlite', 'snapshots', 'lobsterai-latest.sqlite'), 'legacy-source-backup');
+  writeFile(path.join(extractRoot, 'WorkBot', 'sqlite-backups', 'lobsterai-latest.sqlite'), 'legacy-source-legacy-backup');
+  writeFile(path.join(extractRoot, 'WorkBot', 'cowork', 'bin', 'node.cmd'), 'legacy-source-shim');
+  writeFile(path.join(extractRoot, 'WorkBot', 'install-timing.log'), 'legacy-source-install-log');
+  writeFile(path.join(extractRoot, 'WorkBot', 'skill-migrate.log'), 'legacy-source-skill-migrate-log');
+  writeFile(path.join(extractRoot, 'WorkBot', 'Dictionaries', 'source.bdic'), 'legacy-source-dictionary');
+  writeFile(path.join(extractRoot, 'WorkBot', 'Local Storage', 'leveldb', 'source.log'), 'legacy-source-local-storage');
+  writeFile(path.join(extractRoot, 'WorkBot', 'Preferences'), 'legacy-source-preferences');
+  writeFile(path.join(extractRoot, 'WorkBot', 'Session Storage', 'leveldb', 'source.log'), 'legacy-source-session-storage');
+  writeFile(path.join(extractRoot, 'WorkBot', 'openclaw', 'logs', 'gateway-2026-06-10.log'), 'legacy-source-gateway-log');
+  writeFile(path.join(extractRoot, 'WorkBot', 'openclaw', 'mcp-packages', 'demo', 'node_modules', 'native.node'), 'legacy-source-native');
+  writeFile(path.join(extractRoot, 'WorkBot', 'mcp-packages', 'demo', 'node_modules', 'native.node'), 'source-top-level-native');
+  writeFile(path.join(extractRoot, 'WorkBot', 'openclaw', 'state', 'logs', 'commands.log'), 'legacy-source-commands-log');
+  writeFile(path.join(extractRoot, 'WorkBot', 'runtimes', 'python', 'python.exe'), 'legacy-source-runtime');
+  writeFile(path.join(extractRoot, 'WorkBot', 'updates', 'old-installer.dmg'), 'source-update');
   tar.create({
     sync: true,
     gzip: true,
     file: archivePath,
     cwd: extractRoot,
-  }, ['LobsterAI']);
+  }, ['WorkBot']);
   writePendingRestoreRequestSync(targetUserData, archivePath);
 
   const result = performPendingDataMigrationRestoreSync({
@@ -851,11 +853,11 @@ test('performPendingDataMigrationRestoreSync replaces data in place and preserve
   expect(rollbackEntries.some(entry => entry.includes('/Local Storage/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/Network/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/openclaw/mcp-packages/'))).toBe(false);
-  expect(rollbackEntries.some(entry => entry.startsWith('LobsterAI/mcp-packages/'))).toBe(false);
+  expect(rollbackEntries.some(entry => entry.startsWith('WorkBot/mcp-packages/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/openclaw/logs/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/openclaw/state/logs/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/runtimes/'))).toBe(false);
-  expect(rollbackEntries.some(entry => entry.startsWith('LobsterAI/updates/'))).toBe(false);
+  expect(rollbackEntries.some(entry => entry.startsWith('WorkBot/updates/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.includes('/sqlite-backups/'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.endsWith('/install-timing.log'))).toBe(false);
   expect(rollbackEntries.some(entry => entry.endsWith('/skill-migrate.log'))).toBe(false);
@@ -1225,13 +1227,13 @@ test('v2 backup excludes dsh-profile/cache and memory-fts.sqlite*, validates dsh
   const entries = listArchiveEntries(archivePath);
   expect(entries.some(e => e.includes('/dsh-profile/cache/'))).toBe(false);
   expect(entries.some(e => e.includes(`/workspaces/${MEMORY_FTS_DB_NAME}`))).toBe(false);
-  expect(entries).toContain('LobsterAI/dsh-profile/sessions/proj-1/sess-a/v4-0001.jsonl');
-  expect(entries).toContain('LobsterAI/dsh-profile/sessions/proj-1/sess-b/v4-0001.jsonl');
-  expect(entries).toContain('LobsterAI/workspaces/main/MEMORY.md');
+  expect(entries).toContain('WorkBot/dsh-profile/sessions/proj-1/sess-a/v4-0001.jsonl');
+  expect(entries).toContain('WorkBot/dsh-profile/sessions/proj-1/sess-b/v4-0001.jsonl');
+  expect(entries).toContain('WorkBot/workspaces/main/MEMORY.md');
 
   const extractRoot = extractArchive(archivePath);
   const manifest = JSON.parse(
-    fs.readFileSync(path.join(extractRoot, 'LobsterAI', '.lobsterai-migration.json'), 'utf8'),
+    fs.readFileSync(path.join(extractRoot, 'WorkBot', '.lobsterai-migration.json'), 'utf8'),
   ) as {
     version?: number;
     sourceUserDataPath?: string;
@@ -1330,31 +1332,31 @@ test('inspectMigrationArchive rejects tampered v2 dsh-profile or workspaces cont
 
   // Tamper dsh-profile session file
   const extract1 = extractArchive(archivePath);
-  writeFile(path.join(extract1, 'LobsterAI', 'dsh-profile', 'sessions', 'proj', 's1', 'v4.jsonl'), '{"ok":false}\n');
-  tar.create({ sync: true, gzip: true, file: tamperedDshArchive, cwd: extract1 }, ['LobsterAI']);
+  writeFile(path.join(extract1, 'WorkBot', 'dsh-profile', 'sessions', 'proj', 's1', 'v4.jsonl'), '{"ok":false}\n');
+  tar.create({ sync: true, gzip: true, file: tamperedDshArchive, cwd: extract1 }, ['WorkBot']);
   expect(() => inspectMigrationArchiveSync(tamperedDshArchive)).toThrow(/DSH state .*mismatch/);
 
   // Tamper workspaces/main/MEMORY.md
   const extract2 = extractArchive(archivePath);
-  writeFile(path.join(extract2, 'LobsterAI', 'workspaces', 'main', 'MEMORY.md'), '# User Memories\n\n- Tampered\n');
-  tar.create({ sync: true, gzip: true, file: tamperedWorkspaceArchive, cwd: extract2 }, ['LobsterAI']);
+  writeFile(path.join(extract2, 'WorkBot', 'workspaces', 'main', 'MEMORY.md'), '# User Memories\n\n- Tampered\n');
+  tar.create({ sync: true, gzip: true, file: tamperedWorkspaceArchive, cwd: extract2 }, ['WorkBot']);
   expect(() => inspectMigrationArchiveSync(tamperedWorkspaceArchive)).toThrow(/DSH state .*mismatch/);
 
   // Missing dshState in manifest is rejected
   const missingDshStateArchive = path.join(root, 'missing-dsh-state.tar.gz');
   const extract3 = extractArchive(archivePath);
-  const manifestPath3 = path.join(extract3, 'LobsterAI', '.lobsterai-migration.json');
+  const manifestPath3 = path.join(extract3, 'WorkBot', '.lobsterai-migration.json');
   const manifest3 = JSON.parse(fs.readFileSync(manifestPath3, 'utf8')) as Record<string, unknown>;
   delete manifest3.dshState;
   fs.writeFileSync(manifestPath3, `${JSON.stringify(manifest3, null, 2)}\n`, 'utf8');
-  tar.create({ sync: true, gzip: true, file: missingDshStateArchive, cwd: extract3 }, ['LobsterAI']);
+  tar.create({ sync: true, gzip: true, file: missingDshStateArchive, cwd: extract3 }, ['WorkBot']);
   expect(() => inspectMigrationArchiveSync(missingDshStateArchive))
     .toThrow(/does not contain DeepSeek Harness \(DSH\) state metadata/);
 
   // Backward compatibility: older v2 manifests omitting dsh_subagent_agent_bindings checksum still validate
   const compatArchive = path.join(root, 'compat-no-bindings-checksum.tar.gz');
   const extract4 = extractArchive(archivePath);
-  const manifestPath4 = path.join(extract4, 'LobsterAI', '.lobsterai-migration.json');
+  const manifestPath4 = path.join(extract4, 'WorkBot', '.lobsterai-migration.json');
   const manifest4 = JSON.parse(fs.readFileSync(manifestPath4, 'utf8')) as {
     version?: number;
     sqlite?: { tableContentChecksums?: Record<string, string> };
@@ -1364,7 +1366,7 @@ test('inspectMigrationArchive rejects tampered v2 dsh-profile or workspaces cont
   delete manifest4.sqlite?.tableContentChecksums?.dsh_subagent_agent_bindings;
   delete manifest4.dshState?.workspaceChecksumSha256;
   fs.writeFileSync(manifestPath4, `${JSON.stringify(manifest4, null, 2)}\n`, 'utf8');
-  tar.create({ sync: true, gzip: true, file: compatArchive, cwd: extract4 }, ['LobsterAI']);
+  tar.create({ sync: true, gzip: true, file: compatArchive, cwd: extract4 }, ['WorkBot']);
   expect(inspectMigrationArchiveSync(compatArchive).hasSqliteDatabase).toBe(true);
 });
 
@@ -1384,13 +1386,13 @@ test('legacy v1 OpenClaw backup is rejected cleanly with LegacyOpenClawUnsupport
 
   createMigrationArchiveSync({ userDataPath: legacySourceUserData, outputPath: seedArchive });
   const extractedSeed = extractArchive(seedArchive);
-  const manifestPath = path.join(extractedSeed, 'LobsterAI', '.lobsterai-migration.json');
+  const manifestPath = path.join(extractedSeed, 'WorkBot', '.lobsterai-migration.json');
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
   manifest.version = 1;
   delete manifest.dshState;
   delete manifest.sourceUserDataPath;
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
-  tar.create({ sync: true, gzip: true, file: v1ArchivePath, cwd: extractedSeed }, ['LobsterAI']);
+  tar.create({ sync: true, gzip: true, file: v1ArchivePath, cwd: extractedSeed }, ['WorkBot']);
 
   const preview = await previewMigrationArchive(v1ArchivePath);
   expect(preview.success).toBe(false);
@@ -1778,7 +1780,7 @@ test.skipIf(!hasBundledDshRuntime)(
 
       const extractedCheck = extractArchive(archivePath);
       const manifest = JSON.parse(
-        fs.readFileSync(path.join(extractedCheck, 'LobsterAI', '.lobsterai-migration.json'), 'utf8'),
+        fs.readFileSync(path.join(extractedCheck, 'WorkBot', '.lobsterai-migration.json'), 'utf8'),
       ) as { version?: number; dshState?: DshStateMigrationSummary };
       expect(manifest.version).toBe(3);
       expect(manifest.dshState?.exists).toBe(true);

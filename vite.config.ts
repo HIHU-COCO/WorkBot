@@ -121,6 +121,7 @@ export default defineConfig(({ command }) => {
   define: {
     // KaTeX ESM bundle references this compile-time constant.
     __VERSION__: JSON.stringify(katexVersion),
+    __WORKBOT_PUBLIC_WINDOWS__: JSON.stringify(process.platform === 'win32' && Boolean(accountOrigin)),
   },
   plugins: [
     react(),

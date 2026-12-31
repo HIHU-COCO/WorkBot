@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 
-import { APP_DATA_DIR_NAME } from '../../appConstants';
+import { LEGACY_ARCHIVE_ROOT } from '../../appConstants';
 import { TrustedWriteContext, withTrustedMigrationWrite } from '../../migration/remoteWriteContext';
 import { REWRITABLE_USER_DATA_SUBDIRS } from './archiveWhitelist';
 
@@ -227,7 +227,9 @@ const rewritePlainAbsolutePath = (
     const relPosix = [canonicalSubdir, ...restSegments].join('/');
     if (options.existsInTarget) {
       if (!options.existsInTarget(relPosix)) continue;
-    } else if (parts[index - 1].toLowerCase() !== APP_DATA_DIR_NAME.toLowerCase()) {
+    } else if (parts[index - 1].toLowerCase() !== LEGACY_ARCHIVE_ROOT.toLowerCase()) {
+      // Only legacy backups predate sourceUserDataPath. A folder named WorkBot
+      // alone is not proof that a project belongs to the restored profile.
       continue;
     }
 

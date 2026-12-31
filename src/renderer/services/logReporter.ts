@@ -333,10 +333,13 @@ const flushPendingAnalyticsEvents = async (): Promise<void> => {
   return pendingAnalyticsFlushPromise;
 };
 
+declare const __WORKBOT_PUBLIC_WINDOWS__: boolean;
+
 export const reportYdAnalyzer = async (
   params: LogEventParams,
   options: ReportYdAnalyzerOptions = {},
 ): Promise<boolean> => {
+  if (typeof __WORKBOT_PUBLIC_WINDOWS__ !== 'undefined' && __WORKBOT_PUBLIC_WINDOWS__) return false;
   if (configService.getConfig().usageAnalyticsEnabled === false) {
     writeReporterLog('debug', `skipped event ${params.action} because usage analytics is disabled`);
     return false;

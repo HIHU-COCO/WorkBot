@@ -49,10 +49,13 @@ export function resolveWorkBotOrigin(value: string | undefined): string | null {
   if (!value?.trim()) return null;
   try {
     const url = new URL(value);
+    if (/(?:^|\.)youdao\.com$/.test(url.hostname)) return null;
     const local = url.protocol === 'http:' && url.hostname === '127.0.0.1' && url.port;
     if ((!local && url.protocol !== 'https:') || url.username || url.password
-      || url.pathname !== '/' || url.search || url.hash || url.hostname.endsWith('.github.io')) return null;
-    return url.origin;
+      || (url.pathname !== '/' && (local || !/^\/workbot\/?$/.test(url.pathname)
+        || ![url.origin + '/workbot', url.origin + '/workbot/'].includes(value)))
+      || url.search || url.hash || url.hostname.endsWith('.github.io')) return null;
+    return url.origin + (url.pathname === '/' ? '' : '/workbot');
   } catch {
     return null;
   }
@@ -89,7 +92,7 @@ export class WorkBotAccount {
       method: data ? 'POST' : 'GET',
       headers: {
         ...(session ? { Cookie: 'wb_session=' + session } : {}),
-        ...(data ? { Origin: this.origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' } : {}),
+        ...(data ? { Origin: new URL(this.origin).origin, 'X-WorkBot': '1', 'Content-Type': 'application/json' } : {}),
       },
       body: data ? JSON.stringify(data) : undefined,
       redirect: 'error',

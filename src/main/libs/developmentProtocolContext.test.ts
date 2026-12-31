@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
+import { APP_DATA_DIR_NAME } from '../appConstants';
 import {
   buildDevelopmentProtocolArgs,
   DevelopmentProtocolSwitch,
@@ -16,9 +17,11 @@ describe('development protocol launch context', () => {
   test('keeps packaged Windows E2E builds out of the installed desktop profile', () => {
     const appData = path.resolve('appData');
     const resolve = (name: string, override?: string) =>
-      resolveDesktopUserDataDirectory(appData, 'LobsterAI', path.resolve('bin', name), override);
+      resolveDesktopUserDataDirectory(appData, APP_DATA_DIR_NAME, path.resolve('bin', name), override);
     expect(resolve('LobsterAIPackagingE2E.exe')).toBe(path.join(appData, 'LobsterAIPackagingE2E'));
-    expect(resolve('LobsterAI.exe')).toBe(path.join(appData, 'LobsterAI'));
+    expect(resolve('WorkBot.exe')).toBe(path.join(appData, 'WorkBot'));
+    expect(resolve('WorkBot')).toBe(path.join(appData, 'WorkBot'));
+    expect(resolve('electron.exe')).toBe(path.join(appData, 'WorkBot'));
     expect(resolve('electron.exe', profile)).toBe(profile);
   });
 
