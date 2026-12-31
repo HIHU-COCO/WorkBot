@@ -29,7 +29,7 @@ import {
   parseModelThinkingConfig,
   sanitizeModelThinkingLevelMap,
 } from '../../shared/providers/modelThinking';
-import { SHARED_DEEPSEEK_MODEL_ID } from '../../shared/providers/sharedDeepseek';
+import { SHARED_DEEPSEEK_MODEL_ID, SHARED_DEEPSEEK_MODEL_NAME } from '../../shared/providers/sharedDeepseek';
 import type { SqliteStore } from '../sqliteStore';
 import { getModelAuthProxyUrl } from './modelAuthProxy';
 import { readOpenAICodexAuthFile } from './openaiCodexAuth';
@@ -205,6 +205,13 @@ export function setAuthTokensGetter(getter: () => { accessToken: string; refresh
   authTokensGetter = getter;
 }
 
+// WorkBot sessions authorize only the shared model. Their credentials stay in the gateway.
+let sharedDeepseekAccessGetter: (() => boolean) | null = null;
+
+export function setSharedDeepseekAccessGetter(getter: (() => boolean) | null): void {
+  sharedDeepseekAccessGetter = getter;
+}
+
 // Server base URL getter injected from main.ts
 let serverBaseUrlGetter: (() => string) | null = null;
 
@@ -215,6 +222,16 @@ export function setServerBaseUrlGetter(getter: () => string): void {
 // Cached server model metadata (populated when auth:getModels is called).
 // Keyed by modelId -> server-provided metadata used for OpenClaw config sync.
 let serverModelMetadataCache: Map<string, CachedServerModelMetadata> = new Map();
+
+function canUseSharedDeepseek(): boolean {
+  const model = serverModelMetadataCache.get(SHARED_DEEPSEEK_MODEL_ID);
+  if (!model?.accessible || model.modelName !== SHARED_DEEPSEEK_MODEL_NAME
+    || model.provider !== ProviderName.DeepSeek || model.apiFormat !== 'openai') return false;
+  // A live access decision supersedes legacy credentials, including on logout.
+  return sharedDeepseekAccessGetter
+    ? sharedDeepseekAccessGetter()
+    : Boolean(authTokensGetter?.()?.accessToken && serverBaseUrlGetter?.());
+}
 
 type ComparableServerModelMetadata =
   Omit<ServerModelMetadata, 'runtimeProfile'>
@@ -384,12 +401,13 @@ export function getAllServerModelMetadata(): ServerModelMetadata[] {
     requestMaxTokens: meta.requestMaxTokens,
     explicitContextCache: meta.explicitContextCache,
     accessible: meta.accessible,
-  }));
+  })).filter(model => model.modelId !== SHARED_DEEPSEEK_MODEL_ID || canUseSharedDeepseek());
 }
 
 export function getServerModelMetadata(modelId: string): ServerModelMetadata | null {
   const normalizedModelId = modelId.trim();
   if (!normalizedModelId) return null;
+  if (normalizedModelId === SHARED_DEEPSEEK_MODEL_ID && !canUseSharedDeepseek()) return null;
   const metadata = serverModelMetadataCache.get(normalizedModelId);
   if (!metadata) return null;
   return {
@@ -615,19 +633,24 @@ function shouldUseXaiOAuth(providerName: string, providerConfig: LocalProviderCo
 }
 
 function tryLobsteraiServerFallback(modelId?: string): MatchedProvider | null {
-  const tokens = authTokensGetter?.();
-  const serverBaseUrl = serverBaseUrlGetter?.();
-  if (!tokens?.accessToken || !serverBaseUrl) return null;
   const effectiveModelId = modelId?.trim() || '';
   if (!effectiveModelId) return null;
   const cachedMeta = serverModelMetadataCache.get(effectiveModelId);
-  const shared = effectiveModelId === SHARED_DEEPSEEK_MODEL_ID;
-  // Even a one-shot caller must go through the authenticated local gateway.
-  // Never hand it a paid plan URL or a direct account token for this model.
-  const baseURL = shared
-    ? resolveProxyBackedBaseUrl(ProviderName.LobsteraiServer, getModelAuthProxyUrl())
-    : `${serverBaseUrl}/api/proxy/v1`;
-  if (!baseURL || (shared && !cachedMeta)) return null;
+  let baseURL: string;
+  let apiKey: string;
+  if (effectiveModelId === SHARED_DEEPSEEK_MODEL_ID) {
+    if (!canUseSharedDeepseek()) return null;
+    const proxy = resolveProxyBackedBaseUrl(ProviderName.LobsteraiServer, getModelAuthProxyUrl());
+    if (!proxy) return null;
+    baseURL = proxy;
+    apiKey = PROXY_TOKEN_PLACEHOLDER;
+  } else {
+    const tokens = authTokensGetter?.();
+    const serverBaseUrl = serverBaseUrlGetter?.();
+    if (!tokens?.accessToken || !serverBaseUrl) return null;
+    baseURL = `${serverBaseUrl}/api/proxy/v1`;
+    apiKey = tokens.accessToken;
+  }
   const effectiveApiFormat = cachedMeta?.apiFormat
     ? normalizeProviderApiFormat(cachedMeta.apiFormat)
     : 'openai';
@@ -643,7 +666,7 @@ function tryLobsteraiServerFallback(modelId?: string): MatchedProvider | null {
     providerName: ProviderName.LobsteraiServer,
     providerConfig: {
       enabled: true,
-      apiKey: shared ? PROXY_TOKEN_PLACEHOLDER : tokens.accessToken,
+      apiKey,
       baseUrl: baseURL,
       apiFormat: effectiveApiFormat,
       models: buildServerFallbackModels(effectiveModelId),

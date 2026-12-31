@@ -87,6 +87,22 @@ describe('desktop WorkBot session boundaries', () => {
     expect(auth.active(grant)).toBe(false);
     expect(onVerified).not.toHaveBeenCalled();
   });
+  test('refresh updates the catalog only on initial verification or a capability change', async () => {
+    const { save, client, grant, user, auth, onVerified } = fixture();
+    save(grant);
+    vi.spyOn(client, 'restore').mockResolvedValue(user);
+    const endpoint = vi.spyOn(client, 'sharedEndpoint').mockReturnValue(null);
+    await auth.refresh(grant);
+    await auth.refresh(grant);
+    expect(onVerified).toHaveBeenCalledOnce();
+    endpoint.mockReturnValueOnce(null).mockReturnValue('https://workbot.test/api/workbot/v1/chat/completions');
+    await auth.refresh(grant);
+    expect(onVerified).toHaveBeenCalledTimes(2);
+    vi.spyOn(client, 'requestShared').mockResolvedValue(new Response(null, { status: 401 }));
+    await auth.requestShared(auth.sharedEndpoint()!, new Uint8Array(), new AbortController().signal);
+    expect(auth.active(grant)).toBe(false);
+    expect(auth.sharedEndpoint()).toBeNull();
+  });
   test('revocation invalidates a restored grant, even before local expiry', async () => {
     const { save, client, grant, user, auth, onExpired, onVerified } = fixture();
     save(grant);
